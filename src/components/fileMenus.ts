@@ -14,6 +14,7 @@ export interface FileActions {
   stage: (files: FileChange[]) => void;
   unstage: (files: FileChange[]) => void;
   discard: (files: FileChange[]) => void;
+  stash: (files: FileChange[]) => void;
   useOurs: (files: FileChange[]) => void;
   useTheirs: (files: FileChange[]) => void;
 }
@@ -31,6 +32,7 @@ export function useFileActions(clearSelection: () => void): FileActions {
     stage: (files) => { patchStatus((s) => stageLocally(s, files)); clearSelection(); void runTask("Staging", () => write.stagePaths(repo.root, paths(files))); },
     unstage: (files) => { patchStatus((s) => unstageLocally(s, files)); clearSelection(); void runTask("Unstaging", () => write.unstagePaths(repo.root, paths(files))); },
     discard: (files) => void work.discard(files).then((ok) => ok && clearSelection()),
+    stash: (files) => void work.stashFiles(files).then((ok) => ok && clearSelection()),
     useOurs: (files) => void resolveAll(files, "ours"),
     useTheirs: (files) => void resolveAll(files, "theirs"),
   };
@@ -46,9 +48,11 @@ function primaryItems(kind: GroupKind, a: FileActions, files: FileChange[]): Men
       { label: "Mark as resolved (stage)", run: () => a.stage(files) },
     ];
   }
-  if (kind === "staged") return [{ label: "Unstage", run: () => a.unstage(files) }];
+  const stash = { label: files.length > 1 ? `Stash ${files.length} files…` : "Stash…", run: () => a.stash(files) };
+  if (kind === "staged") return [{ label: "Unstage", run: () => a.unstage(files) }, stash];
   return [
     { label: "Stage", run: () => a.stage(files) },
+    stash,
     { label: "Discard changes…", run: () => a.discard(files), danger: true },
   ];
 }

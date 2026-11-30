@@ -145,8 +145,8 @@ pub async fn delete_tag(repo: String, name: String) -> GitResult<()> {
 }
 
 #[tauri::command]
-pub async fn stash_save(repo: String, message: String, include_untracked: bool) -> GitResult<()> {
-    blocking(move || git::stash::save(Path::new(&repo), &message, include_untracked)).await
+pub async fn stash_save(repo: String, message: String, include_untracked: bool, paths: Option<Vec<String>>) -> GitResult<()> {
+    blocking(move || git::stash::save(Path::new(&repo), &message, include_untracked, &paths.unwrap_or_default())).await
 }
 
 #[tauri::command]

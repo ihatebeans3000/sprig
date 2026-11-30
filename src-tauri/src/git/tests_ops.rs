@@ -137,10 +137,10 @@ fn stash_save_list_apply_drop() {
     init(&d);
     write(&d, "a.txt", "a\n");
     commit_all(&d, "a");
-    assert!(stash::save(&d, "", true).is_err(), "error when nothing changed");
+    assert!(stash::save(&d, "", true, &[]).is_err(), "error when nothing changed");
     write(&d, "a.txt", "changed\n");
     write(&d, "new.txt", "new\n");
-    stash::save(&d, "wip — café", true).unwrap();
+    stash::save(&d, "wip — café", true, &[]).unwrap();
     assert!(status::read(&d).unwrap().unstaged.is_empty());
     let list = stash::list(&d).unwrap();
     assert_eq!(list.len(), 1);
@@ -149,6 +149,25 @@ fn stash_save_list_apply_drop() {
     assert_eq!(status::read(&d).unwrap().unstaged.len(), 2);
     stash::drop(&d, 0).unwrap();
     assert!(stash::list(&d).unwrap().is_empty());
+}
+
+#[test]
+fn stashes_only_the_chosen_files_including_a_new_one() {
+    isolate_env();
+    let tmp = TempDir::new().unwrap();
+    let d = tmp.path().join("r");
+    init(&d);
+    write(&d, "a.txt", "a\n");
+    write(&d, "b.txt", "b\n");
+    commit_all(&d, "base");
+    write(&d, "a.txt", "a changed\n");
+    write(&d, "b.txt", "b changed\n");
+    write(&d, "new.txt", "new\n");
+    stash::save(&d, "just a and new", true, &["a.txt".into(), "new.txt".into()]).unwrap();
+    let st = status::read(&d).unwrap();
+    assert_eq!(st.unstaged.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["b.txt"], "b stays, a and new are stashed");
+    stash::apply(&d, 0, true).unwrap();
+    assert_eq!(status::read(&d).unwrap().unstaged.len(), 3);
 }
 
 #[test]

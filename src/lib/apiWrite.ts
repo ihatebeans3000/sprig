@@ -44,8 +44,9 @@ export const write = {
   mergeBranch: (repo: string, name: string) => call<void>("merge_branch", { repo, name }),
   createTag: (repo: string, name: string, oid: string, message: string | null) => call<void>("create_tag", { repo, name, oid, message }),
   deleteTag: (repo: string, name: string) => call<void>("delete_tag", { repo, name }),
-  saveStash: (repo: string, message: string, includeUntracked: boolean) =>
-    call<void>("stash_save", { repo, message, includeUntracked }),
+  /** paths: only these files (null = all changes). */
+  saveStash: (repo: string, message: string, includeUntracked: boolean, paths: string[] | null = null) =>
+    call<void>("stash_save", { repo, message, includeUntracked, paths }),
   applyStash: (repo: string, index: number, pop: boolean) => call<void>("stash_apply", { repo, index, pop }),
   dropStash: (repo: string, index: number) => call<void>("stash_drop", { repo, index }),
   addRemote: (repo: string, name: string, url: string) => call<void>("add_remote", { repo, name, url }),

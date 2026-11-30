@@ -32,14 +32,18 @@ pub fn list(repo: &Path) -> GitResult<Vec<StashEntry>> {
         .collect())
 }
 
-/// Includes untracked files (-u). The message may be empty.
-pub fn save(repo: &Path, message: &str, include_untracked: bool) -> GitResult<()> {
+/// Includes untracked files (-u). The message may be empty. With paths, only those files are stashed.
+pub fn save(repo: &Path, message: &str, include_untracked: bool, paths: &[String]) -> GitResult<()> {
     let mut args = vec!["stash", "push"];
     if include_untracked {
         args.push("--include-untracked");
     }
     if !message.trim().is_empty() {
         args.extend(["-m", message]);
+    }
+    if !paths.is_empty() {
+        args.push("--");
+        args.extend(paths.iter().map(String::as_str));
     }
     let out = git(repo, &args, Access::Write)?;
     if out.text().contains("No local changes to save") {

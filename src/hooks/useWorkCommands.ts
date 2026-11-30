@@ -36,6 +36,14 @@ async function saveStash(ctx: CommandContext) {
   return !!answer && ctx.runTask("Stashing", () => write.saveStash(ctx.root, answer.value, answer.option), () => "Stashed your changes.");
 }
 
+/** Stashes only these files (new ones included), e.g. from the changes list's right-click menu. */
+async function stashFiles(ctx: CommandContext, files: FileChange[]) {
+  const names = files.length === 1 ? files[0].path : `${files.length} files`;
+  const answer = await ctx.prompt({ title: `Stash ${names}`, label: "Message", placeholder: "Work in progress", initial: "WIP", confirmLabel: "Stash" });
+  const hasNew = files.some((f) => f.kind === "untracked");
+  return !!answer && ctx.runTask("Stashing", () => write.saveStash(ctx.root, answer.value, hasNew, files.flatMap(listChangePaths)), () => `Stashed ${names}.`);
+}
+
 function applyStash(ctx: CommandContext, entry: StashEntry, pop: boolean) {
   const done = pop ? "Popped the stash." : "Applied the stash.";
   return ctx.runTask(pop ? "Popping stash" : "Applying stash", () => write.applyStash(ctx.root, entry.index, pop), () => done);
@@ -64,6 +72,7 @@ export function useWorkCommands() {
     stageAll: () => stageAll(ctx),
     discard: (files: FileChange[]) => discard(ctx, files, discarded),
     saveStash: () => saveStash(ctx),
+    stashFiles: (files: FileChange[]) => stashFiles(ctx, files),
     applyStash: (e: StashEntry, pop: boolean) => applyStash(ctx, e, pop),
     dropStash: (e: StashEntry) => dropStash(ctx, e),
     openFile: (path: string) => openFile(ctx, path),
