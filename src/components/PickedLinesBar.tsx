@@ -1,6 +1,5 @@
-// Floating actions for the picked diff lines, pinned to the top-right corner of the picked block (centred on the first
-// picked row, where code lines usually leave the right end empty). It follows scrolling and stays inside the visible
-// diff when the picked lines scroll out of view.
+// Floating actions for the picked diff lines, sitting on the top-right corner of the picked block: the bar's bottom is
+// 4px above the first picked row. It follows scrolling and stays inside the visible diff when the pick scrolls away.
 import { useLayoutEffect, useRef, useState } from "react";
 import { DELETE_KEYS } from "@/lib/shortcuts";
 
@@ -19,8 +18,10 @@ interface Props {
 }
 
 const GAP = 6;
+/** Space between the bar's bottom and the first picked row. */
+const LIFT = 4;
 
-/** Top offset (inside .diff) for the bar: centred on the first picked row, clamped to the visible body. */
+/** Top offset (inside .diff) for the bar: just above the first picked row, clamped to the visible body. */
 function placeBar(bar: HTMLElement): number | null {
   const diff = bar.closest(".diff");
   const body = diff?.querySelector(".diff__body");
@@ -29,7 +30,7 @@ function placeBar(bar: HTMLElement): number | null {
   const area = body.getBoundingClientRect();
   const row = first.getBoundingClientRect();
   const h = bar.offsetHeight;
-  const top = row.top + (row.height - h) / 2;
+  const top = row.top - LIFT - h;
   return Math.min(Math.max(top, area.top + GAP), area.bottom - GAP - h) - diff.getBoundingClientRect().top;
 }
 
