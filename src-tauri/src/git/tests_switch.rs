@@ -78,6 +78,35 @@ fn a_new_file_in_the_way_is_blocked_as_untracked() {
 }
 
 #[test]
+fn a_changed_file_and_a_new_file_in_the_way_need_new_files_stashed_too() {
+    let tmp = two_branches();
+    let d = tmp.path();
+    put(d, FILE, "1\nmine\n3\n");
+    put(d, "new.txt", "mine\n");
+    let blocked = switch::switch(d, &TOPIC).unwrap().blocked.expect("blocked");
+    assert_eq!(blocked.files, [FILE, "new.txt"]);
+    assert!(blocked.untracked);
+    switch::stash_and_switch(d, &TOPIC, "both", blocked.untracked).unwrap();
+    assert_eq!(head(d), "topic");
+}
+
+#[test]
+fn applying_a_stash_is_refused_while_other_conflicts_are_unresolved() {
+    let tmp = two_branches();
+    let d = tmp.path();
+    put(d, "other.txt", "stashed\n");
+    stash::save(d, "wip", false, &[]).unwrap();
+    put(d, FILE, "1\ntwo on main\n3\n");
+    sh(d, &["commit", "-q", "-am", "main"]);
+    assert!(git(d, &["merge", "topic"], Access::Write).is_err(), "the merge stops at a conflict");
+    let oid = stash::list(d).unwrap()[0].oid.clone();
+    let err = stash::apply(d, &oid, true).unwrap_err().message;
+    assert!(err.starts_with("Resolve the current conflicts first"), "{err}");
+    assert_eq!(fs::read_to_string(d.join("other.txt")).unwrap(), "o\n", "nothing applied");
+    assert_eq!(stash::list(d).unwrap().len(), 1);
+}
+
+#[test]
 fn other_failures_stay_errors_and_a_clean_switch_is_not_blocked() {
     let tmp = two_branches();
     let d = tmp.path();

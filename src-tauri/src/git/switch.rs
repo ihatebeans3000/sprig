@@ -4,7 +4,7 @@
 //! staged).
 
 use super::refs;
-use super::runner::{git, Access, GitResult};
+use super::runner::{git, Access, GitError, GitResult};
 use super::stash;
 use serde::Serialize;
 use std::path::Path;
@@ -58,8 +58,13 @@ pub fn stash_and_switch(repo: &Path, target: &Target, message: &str, include_unt
     stash::save(repo, message, include_untracked, &[])?;
     let oid = git(repo, &["rev-parse", "--verify", "stash@{0}"], Access::Read)?.text().trim().to_string();
     if let Err(e) = run_switch(repo, target) {
-        stash::pop_exact(repo, &oid)?;
-        return Err(e);
+        return Err(match stash::pop_exact(repo, &oid) {
+            Ok(()) => e,
+            Err(back) => GitError::new(format!(
+                "{}\nPutting your changes back failed too ({}). They are safe in the stash \"{message}\".",
+                e.message, back.message
+            )),
+        });
     }
     Ok(oid)
 }

@@ -116,9 +116,13 @@ fn unmerged(repo: &Path) -> GitResult<Vec<String>> {
     Ok(out.text().split('\0').filter(|p| !p.is_empty()).map(String::from).collect())
 }
 
-/// Applies (or pops) the stash. Exit 1 with unmerged files is a conflict, not a failure.
+/// Applies (or pops) the stash. Exit 1 with unmerged files is a conflict, not a failure. Refused while other
+/// conflicts are unresolved, so any unmerged file afterwards comes from this stash.
 pub fn apply(repo: &Path, oid: &str, pop: bool) -> GitResult<Applied> {
     let r = stash_ref(repo, oid)?;
+    if !unmerged(repo)?.is_empty() {
+        return Err(GitError::new("Resolve the current conflicts first, then apply the stash. Nothing was changed."));
+    }
     refuse_taken_new_files(repo, &r)?;
     let out = run(repo, &["stash", if pop { "pop" } else { "apply" }, &r], Access::Write, None, &[0, 1]).map_err(explain)?;
     if out.code != Some(1) {
