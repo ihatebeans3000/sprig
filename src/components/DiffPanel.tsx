@@ -1,5 +1,5 @@
 // Diff of working changes. Stage, unstage or discard per hunk, or only the picked lines (drag, ⇧-click, ⌘-click).
-// With lines picked: S stages, U unstages, ⌘⌫ discards, ⌘C copies, Esc clears.
+// With lines picked: S or ⌘↵ stages, U unstages, ⌘⌫ discards (unstaged) or unstages (staged), ⌘C copies, Esc clears.
 import { useEffect } from "react";
 import { DiffView, type HunkButton } from "@/components/DiffView";
 import { PickedLinesBar } from "@/components/PickedLinesBar";
@@ -117,7 +117,7 @@ type LineActs = ReturnType<typeof useLineActions>;
 /** Keys while lines are picked. Letters are read by position (e.code) so they work with a Korean keyboard layout too. */
 function useLineKeys(mode: LineMode | null, lines: LineSelection, act: LineActs) {
   const isActive = !!mode && lines.count > 0;
-  useCommandLayer({ delete: () => mode === "unstaged" && act.discard() }, isActive && mode === "unstaged");
+  useCommandLayer({ delete: () => (mode === "unstaged" ? act.discard() : act.unstage()), stage_selected: () => mode === "unstaged" && act.stage() }, isActive);
   useEffect(() => {
     if (!isActive) return;
     const onKey = (e: KeyboardEvent) => {

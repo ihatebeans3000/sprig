@@ -1,6 +1,6 @@
 // Keys in the changes view: ↑↓ move between changed files, Space stages or unstages the selected file,
-// ⌘⌫ (Windows: Ctrl+Backspace) discards it after asking. After Space or ⌘⌫ the next file in the same group is selected,
-// so pressing Space repeatedly walks down the list.
+// ⌘↵ stages it, ⌘⌫ unstages a staged file or discards an unstaged one (after asking). Windows uses Ctrl.
+// Afterwards the next file in the same group is selected, so repeating the key walks down the list.
 import { useEffect } from "react";
 import { useRepo } from "@/context/RepoContext";
 import { useCommandLayer } from "@/context/ShortcutContext";
@@ -55,16 +55,16 @@ function useMoveAndStage(selection: FileSelection | null, select: (s: FileSelect
 }
 
 export function useChangeKeys(status: Status | null, selection: FileSelection | null, select: (s: FileSelection | null) => void) {
-  const { notifyDone } = useRepo();
   const work = useWorkCommands();
   const { toggleStage, move } = useMoveAndStage(selection, select);
-  const discard = () => {
+  const remove = () => {
     if (!selection || !status || selection.file.kind === "conflicted") return;
-    if (selection.source === "staged") return notifyDone("Staged changes can't be discarded here. Unstage the file first.");
+    if (selection.source === "staged") return void toggleStage(selection, status);
     const next = nextInGroup(selection, status);
     void work.discard([selection.file]).then((ok) => ok && select(next));
   };
-  useCommandLayer({ delete: discard }, !!selection);
+  const stage = () => { if (selection && status && selection.source !== "staged") void toggleStage(selection, status); };
+  useCommandLayer({ delete: remove, stage_selected: stage }, !!selection);
   useListKeys((e) => {
     if (!status) return false;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { move(e.key === "ArrowDown" ? 1 : -1, status); return true; }

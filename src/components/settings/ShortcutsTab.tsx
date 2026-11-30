@@ -1,5 +1,5 @@
 // Keyboard shortcut list.
-import { COMMANDS, DELETE_KEYS, formatKeys, IS_MAC, tabKeyLabel, type CommandSpec } from "@/lib/shortcuts";
+import { COMMANDS, DELETE_KEYS, formatKeys, IS_MAC, STAGE_KEYS, tabKeyLabel, type CommandSpec } from "@/lib/shortcuts";
 
 const MOD = IS_MAC ? "⌘" : "Ctrl+";
 
@@ -10,7 +10,8 @@ const EXTRAS: { label: string; keys: string }[] = [
   { label: "Commit", keys: `${MOD}↵` },
   { label: "Move between commits or changed files", keys: "↑ ↓" },
   { label: "Stage or unstage the selected file", keys: "Space" },
-  { label: "Discard the selected file or lines (asks first)", keys: DELETE_KEYS },
+  { label: "Stage the selected file or lines", keys: STAGE_KEYS },
+  { label: "Unstage a staged file or lines, discard unstaged ones (asks first)", keys: DELETE_KEYS },
   { label: "Pick lines in a diff: drag, or click with", keys: `⇧ ${IS_MAC ? "⌘" : "Ctrl"}` },
   { label: "Stage or unstage the picked lines", keys: "S U" },
   { label: "Copy the picked lines", keys: `${MOD}C` },

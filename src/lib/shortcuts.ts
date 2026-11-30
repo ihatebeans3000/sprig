@@ -4,7 +4,7 @@ export type CommandId =
   | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
-  | "delete";
+  | "delete" | "stage_selected";
 
 export interface CommandSpec {
   id: CommandId;
@@ -43,8 +43,10 @@ export const COMMANDS: CommandSpec[] = [
   { id: "stage_all", label: "Stage all", group: "Repository", key: "a", shift: true },
   { id: "stash", label: "Stash changes", group: "Repository", key: "s", shift: true },
   { id: "new_branch", label: "New branch", group: "Repository", key: "b", shift: true },
-  // ⌘⌫ (Windows: Ctrl+Backspace) is wired by its own listener, not here: in text fields it must keep deleting text.
-  { id: "delete", label: "Discard the selected file or lines", group: "Repository" },
+  // ⌘↵ and ⌘⌫ (Windows: Ctrl+Enter, Ctrl+Backspace) are wired by their own listener, not here: in text fields they
+  // must keep committing and deleting text.
+  { id: "stage_selected", label: "Stage the selected file or lines", group: "Repository" },
+  { id: "delete", label: "Unstage (staged) or discard (unstaged) the selected file or lines", group: "Repository" },
 ];
 
 export const IS_MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -75,6 +77,8 @@ export function matchTabNumber(e: KeyboardEvent): number | null {
 
 /** ⌘⌫ on macOS, Ctrl+Backspace on Windows. */
 export const DELETE_KEYS = IS_MAC ? "⌘⌫" : "Ctrl+Backspace";
+/** ⌘↵ on macOS, Ctrl+Enter on Windows. */
+export const STAGE_KEYS = IS_MAC ? "⌘↵" : "Ctrl+Enter";
 
 export function keyLabel(id: string): string {
   const spec = COMMANDS.find((c) => c.id === id);

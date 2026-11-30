@@ -28,15 +28,19 @@ function useKeyboard(run: (id: CommandId) => void) {
   }, [run]);
 }
 
-/** ⌘⌫ (Windows: Ctrl+Backspace) runs "delete"; each screen decides what it removes. Not a menu shortcut, so text fields
- *  keep their own ⌘⌫ (delete to line start). */
-function useDeleteKey(run: (id: CommandId) => void) {
+/** Keys that act on the current selection, outside text fields only. */
+const SELECTION_KEYS: Record<string, CommandId> = { Backspace: "delete", Enter: "stage_selected" };
+
+/** ⌘⌫ runs "delete" and ⌘↵ runs "stage_selected" (Windows: Ctrl); each screen decides what they do. Not menu shortcuts,
+ *  so text fields keep their own ⌘⌫ (delete to line start) and ⌘↵ (commit in the message box). */
+function useSelectionKeys(run: (id: CommandId) => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      if (!mod || e.altKey || e.shiftKey || e.key !== "Backspace" || !isAppKeyTarget(e)) return;
+      const id = SELECTION_KEYS[e.key];
+      if (!mod || !id || e.altKey || e.shiftKey || e.isComposing || !isAppKeyTarget(e)) return;
       e.preventDefault();
-      run("delete");
+      run(id);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -80,7 +84,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
   }, []);
   const openSearch = useCallback(() => run("search"), [run]);
   useKeyboard(run);
-  useDeleteKey(run);
+  useSelectionKeys(run);
   useMenuEvents(run);
   useDoubleShift(openSearch);
   return <ShortcutContext.Provider value={{ register, run }}>{children}</ShortcutContext.Provider>;
