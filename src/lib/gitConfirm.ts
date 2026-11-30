@@ -2,7 +2,7 @@
 // applying a stash, cherry-pick, prune). Each says what will happen in this repository's terms: which branch, how
 // many commits, what happens on a conflict. Automatic fetch never asks.
 import type { ConfirmRequest } from "@/context/DialogContext";
-import type { HeadState, Remote, StashEntry } from "@/lib/types";
+import type { HeadState, Remote } from "@/lib/types";
 
 const commits = (n: number) => `${n} ${n === 1 ? "commit" : "commits"}`;
 
@@ -30,7 +30,7 @@ export function pushRequest(head: HeadState | undefined, remotes: Remote[]): Con
   return { title: `Push ${branch}?`, message: sends + behind, confirmLabel: "Push" };
 }
 
-export function stashRequest(entry: StashEntry, pop: boolean): ConfirmRequest {
+export function stashRequest(entry: { message: string }, pop: boolean): ConfirmRequest {
   const message = pop
     ? "Puts these changes back into your files and removes the stash. If they conflict with your files, the stash is kept, so nothing is lost."
     : "Puts these changes back into your files. The stash stays in the list.";

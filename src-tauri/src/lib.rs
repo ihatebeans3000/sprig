@@ -78,6 +78,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::push,
         commands_write::checkout_branch,
         commands_write::checkout_commit,
+        commands_write::stash_and_switch,
         commands_write::create_branch,
         commands_write::delete_branch,
         commands_write::rename_branch,

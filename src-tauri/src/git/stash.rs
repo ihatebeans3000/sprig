@@ -1,6 +1,8 @@
-//! Stash: list, save, apply, pop, drop.
+//! Stash: list, save, apply, pop, drop. Apply, pop and drop take the stash's oid (indexes shift as stashes come and
+//! go) and look its index up at the moment of the call. Applying reports conflicts as data: git keeps the stash then,
+//! and there is nothing to continue; the conflicts are just resolved in the working tree.
 
-use super::runner::{git, Access, GitError, GitResult};
+use super::runner::{git, run, Access, GitError, GitResult};
 use serde::Serialize;
 use std::path::Path;
 
@@ -52,12 +54,91 @@ pub fn save(repo: &Path, message: &str, include_untracked: bool, paths: &[String
     Ok(())
 }
 
-pub fn apply(repo: &Path, index: u32, pop: bool) -> GitResult<()> {
-    let r = format!("stash@{{{index}}}");
-    git(repo, &["stash", if pop { "pop" } else { "apply" }, &r], Access::Write).map(|_| ())
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Applied {
+    /// Files left with conflicts; empty when it applied cleanly. With conflicts git keeps the stash, even on pop.
+    pub conflicts: Vec<String>,
 }
 
-pub fn drop(repo: &Path, index: u32) -> GitResult<()> {
-    let r = format!("stash@{{{index}}}");
+/// Index of the stash with this oid right now.
+pub fn index_of(repo: &Path, oid: &str) -> GitResult<u32> {
+    let found = list(repo)?.into_iter().find(|s| s.oid == oid).map(|s| s.index);
+    found.ok_or_else(|| GitError::new("That stash is no longer in the stash list."))
+}
+
+fn stash_ref(repo: &Path, oid: &str) -> GitResult<String> {
+    Ok(format!("stash@{{{}}}", index_of(repo, oid)?))
+}
+
+/// "a", "a and b", "a, b and 2 more"
+pub(crate) fn name_list(files: &[String]) -> String {
+    match files {
+        [] => "some files".into(),
+        [a] => a.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [a, b, rest @ ..] => format!("{a}, {b} and {} more", rest.len()),
+    }
+}
+
+/// The tab-indented file lines git prints under an error.
+pub(crate) fn listed_files(message: &str) -> Vec<String> {
+    message.lines().filter_map(|l| l.strip_prefix('\t')).filter(|f| !f.is_empty()).map(String::from).collect()
+}
+
+/// New files in the stash that already exist here. git would apply the rest and then stop half way, so refuse first.
+fn refuse_taken_new_files(repo: &Path, stash: &str) -> GitResult<()> {
+    let untracked = format!("{stash}^3");
+    if git(repo, &["rev-parse", "--verify", "--quiet", &untracked], Access::Read).is_err() {
+        return Ok(());
+    }
+    let out = git(repo, &["ls-tree", "-r", "-z", "--name-only", &untracked], Access::Read)?;
+    let text = out.text();
+    let taken: Vec<String> = text.split('\0').filter(|p| !p.is_empty() && repo.join(p).symlink_metadata().is_ok()).map(String::from).collect();
+    if taken.is_empty() {
+        return Ok(());
+    }
+    let verb = if taken.len() == 1 { "exists" } else { "exist" };
+    Err(GitError::new(format!("The stash has new files that already {verb} here: {}. Move or delete them first. Nothing was changed.", name_list(&taken))))
+}
+
+/// git's refusal because uncommitted changes to the same files would be overwritten, in plain words.
+fn explain(e: GitError) -> GitError {
+    if !e.message.contains("would be overwritten by merge") {
+        return e;
+    }
+    let files = name_list(&listed_files(&e.message));
+    GitError::new(format!("Your uncommitted changes to {files} would be overwritten. Commit or stash them first. Nothing was changed, and the stash is kept."))
+}
+
+fn unmerged(repo: &Path) -> GitResult<Vec<String>> {
+    let out = git(repo, &["diff", "--name-only", "--diff-filter=U", "-z"], Access::Read)?;
+    Ok(out.text().split('\0').filter(|p| !p.is_empty()).map(String::from).collect())
+}
+
+/// Applies (or pops) the stash. Exit 1 with unmerged files is a conflict, not a failure.
+pub fn apply(repo: &Path, oid: &str, pop: bool) -> GitResult<Applied> {
+    let r = stash_ref(repo, oid)?;
+    refuse_taken_new_files(repo, &r)?;
+    let out = run(repo, &["stash", if pop { "pop" } else { "apply" }, &r], Access::Write, None, &[0, 1]).map_err(explain)?;
+    if out.code != Some(1) {
+        return Ok(Applied { conflicts: vec![] });
+    }
+    let conflicts = unmerged(repo)?;
+    if conflicts.is_empty() {
+        let why = if out.stderr.is_empty() { out.text() } else { out.stderr.clone() };
+        return Err(GitError::new(why.trim().to_string()));
+    }
+    Ok(Applied { conflicts })
+}
+
+/// Pops exactly this stash, staged changes back as staged (undoes a stash that was just made).
+pub fn pop_exact(repo: &Path, oid: &str) -> GitResult<()> {
+    let r = stash_ref(repo, oid)?;
+    git(repo, &["stash", "pop", "--index", &r], Access::Write).map(|_| ())
+}
+
+pub fn drop(repo: &Path, oid: &str) -> GitResult<()> {
+    let r = stash_ref(repo, oid)?;
     git(repo, &["stash", "drop", &r], Access::Write).map(|_| ())
 }

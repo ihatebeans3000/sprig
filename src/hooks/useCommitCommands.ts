@@ -1,4 +1,5 @@
 import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { switchTo } from "@/hooks/stashFlows";
 import { write } from "@/lib/apiWrite";
 import { shortenOid } from "@/lib/format";
 import { cherryPickRequest } from "@/lib/gitConfirm";
@@ -19,7 +20,7 @@ async function checkoutCommit(ctx: CommandContext, commit: Commit) {
     message: "You will be on a detached HEAD. Create a branch there if you want to keep new commits.",
     confirmLabel: "Check out",
   });
-  return ok && ctx.runTask("Checking out", () => write.checkoutCommit(ctx.root, commit.oid), () => `At ${shortenOid(commit.oid)}.`);
+  return ok && switchTo(ctx, { label: shortenOid(commit.oid), name: commit.oid, remote: false, detach: true });
 }
 
 async function cherryPick(ctx: CommandContext, commit: Commit) {
@@ -79,7 +80,7 @@ function checkoutHere(ctx: CommandContext, commit: Commit) {
   const local = pick.isRemote ? pick.name.split("/").slice(1).join("/") : pick.name;
   const holder = worktreeHolding(ctx, local);
   if (holder) return offerWorktree(ctx, local, holder);
-  return ctx.runTask("Checking out", () => write.checkoutBranch(ctx.root, pick.name, pick.isRemote), () => `Switched to ${local}.`);
+  return switchTo(ctx, { label: local, name: pick.name, remote: pick.isRemote, detach: false });
 }
 
 /** Multiple commits: cherry-pick oldest first (the list is newest first, so reverse it). */

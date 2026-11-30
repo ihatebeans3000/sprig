@@ -4,6 +4,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { DEMO_COMMITS, DEMO_TAGS, makeDemoBranches } from "@/dev/demoHistory";
 import { fileHandlers } from "@/dev/mockFiles";
 import { conflictFileFor, recoverHandlers, withMockConflict } from "@/dev/mockRecover";
+import { switchHandlers } from "@/dev/mockSwitch";
 import { signInHandlers } from "@/dev/mockSignIn";
 import {
   demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
@@ -119,8 +120,8 @@ const writeHandlers: Record<string, (args: Args) => unknown> = {
 };
 
 const SILENT = ["stage", "unstage", "discard", "apply_hunk", "apply_lines", "resolve_conflict", "abort_operation", "continue_operation",
-  "checkout_branch", "checkout_commit", "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
-  "delete_tag", "stash_save", "stash_apply", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
+  "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
+  "delete_tag", "stash_save", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
   "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote"];
 
 /** For measuring: set e.g. window.__mockLatency = { commit_diff: 60 } in the console to delay replies to just that command. */
@@ -134,7 +135,7 @@ export function installMockBackend() {
     const args = (payload ?? {}) as Args;
     const conflict = cmd === "read_file" ? conflictFileFor(args) : undefined;
     if (conflict) return conflict;
-    const handle = recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
+    const handle = switchHandlers[cmd] ?? recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
     if (handle) return delayed(cmd, () => handle(args));
     if (SILENT.includes(cmd)) return null;
     throw new Error(`mock: unknown command ${cmd}`);

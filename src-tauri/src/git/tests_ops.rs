@@ -145,9 +145,10 @@ fn stash_save_list_apply_drop() {
     let list = stash::list(&d).unwrap();
     assert_eq!(list.len(), 1);
     assert!(list[0].message.contains("wip — café"));
-    stash::apply(&d, 0, false).unwrap();
+    let oid = list[0].oid.clone();
+    stash::apply(&d, &oid, false).unwrap();
     assert_eq!(status::read(&d).unwrap().unstaged.len(), 2);
-    stash::drop(&d, 0).unwrap();
+    stash::drop(&d, &oid).unwrap();
     assert!(stash::list(&d).unwrap().is_empty());
 }
 
@@ -166,7 +167,8 @@ fn stashes_only_the_chosen_files_including_a_new_one() {
     stash::save(&d, "just a and new", true, &["a.txt".into(), "new.txt".into()]).unwrap();
     let st = status::read(&d).unwrap();
     assert_eq!(st.unstaged.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["b.txt"], "b stays, a and new are stashed");
-    stash::apply(&d, 0, true).unwrap();
+    let oid = stash::list(&d).unwrap()[0].oid.clone();
+    stash::apply(&d, &oid, true).unwrap();
     assert_eq!(status::read(&d).unwrap().unstaged.len(), 3);
 }
 

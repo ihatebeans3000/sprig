@@ -19,6 +19,7 @@ pub mod runner;
 pub mod show;
 pub mod stash;
 pub mod status;
+pub mod switch;
 pub mod undo;
 pub mod worktree;
 pub mod worktrees;
@@ -37,5 +38,7 @@ mod tests_undo;
 mod tests_rebase;
 #[cfg(test)]
 mod tests_conflict;
+#[cfg(test)]
+mod tests_switch;
 
 pub use runner::{GitError, GitResult};

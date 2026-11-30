@@ -105,13 +105,23 @@ pub async fn push(repo: String, force_with_lease: bool) -> GitResult<String> {
 }
 
 #[tauri::command]
-pub async fn checkout_branch(repo: String, name: String, remote: bool) -> GitResult<()> {
-    blocking(move || git::refs::checkout(Path::new(&repo), &name, remote)).await
+pub async fn checkout_branch(repo: String, name: String, remote: bool) -> GitResult<git::switch::SwitchOutcome> {
+    blocking(move || git::switch::switch(Path::new(&repo), &git::switch::Target::Branch { name: &name, remote })).await
 }
 
 #[tauri::command]
-pub async fn checkout_commit(repo: String, oid: String) -> GitResult<()> {
-    blocking(move || git::refs::checkout_commit(Path::new(&repo), &oid)).await
+pub async fn checkout_commit(repo: String, oid: String) -> GitResult<git::switch::SwitchOutcome> {
+    blocking(move || git::switch::switch(Path::new(&repo), &git::switch::Target::Commit(&oid))).await
+}
+
+/// Stashes the uncommitted changes, then switches to the branch (or the commit, with detach). Returns the stash's oid.
+#[tauri::command]
+pub async fn stash_and_switch(repo: String, name: String, remote: bool, detach: bool, include_untracked: bool, message: String) -> GitResult<String> {
+    blocking(move || {
+        let target = if detach { git::switch::Target::Commit(&name) } else { git::switch::Target::Branch { name: &name, remote } };
+        git::switch::stash_and_switch(Path::new(&repo), &target, &message, include_untracked)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -150,13 +160,13 @@ pub async fn stash_save(repo: String, message: String, include_untracked: bool, 
 }
 
 #[tauri::command]
-pub async fn stash_apply(repo: String, index: u32, pop: bool) -> GitResult<()> {
-    blocking(move || git::stash::apply(Path::new(&repo), index, pop)).await
+pub async fn stash_apply(repo: String, oid: String, pop: bool) -> GitResult<git::stash::Applied> {
+    blocking(move || git::stash::apply(Path::new(&repo), &oid, pop)).await
 }
 
 #[tauri::command]
-pub async fn stash_drop(repo: String, index: u32) -> GitResult<()> {
-    blocking(move || git::stash::drop(Path::new(&repo), index)).await
+pub async fn stash_drop(repo: String, oid: String) -> GitResult<()> {
+    blocking(move || git::stash::drop(Path::new(&repo), &oid)).await
 }
 
 #[tauri::command]

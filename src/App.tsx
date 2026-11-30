@@ -32,6 +32,7 @@ import type { CloneRequest } from "@/hooks/useCloneJob";
 import { useRepoTabs, type RepoTabs } from "@/hooks/useRepoTabs";
 import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { useRepoSync } from "@/hooks/useRepoSync";
+import { useStashDropPrompt } from "@/hooks/useStashDropPrompt";
 import { useToast } from "@/hooks/useToast";
 
 /** ⌘Q with unsaved edits: the backend asks the page ("quit-requested"); quit once the edits are saved or dropped. */
@@ -145,6 +146,7 @@ function useScreenDialogState() {
 function useScreenSetup(onClose: () => void, togglePalette: () => void) {
   const sidebar = useSidebarToggle();
   useRepoSync();
+  useStashDropPrompt();
   useRepoCommandHandlers(onClose, togglePalette);
   useScreenCommands(sidebar.toggle);
   return sidebar;

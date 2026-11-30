@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
 import type { RebaseOutcome, RebasePlan, RebaseStep } from "@/lib/rebaseTypes";
 import type { Backup } from "@/lib/recoverTypes";
+import type { StashApplied, SwitchOutcome } from "@/lib/switchTypes";
 import type { FileContent, HunkAction, Identity } from "@/lib/types";
 
 const call = <T>(cmd: string, args: Record<string, unknown>) => runSafely(() => invoke<T>(cmd, args));
@@ -33,8 +34,12 @@ export const write = {
   fetchRemotes: (repo: string) => call<string>("fetch", { repo }),
   pullBranch: (repo: string, rebase: boolean) => call<string>("pull", { repo, rebase }),
   pushBranch: (repo: string, forceWithLease: boolean) => call<string>("push", { repo, forceWithLease }),
-  checkoutBranch: (repo: string, name: string, remote: boolean) => call<void>("checkout_branch", { repo, name, remote }),
-  checkoutCommit: (repo: string, oid: string) => call<void>("checkout_commit", { repo, oid }),
+  /** blocked: uncommitted changes are in the way (nothing switched). */
+  checkoutBranch: (repo: string, name: string, remote: boolean) => call<SwitchOutcome>("checkout_branch", { repo, name, remote }),
+  checkoutCommit: (repo: string, oid: string) => call<SwitchOutcome>("checkout_commit", { repo, oid }),
+  /** Stashes the uncommitted changes, then switches (to a commit with detach). Returns the stash's oid. */
+  stashAndSwitch: (repo: string, name: string, remote: boolean, detach: boolean, includeUntracked: boolean, message: string) =>
+    call<string>("stash_and_switch", { repo, name, remote, detach, includeUntracked, message }),
   createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
     call<void>("create_branch", { repo, name, start, checkout }),
   deleteBranch: (repo: string, name: string, force: boolean) => call<void>("delete_branch", { repo, name, force }),
@@ -45,8 +50,8 @@ export const write = {
   /** paths: only these files (null = all changes). */
   saveStash: (repo: string, message: string, includeUntracked: boolean, paths: string[] | null = null) =>
     call<void>("stash_save", { repo, message, includeUntracked, paths }),
-  applyStash: (repo: string, index: number, pop: boolean) => call<void>("stash_apply", { repo, index, pop }),
-  dropStash: (repo: string, index: number) => call<void>("stash_drop", { repo, index }),
+  applyStash: (repo: string, oid: string, pop: boolean) => call<StashApplied>("stash_apply", { repo, oid, pop }),
+  dropStash: (repo: string, oid: string) => call<void>("stash_drop", { repo, oid }),
   addRemote: (repo: string, name: string, url: string) => call<void>("add_remote", { repo, name, url }),
   editRemote: (repo: string, name: string, newName: string, url: string) => call<void>("edit_remote", { repo, name, newName, url }),
   removeRemote: (repo: string, name: string) => call<void>("remove_remote", { repo, name }),

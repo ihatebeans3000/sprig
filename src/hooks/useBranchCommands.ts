@@ -1,4 +1,5 @@
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { switchTo } from "@/hooks/stashFlows";
 import { recoverApi } from "@/lib/apiRecover";
 import { write } from "@/lib/apiWrite";
 import type { Branch } from "@/lib/types";
@@ -9,7 +10,7 @@ export function localName(branch: Branch): string {
 }
 
 function checkout(ctx: CommandContext, branch: Branch) {
-  return ctx.runTask("Checking out", () => write.checkoutBranch(ctx.root, branch.name, branch.remote), () => `Switched to ${localName(branch)}.`);
+  return switchTo(ctx, { label: localName(branch), name: branch.name, remote: branch.remote, detach: false });
 }
 
 async function newBranch(ctx: CommandContext, start: string | null, startLabel: string) {

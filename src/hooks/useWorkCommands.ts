@@ -1,11 +1,11 @@
-import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { applyStash } from "@/hooks/stashFlows";
 import { useRestore } from "@/hooks/useRecover";
 import type { DoneMessage } from "@/context/RepoContext";
 import type { Backup } from "@/lib/recoverTypes";
 import { listChangePaths } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { write } from "@/lib/apiWrite";
-import { stashRequest } from "@/lib/gitConfirm";
 import { discardLocally, stageLocally } from "@/lib/statusGuess";
 import type { FileChange, StashEntry } from "@/lib/types";
 
@@ -45,15 +45,9 @@ async function stashFiles(ctx: CommandContext, files: FileChange[]) {
   return !!answer && ctx.runTask("Stashing", () => write.saveStash(ctx.root, answer.value, hasNew, files.flatMap(listChangePaths)), () => `Stashed ${names}.`);
 }
 
-async function applyStash(ctx: CommandContext, entry: StashEntry, pop: boolean) {
-  if (!(await askFirst(ctx, stashRequest(entry, pop)))) return false;
-  const done = pop ? "Popped the stash." : "Applied the stash.";
-  return ctx.runTask(pop ? "Popping stash" : "Applying stash", () => write.applyStash(ctx.root, entry.index, pop), () => done);
-}
-
 async function dropStash(ctx: CommandContext, entry: StashEntry) {
   const ok = await ctx.confirm({ title: "Drop this stash?", message: entry.message, confirmLabel: "Drop", danger: true });
-  return ok && ctx.runTask("Dropping stash", () => write.dropStash(ctx.root, entry.index), () => "Dropped the stash.");
+  return ok && ctx.runTask("Dropping stash", () => write.dropStash(ctx.root, entry.oid), () => "Dropped the stash.");
 }
 
 async function openFile(ctx: CommandContext, path: string) {
