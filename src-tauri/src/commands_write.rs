@@ -31,6 +31,12 @@ pub async fn apply_hunk(repo: String, path: String, hunk_index: usize, action: H
     blocking(move || git::worktree::apply_hunk(Path::new(&repo), &path, hunk_index, action, context)).await
 }
 
+/// Stages, unstages or discards only the picked lines of the shown diff.
+#[tauri::command]
+pub async fn apply_lines(repo: String, path: String, picks: Vec<git::lines::LinePick>, action: HunkAction, context: u32) -> GitResult<()> {
+    blocking(move || git::lines::apply_lines(Path::new(&repo), &path, &picks, action, context)).await
+}
+
 #[tauri::command]
 pub async fn resolve_conflict(repo: String, path: String, side: Side) -> GitResult<()> {
     blocking(move || git::worktree::resolve_with(Path::new(&repo), &path, side)).await

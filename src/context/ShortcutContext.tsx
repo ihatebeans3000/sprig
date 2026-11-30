@@ -2,7 +2,8 @@
 // Each screen pushes a command layer (useCommandHandlers); lookup starts from the top layer.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { HAS_NATIVE_MENU, matchShortcut, type CommandId } from "@/lib/shortcuts";
+import { isAppKeyTarget } from "@/lib/keyGuard";
+import { HAS_NATIVE_MENU, IS_MAC, matchShortcut, type CommandId } from "@/lib/shortcuts";
 
 export type Handlers = Partial<Record<CommandId, () => void>>;
 
@@ -21,6 +22,21 @@ function useKeyboard(run: (id: CommandId) => void) {
       if (!id) return;
       e.preventDefault();
       run(id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [run]);
+}
+
+/** ⌘⌫ (Windows: Ctrl+Backspace) runs "delete"; each screen decides what it removes. Not a menu shortcut, so text fields
+ *  keep their own ⌘⌫ (delete to line start). */
+function useDeleteKey(run: (id: CommandId) => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!mod || e.altKey || e.shiftKey || e.key !== "Backspace" || !isAppKeyTarget(e)) return;
+      e.preventDefault();
+      run("delete");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -64,6 +80,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
   }, []);
   const openSearch = useCallback(() => run("search"), [run]);
   useKeyboard(run);
+  useDeleteKey(run);
   useMenuEvents(run);
   useDoubleShift(openSearch);
   return <ShortcutContext.Provider value={{ register, run }}>{children}</ShortcutContext.Provider>;

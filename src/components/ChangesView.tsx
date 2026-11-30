@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useCommandHandlers } from "@/context/ShortcutContext";
+import { useChangeKeys } from "@/hooks/useChangeKeys";
 import { ColumnGrip, FILE_LIST_COLUMN } from "@/hooks/useColumnResize";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { keyLabel } from "@/lib/shortcuts";
@@ -19,6 +20,7 @@ function useFileSelection(status: Status | null) {
   const { openFile } = useWorkCommands();
   useDropVanishedSelection(status, selection, setSelection);
   useCommandHandlers({ open_file: () => selection && void openFile(selection.file.path) });
+  useChangeKeys(status, selection, setSelection);
   return { selection, setSelection };
 }
 

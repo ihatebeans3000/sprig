@@ -59,3 +59,14 @@
 .line__eof { color: var(--st-deleted); font-family: var(--ui); font-size: 11px; margin-left: 8px; }
 
 .empty-state { flex: 1; display: grid; place-items: center; color: var(--text-3); text-align: center; padding: 24px; }
+
+/* Line picking (changes view): rows are picked instead of text-selected */
+.diff--pickable .diff__body { user-select: none; }
+.diff--pickable .line--add, .diff--pickable .line--del { cursor: pointer; }
+.line--picked { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.line--picked .line__no { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--text); }
+.linebar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px;
+  border-top: 1px solid var(--hair-strong); background: var(--bg-panel);
+}
+.linebar__count { flex: 1; min-width: 0; color: var(--text-2); font-size: 12px; }

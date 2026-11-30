@@ -12,6 +12,9 @@ export const write = {
   discardChanges: (repo: string, tracked: string[], untracked: string[]) => call<void>("discard", { repo, tracked, untracked }),
   applyHunk: (repo: string, path: string, hunkIndex: number, action: HunkAction, context: number) =>
     call<void>("apply_hunk", { repo, path, hunkIndex, action, context }),
+  /** Stages, unstages or discards only the picked lines of the shown diff. */
+  applyLines: (repo: string, path: string, picks: LinePick[], action: HunkAction, context: number) =>
+    call<void>("apply_lines", { repo, path, picks, action, context }),
   resolveConflict: (repo: string, path: string, side: "ours" | "theirs") => call<void>("resolve_conflict", { repo, path, side }),
   abortOperation: (repo: string) => call<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => call<void>("continue_operation", { repo }),
@@ -46,3 +49,13 @@ export const write = {
   setIdentity: (repo: string | null, scope: "global" | "local", identity: Identity) =>
     call<void>("set_identity", { repo, scope, identity }),
 };
+
+/** One picked diff line as shown. kind, text and header let the backend refuse a diff that changed since. */
+export interface LinePick {
+  hunk: number;
+  /** Index within the hunk's lines. */
+  line: number;
+  kind: "add" | "del";
+  text: string;
+  header: string;
+}

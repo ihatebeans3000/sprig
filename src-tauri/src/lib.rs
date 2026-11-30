@@ -65,6 +65,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::commit,
         commands_write::discard,
         commands_write::apply_hunk,
+        commands_write::apply_lines,
         commands_write::resolve_conflict,
         commands_write::abort_operation,
         commands_write::continue_operation,

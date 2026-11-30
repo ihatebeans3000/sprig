@@ -6,6 +6,7 @@ pub mod config;
 pub mod diff;
 pub mod files;
 pub mod history;
+pub mod lines;
 pub mod log;
 pub mod range;
 pub mod ops;
@@ -25,5 +26,7 @@ mod tests;
 mod tests_ops;
 #[cfg(test)]
 mod tests_clone;
+#[cfg(test)]
+mod tests_lines;
 
 pub use runner::{GitError, GitResult};

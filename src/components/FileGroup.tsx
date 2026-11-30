@@ -72,7 +72,7 @@ function FileRows({ kind, files, asTree, selection, actions, onSelect }: FileGro
       {rows.map((row) => row.type === "dir"
         ? <DirRow key={`d:${row.path}`} name={row.name} depth={row.depth} isOpen={!collapsed.has(row.path)} quick={quick}
             onToggle={() => toggle(row.path)} onQuick={(run) => run(row.files)} onMenu={(e) => openMenu(e, menuItems(kind, row.files, false))} />
-        : <FileRow key={`f:${row.file.origPath ?? ""}→${row.file.path}`} file={row.file} depth={row.depth} showDir={!asTree || kind === "conflicts"}
+        : <FileRow key={`f:${row.file.origPath ?? ""}→${row.file.path}`} file={row.file} source={sourceOf(row.file, kind)} depth={row.depth} showDir={!asTree || kind === "conflicts"}
             isSelected={selection?.source === sourceOf(row.file, kind) && selection.file.path === row.file.path} quick={quick}
             onSelect={() => onSelect({ file: row.file, source: sourceOf(row.file, kind) })}
             onQuick={(run) => run([row.file])} onMenu={(e) => openMenu(e, menuItems(kind, [row.file], true))} />)}
@@ -114,6 +114,8 @@ function DirRow({ name, depth, isOpen, quick, onToggle, onQuick, onMenu }: DirRo
 
 interface FileRowProps {
   file: FileChange;
+  /** Which diff this row shows (read back by the ↑↓ keys). */
+  source: DiffSource;
   depth: number;
   showDir: boolean;
   isSelected: boolean;
@@ -123,11 +125,11 @@ interface FileRowProps {
   onMenu: (e: React.MouseEvent) => void;
 }
 
-function FileRow({ file, depth, showDir, isSelected, quick, onSelect, onQuick, onMenu }: FileRowProps) {
+function FileRow({ file, source, depth, showDir, isSelected, quick, onSelect, onQuick, onMenu }: FileRowProps) {
   const { dir, name } = splitPath(file.path);
   return (
     <div className={isSelected ? "file file--selected" : "file"} style={{ paddingLeft: 12 + depth * 14 + (showDir ? 0 : 16) }}
-      onClick={onSelect} onDoubleClick={() => quick.length === 1 && onQuick(quick[0].run)} onContextMenu={onMenu} role="treeitem" aria-selected={isSelected}>
+      onClick={onSelect} onDoubleClick={() => quick.length === 1 && onQuick(quick[0].run)} onContextMenu={onMenu} role="treeitem" aria-selected={isSelected} data-path={file.path} data-source={source}>
       <span className={`file__mark k-${file.kind}`} title={labelOfKind(file.kind)}>{markOfKind(file.kind)}</span>
       <span className="file__path" title={file.origPath ? `${file.origPath} → ${file.path}` : file.path}>
         {name} {showDir && <span className="file__dir">{dir}</span>}
