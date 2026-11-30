@@ -1,10 +1,11 @@
 // Shared diff renderer. Used by the changes view and commit detail.
 // Syntax colors usually arrive pre-highlighted with the diff (painted). Otherwise draws plain text first and overlays the highlight when it arrives.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePaint } from "@/hooks/useDiff";
 import type { LineAt, LineSelection } from "@/hooks/useLineSelection";
 import { highlightDiff, type LineTokens } from "@/lib/highlight";
 import type { ThemeKind } from "@/lib/themePresets";
+import { hunkEmphasis, type Range } from "@/lib/wordDiff";
 import type { DiffLine, FileDiff, Hunk, HunkAction } from "@/lib/types";
 
 /** Pre-highlighted colors. tokens null means the diff can't be highlighted (unknown language, too large). */
@@ -74,12 +75,13 @@ type DiffBodyProps = Omit<DiffViewProps, "header" | "state" | "scrollKey" | "flo
 
 function DiffBody({ diff, painted, hunkButtons, onHunkAction, lines }: DiffBodyProps) {
   const tokens = useHighlight(diff, painted);
+  const marks = useMemo(() => diff.hunks.map((h) => hunkEmphasis(h.lines)), [diff]);
   if (diff.binary) return <p className="diff__notice">Binary file. There is no text to compare.</p>;
   if (diff.hunks.length === 0) return <p className="diff__notice">No text changes. Only the file mode or name changed.</p>;
   return (
     <>
       {diff.hunks.map((hunk, i) => (
-        <HunkBlock key={i} index={i} hunk={hunk} tokens={tokens?.[i]} buttons={hunkButtons} onAction={onHunkAction ? (a) => onHunkAction(i, a) : undefined} lines={lines} />
+        <HunkBlock key={i} index={i} hunk={hunk} tokens={tokens?.[i]} marks={marks[i]} buttons={hunkButtons} onAction={onHunkAction ? (a) => onHunkAction(i, a) : undefined} lines={lines} />
       ))}
       {diff.truncated && <p className="diff__notice">This diff is too large, so only the first part is shown.</p>}
     </>
@@ -90,12 +92,14 @@ interface HunkBlockProps {
   index: number;
   hunk: Hunk;
   tokens?: LineTokens[];
+  /** Word-level marks per line (changed words of a replaced line). */
+  marks?: (Range[] | undefined)[];
   buttons?: HunkButton[];
   onAction?: (action: HunkAction) => void;
   lines?: LineSelection;
 }
 
-function HunkBlock({ index, hunk, tokens, buttons, onAction, lines }: HunkBlockProps) {
+function HunkBlock({ index, hunk, tokens, marks, buttons, onAction, lines }: HunkBlockProps) {
   return (
     <div className="hunk">
       <div className="hunk__head">
@@ -106,7 +110,7 @@ function HunkBlock({ index, hunk, tokens, buttons, onAction, lines }: HunkBlockP
           </button>
         ))}
       </div>
-      {hunk.lines.map((line, i) => <LineRow key={i} line={line} tokens={tokens?.[i]} at={{ hunk: index, line: i }} lines={lines} />)}
+      {hunk.lines.map((line, i) => <LineRow key={i} line={line} tokens={tokens?.[i]} marks={marks?.[i]} at={{ hunk: index, line: i }} lines={lines} />)}
     </div>
   );
 }
@@ -119,7 +123,33 @@ function tokenStyle(t: LineTokens[number]): React.CSSProperties {
   return { color: t.color, fontStyle: f & 1 ? "italic" : undefined, fontWeight: f & 2 ? 600 : undefined, textDecoration: f & 4 ? "underline" : undefined };
 }
 
-function LineRow({ line, tokens, at, lines }: { line: DiffLine; tokens?: LineTokens; at: LineAt; lines?: LineSelection }) {
+interface Piece {
+  text: string;
+  style?: React.CSSProperties;
+  isMarked?: boolean;
+}
+
+/** Cuts a coloured piece starting at offset `at` where the word marks begin and end. */
+function cutPiece(p: Piece, at: number, marks: Range[]): Piece[] {
+  const end = at + p.text.length;
+  const cuts = [...new Set(marks.flat().filter((x) => x > at && x < end))].sort((a, b) => a - b);
+  return [at, ...cuts].map((from, k, all) => {
+    const to = all[k + 1] ?? end;
+    return { ...p, text: p.text.slice(from - at, to - at), isMarked: marks.some(([s, e]) => from >= s && from < e) };
+  });
+}
+
+/** Line text as spans: syntax colours (only when the tokens spell the text exactly) with the word marks laid over them. */
+function lineText(text: string, tokens: LineTokens | undefined, marks: Range[] | undefined): ReactNode {
+  const coloured = !!tokens && tokens.map((t) => t.content).join("") === text;
+  const pieces: Piece[] = coloured ? tokens.map((t) => ({ text: t.content, style: tokenStyle(t) })) : [{ text }];
+  if (!coloured && !marks?.length) return text;
+  let at = 0;
+  const cut = pieces.flatMap((p) => { const out = marks?.length ? cutPiece(p, at, marks) : [p]; at += p.text.length; return out; });
+  return cut.map((p, i) => <span key={i} style={p.style} className={p.isMarked ? "line__mark" : undefined}>{p.text}</span>);
+}
+
+function LineRow({ line, tokens, marks, at, lines }: { line: DiffLine; tokens?: LineTokens; marks?: Range[]; at: LineAt; lines?: LineSelection }) {
   const isChange = line.kind !== "context";
   const isPicked = !!lines && isChange && lines.isSelected(at);
   return (
@@ -129,7 +159,7 @@ function LineRow({ line, tokens, at, lines }: { line: DiffLine; tokens?: LineTok
       <span className="line__no">{line.newNo ?? ""}</span>
       <span className="line__sign">{SIGN[line.kind]}</span>
       <span className="line__text">
-        {tokens ? tokens.map((t, i) => <span key={i} style={tokenStyle(t)}>{t.content}</span>) : line.text}
+        {lineText(line.text, tokens, marks)}
         {line.noNewline && <span className="line__eof">No newline at end of file</span>}
       </span>
     </div>

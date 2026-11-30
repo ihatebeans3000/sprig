@@ -81,3 +81,7 @@
 .pickbar__btn--primary { background: var(--accent); color: var(--bg-deep); }
 .pickbar__btn--primary:hover { background: color-mix(in srgb, var(--accent) 85%, white); }
 .pickbar__btn .kbd { min-width: 0; height: 18px; padding: 0 4px; font-size: 11px; line-height: 16px; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 35%, transparent); opacity: 0.85; }
+
+/* Word-level marks: the words that changed inside a replaced line */
+.line--add .line__mark { background: color-mix(in srgb, var(--st-added) 32%, transparent); border-radius: 2px; }
+.line--del .line__mark { background: color-mix(in srgb, var(--st-deleted) 34%, transparent); border-radius: 2px; }
