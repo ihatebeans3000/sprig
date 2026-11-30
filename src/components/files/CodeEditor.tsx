@@ -52,6 +52,8 @@ interface CodeEditorProps {
   /** Search text to highlight across the whole file (⌘⇧F). Esc reports via onClearHighlight. */
   highlight?: TermHighlight | null;
   onClearHighlight?: () => void;
+  /** false: no line numbers or fold gutter (the merge view's side panes, whose rows aren't the file's lines). */
+  gutters?: boolean;
 }
 
 export interface JumpTarget {
@@ -79,9 +81,9 @@ function jumpToLine(v: EditorView, jump: JumpTarget, focus: boolean) {
   if (focus) v.focus();
 }
 
-function baseExtensions(isEditable: boolean): Extension {
+function baseExtensions(isEditable: boolean, hasGutters = true): Extension {
   return [
-    lineNumbers(), highlightActiveLineGutter(), highlightSpecialChars(), history(), foldGutter(), drawSelection(), dropCursor(),
+    hasGutters ? [lineNumbers(), highlightActiveLineGutter(), foldGutter()] : [], highlightSpecialChars(), history(), drawSelection(), dropCursor(),
     EditorState.allowMultipleSelections.of(true), indentOnInput(), bracketMatching(), closeBrackets(), rectangularSelection(),
     highlightActiveLine(), highlightSelectionMatches(), findBar(), EditorState.readOnly.of(!isEditable),
     keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]),
@@ -132,7 +134,7 @@ function clearTermOnEscape(latest: React.RefObject<CodeEditorProps>): Extension 
 function creationExtensions(props: CodeEditorProps, latest: React.RefObject<CodeEditorProps>, mark: { saved: Text | null }, slots: Extension): Extension {
   const onUpdate = EditorView.updateListener.of((u) => { if (u.docChanged && mark.saved) latest.current.onDirtyChange?.(!u.state.doc.eq(mark.saved)); });
   const nav = props.onDefinition ? definitionClicks((name, line) => latest.current.onDefinition?.(name, line)) : [];
-  return [baseExtensions(props.isEditable), indentUnit.of(indentOf(props.text)), slots, onUpdate, nav, clearTermOnEscape(latest), props.extensions ?? []];
+  return [baseExtensions(props.isEditable, props.gutters !== false), indentUnit.of(indentOf(props.text)), slots, onUpdate, nav, clearTermOnEscape(latest), props.extensions ?? []];
 }
 
 function useEditorView(host: React.RefObject<HTMLDivElement | null>, props: CodeEditorProps, slots: Extension) {

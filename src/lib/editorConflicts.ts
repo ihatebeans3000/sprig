@@ -53,7 +53,7 @@ export function findConflicts(doc: Text): ConflictRegion[] {
 }
 
 /** Replaces conflict `index` (as found now) with the chosen text and puts the cursor there. */
-function accept(view: EditorView, index: number, pick: (r: ConflictRegion) => string) {
+export function acceptConflict(view: EditorView, index: number, pick: (r: ConflictRegion) => string) {
   const r = findConflicts(view.state.doc)[index];
   if (!r) return;
   const insert = pick(r);
@@ -72,7 +72,7 @@ class ActionsBar extends WidgetType {
       b.type = "button";
       b.textContent = label;
       b.onmousedown = (e) => e.preventDefault();
-      b.onclick = () => accept(view, this.index, pick);
+      b.onclick = () => acceptConflict(view, this.index, pick);
       return b;
     };
     bar.append(link(`Accept ${this.ours}`, (r) => r.ours), link(`Accept ${this.theirs}`, (r) => r.theirs),
@@ -108,6 +108,12 @@ const conflictField = StateField.define<DecorationSet>({
 /** The editor extension. onCount: how many conflicts are left, after every change. */
 export function conflictEditing(onCount: (count: number) => void): Extension {
   return [conflictField, EditorView.updateListener.of((u) => { if (u.docChanged) onCount(findConflicts(u.state.doc).length); })];
+}
+
+/** Resolves every conflict the same way (last first, so earlier positions stay valid). */
+export function acceptAll(view: EditorView, pick: (r: ConflictRegion) => string) {
+  const changes = findConflicts(view.state.doc).reverse().map((r) => ({ from: r.from, to: r.to, insert: pick(r) }));
+  if (changes.length) view.dispatch({ changes });
 }
 
 /** Moves the cursor to the next (step 1) or previous (-1) conflict, wrapping around. */

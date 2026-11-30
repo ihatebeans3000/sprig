@@ -6,6 +6,7 @@
 import { Text } from "@codemirror/state";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorHandle } from "@/components/files/CodeEditor";
+import { MergeWindow } from "@/components/MergeWindow";
 import { useDialogs } from "@/context/DialogContext";
 import { useRepo } from "@/context/RepoContext";
 import { useOperationCommands } from "@/hooks/useOperationCommands";
@@ -19,6 +20,8 @@ import type { FileContent } from "@/lib/types";
 
 /** Unsaved conflict edits, by repo, path and the disk version they started from. */
 const drafts = new Map<string, string>();
+/** The last view used (inline or side by side); the next conflicted file opens the same way. */
+let preferredMode: "inline" | "sides" = "inline";
 
 function useConflictFile(path: string) {
   const { repo, reloadKey } = useRepo();
@@ -40,8 +43,8 @@ function useConflictActions(path: string, file: FileContent, editor: React.RefOb
   const { confirm } = useDialogs();
   const { restore } = useRestore();
   const withRestore = (text: string) => (backup: Backup) => ({ text, action: { label: "Restore", run: () => restore(backup) } });
-  const save = () => {
-    const text = editor.current?.snapshot().text;
+  const save = (given?: string) => {
+    const text = given ?? editor.current?.snapshot().text;
     if (text === undefined) return;
     drafts.delete(draftKey);
     void runTask("Resolving", () => write.resolveConflictText(repo.root, path, text, file), withRestore(`Resolved ${path}.`));
@@ -75,11 +78,12 @@ interface BarProps {
   path: string;
   left: number;
   onJump: (step: 1 | -1) => void;
+  onSides: () => void;
   onStartOver: () => void;
   onSave: () => void;
 }
 
-function ConflictBar({ path, left, onJump, onStartOver, onSave }: BarProps) {
+function ConflictBar({ path, left, onJump, onSides, onStartOver, onSave }: BarProps) {
   return (
     <div className="conflictbar">
       <span className="diff__path">{path}</span>
@@ -89,24 +93,49 @@ function ConflictBar({ path, left, onJump, onStartOver, onSave }: BarProps) {
       <button className="icon-btn" disabled={!left} onClick={() => onJump(-1)} title="Previous conflict" aria-label="Previous conflict">↑</button>
       <button className="icon-btn" disabled={!left} onClick={() => onJump(1)} title="Next conflict" aria-label="Next conflict">↓</button>
       <span className="conflictbar__gap" />
+      <button className="btn btn--small" onClick={onSides} title="HEAD, result and the other side next to each other">Side by side</button>
       <button className="btn btn--small" onClick={onStartOver}>Start over</button>
       <button className="btn btn--small btn--primary" disabled={left > 0} onClick={onSave}>Save and mark resolved</button>
     </div>
   );
 }
 
+/** The inline editor, or the side-by-side merge window; switching keeps the text being worked on. */
 function ConflictEditor({ path, file }: { path: string; file: FileContent & { text: string } }) {
   const { repo } = useRepo();
   const draftKey = `${repo.root}\u0000${path}\u0000${file.hash}`;
+  const [mode, setMode] = useState(preferredMode);
+  const editor = useRef<EditorHandle | null>(null);
+  const act = useConflictActions(path, file, editor, draftKey);
+  const switchTo = (next: "inline" | "sides", text?: string) => {
+    if (text !== undefined && text !== file.text) drafts.set(draftKey, text);
+    preferredMode = next;
+    setMode(next);
+  };
+  if (mode === "sides") {
+    return <MergeWindow path={path} start={drafts.get(draftKey) ?? file.text} onInline={(text) => switchTo("inline", text)} onSave={(text) => act.save(text)} />;
+  }
+  return <InlineEditor path={path} file={file} draftKey={draftKey} editor={editor} act={act} onSides={() => switchTo("sides", editor.current?.snapshot().text)} />;
+}
+
+interface InlineProps {
+  path: string;
+  file: FileContent & { text: string };
+  draftKey: string;
+  editor: React.MutableRefObject<EditorHandle | null>;
+  act: ReturnType<typeof useConflictActions>;
+  onSides: () => void;
+}
+
+function InlineEditor({ path, file, draftKey, editor, act, onSides }: InlineProps) {
   const start = useMemo(() => drafts.get(draftKey) ?? file.text, [draftKey, file.text]);
   const [left, setLeft] = useState(() => findConflicts(Text.of(start.split("\n"))).length);
-  const editor = useRef<EditorHandle | null>(null);
   const extensions = useMemo(() => conflictEditing(setLeft), []);
-  const act = useConflictActions(path, file, editor, draftKey);
-  useEffect(() => () => { const t = editor.current?.snapshot().text; if (t !== undefined && t !== file.text) drafts.set(draftKey, t); }, [draftKey, file.text]);
+  useEffect(() => () => { const t = editor.current?.snapshot().text; if (t !== undefined && t !== file.text) drafts.set(draftKey, t); }, [draftKey, file.text, editor]);
   return (
     <div className="conflicts">
-      <ConflictBar path={path} left={left} onJump={(s) => editor.current?.withView((v) => goToConflict(v, s))} onStartOver={() => void act.startOver()} onSave={act.save} />
+      <ConflictBar path={path} left={left} onJump={(s) => editor.current?.withView((v) => goToConflict(v, s))}
+        onSides={onSides} onStartOver={() => void act.startOver()} onSave={() => act.save()} />
       <CodeEditor docKey={draftKey} path={path} text={start} isEditable extensions={extensions} onReady={(h) => { editor.current = h; }} />
     </div>
   );
