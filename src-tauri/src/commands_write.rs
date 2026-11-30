@@ -169,6 +169,38 @@ pub async fn revert_commit(repo: String, oid: String, is_merge: bool) -> GitResu
     blocking(move || git::history::revert(Path::new(&repo), &oid, is_merge)).await
 }
 
+/// The conflicted file's parts for the conflict screen; None when it has no readable markers.
+#[tauri::command]
+pub async fn read_conflict(repo: String, path: String) -> GitResult<Option<Vec<git::conflict::ShownPart>>> {
+    blocking(move || git::conflict::read(Path::new(&repo), &path)).await
+}
+
+/// Writes the file with every conflict resolved and stages it. Keeps a backup of the file first.
+#[tauri::command]
+pub async fn resolve_conflict_parts<R: Runtime>(
+    app: tauri::AppHandle<R>, repo: String, path: String, resolutions: Vec<git::conflict::Resolution>,
+) -> GitResult<Backup> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = backup::save(&base, r, &[path.clone()], "Resolve conflict")?;
+        git::conflict::resolve(r, &path, &resolutions).map(|_| kept)
+    })
+    .await
+}
+
+/// Puts the conflict markers back as git wrote them ("Start over"). Keeps a backup of the file first.
+#[tauri::command]
+pub async fn restart_conflict<R: Runtime>(app: tauri::AppHandle<R>, repo: String, path: String) -> GitResult<Backup> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = backup::save(&base, r, &[path.clone()], "Start conflict over")?;
+        git::conflict::restart(r, &path).map(|_| kept)
+    })
+    .await
+}
+
 /// The commits from `from` up to HEAD that "Edit history" can rewrite.
 #[tauri::command]
 pub async fn rebase_plan(repo: String, from: String) -> GitResult<git::rebase::Plan> {

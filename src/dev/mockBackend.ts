@@ -3,7 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { DEMO_COMMITS, DEMO_TAGS, makeDemoBranches } from "@/dev/demoHistory";
 import { fileHandlers } from "@/dev/mockFiles";
-import { recoverHandlers } from "@/dev/mockRecover";
+import { recoverHandlers, withMockConflict } from "@/dev/mockRecover";
 import { signInHandlers } from "@/dev/mockSignIn";
 import {
   demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
@@ -58,7 +58,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   recent_repos: () => demoRecent,
   forget_repo: () => demoRecent.slice(1),
   open_repo: (a) => ({ ...demoRepo, root: String(a.path ?? demoRepo.root), name: String(a.path ?? demoRepo.root).split("/").pop() ?? demoRepo.name }),
-  status: () => (isDetached() ? { ...demoStatus, head: { ...demoStatus.head, branch: null, detached: true, oid: DEMO_COMMITS[4].oid, upstream: null, ahead: 0, behind: 0 } } : demoStatus),
+  status: () => withMockConflict(isDetached() ? { ...demoStatus, head: { ...demoStatus.head, branch: null, detached: true, oid: DEMO_COMMITS[4].oid, upstream: null, ahead: 0, behind: 0 } } : demoStatus),
   branches: () => makeDemoBranches(),
   tags: () => DEMO_TAGS,
   stashes: () => demoStashes,

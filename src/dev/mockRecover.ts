@@ -1,5 +1,22 @@
 // Dev-server stand-ins for backups, undo and the branch reflog. Discards answer with a backup so the Restore button shows.
 import type { Backup } from "@/lib/recoverTypes";
+import type { Status } from "@/lib/types";
+
+/** For trying the conflict screen: set window.__mockConflict = true in the console (a merge stopped on one file). */
+export function withMockConflict(st: Status): Status {
+  if (!(window as unknown as { __mockConflict?: boolean }).__mockConflict) return st;
+  return { ...st, operation: "merge", conflicted: [{ path: "lib/sync/sync_service.dart", origPath: null, kind: "conflicted", conflict: "both modified" }] };
+}
+
+const CONFLICT_PARTS = [
+  { kind: "text", text: "class SyncService {\n  SyncService(this._queue);\n\n" },
+  { kind: "conflict", oursLabel: "HEAD", theirsLabel: "feature/retry-policy", base: null,
+    ours: "  final Duration timeout = const Duration(seconds: 10);\n", theirs: "  final Duration timeout = const Duration(seconds: 30);\n  final int maxRetries = 5;\n" },
+  { kind: "text", text: "\n  Future<void> run() async {\n    final jobs = await _queue.pending();\n" },
+  { kind: "conflict", oursLabel: "HEAD", theirsLabel: "feature/retry-policy", base: null,
+    ours: "    for (final job in jobs) await _send(job);\n", theirs: "    for (final job in jobs) await _sendWithRetry(job);\n" },
+  { kind: "text", text: "  }\n}\n" },
+];
 
 type Args = Record<string, unknown>;
 const now = () => Math.floor(Date.now() / 1000);
@@ -31,6 +48,9 @@ export const recoverHandlers: Record<string, (args: Args) => unknown> = {
     ],
   }),
   restore_branch: () => null,
+  read_conflict: () => CONFLICT_PARTS,
+  resolve_conflict_parts: (a) => backupOf(pathsOf(a), "Resolve conflict"),
+  restart_conflict: (a) => backupOf(pathsOf(a), "Start conflict over"),
   rebase_plan: () => ({
     base: "0".repeat(40), isPushed: true,
     commits: [

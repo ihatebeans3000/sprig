@@ -85,3 +85,20 @@
 /* Word-level marks: the words that changed inside a replaced line */
 .line--add .line__mark { background: color-mix(in srgb, var(--st-added) 32%, transparent); border-radius: 2px; }
 .line--del .line__mark { background: color-mix(in srgb, var(--st-deleted) 34%, transparent); border-radius: 2px; }
+
+/* Conflict screen */
+.conflicts { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.conflicts__body { flex: 1; overflow: auto; padding: 8px 0; }
+.conflicts__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--hair-strong); background: var(--bg-panel); }
+.conflict__text { margin: 0; padding: 0 16px; color: var(--text-3); font-family: var(--mono); font-size: var(--code-size, 12px); line-height: var(--code-line, 20px); white-space: pre; overflow-x: auto; }
+.conflict__fold { font-family: var(--ui); }
+.conflict { margin: 6px 12px; padding: 10px; border: 1px solid color-mix(in srgb, var(--st-conflict) 55%, transparent); border-radius: 8px; background: var(--bg-panel); }
+.conflict--done { border-color: var(--hair-strong); }
+.conflict__head { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--text-2); font-size: 12px; font-weight: 500; }
+.conflict__sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px; }
+.conflict__label { margin-bottom: 4px; color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conflict__code { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--bg-deep); font-family: var(--mono); font-size: var(--code-size, 12px); line-height: var(--code-line, 20px); white-space: pre; overflow-x: auto; }
+.conflict__result { border-left: 3px solid var(--accent); }
+.conflict__buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.conflict__edit { display: block; width: 100%; font-family: var(--mono); font-size: 12px; resize: vertical; }
+.conflict__fallback { display: grid; place-content: center; gap: 8px; text-align: center; }

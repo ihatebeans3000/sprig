@@ -3,6 +3,7 @@ pub mod branch;
 pub mod clone;
 pub mod commit_details;
 pub mod config;
+pub mod conflict;
 pub mod diff;
 pub mod files;
 pub mod history;
@@ -34,5 +35,7 @@ mod tests_lines;
 mod tests_undo;
 #[cfg(test)]
 mod tests_rebase;
+#[cfg(test)]
+mod tests_conflict;
 
 pub use runner::{GitError, GitResult};
