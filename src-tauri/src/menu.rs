@@ -25,7 +25,8 @@ fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .hide_others()
         .show_all()
         .separator()
-        .quit()
+        // Not the built-in Quit: Sprig first checks for unsaved edits in the file editor (commands_recover::on_quit).
+        .item(&item(app, "quit", "Quit Sprig", "CmdOrCtrl+Q")?)
         .build()
 }
 
@@ -79,6 +80,9 @@ fn repo_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .item(&item(app, "stage_all", "Stage All", "CmdOrCtrl+Shift+A")?)
         .item(&item(app, "stash", "Stash Changes…", "CmdOrCtrl+Shift+S")?)
         .item(&item(app, "new_branch", "New Branch…", "CmdOrCtrl+Shift+B")?)
+        .separator()
+        .item(&plain(app, "restore_discarded", "Restore Discarded Changes…")?)
+        .item(&plain(app, "branch_history", "Branch History…")?)
         .build()
 }
 
@@ -99,6 +103,9 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     )?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
+        if event.id().0 == "quit" {
+            return crate::commands_recover::on_quit(app);
+        }
         let _ = app.emit("menu", event.id().0.clone());
     });
     Ok(())

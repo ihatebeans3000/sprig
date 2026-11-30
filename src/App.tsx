@@ -1,8 +1,13 @@
 // App shell: wraps settings, shortcuts, dialogs and menus around the open repository view (welcome screen if none). Repository tabs sit at the very top of the content (above the toolbar).
-import { useState, type ReactNode } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { recoverApi } from "@/lib/apiRecover";
+import { IS_TAURI } from "@/lib/shortcuts";
+import { confirmLeave } from "@/lib/unsavedGuard";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChangesView } from "@/components/ChangesView";
 import { FilesView } from "@/components/files/FilesView";
 import { CloneDialog } from "@/components/CloneDialog";
+import { BackupsDialog, BranchHistoryDialog } from "@/components/RecoverDialogs";
 import { HistoryView } from "@/components/HistoryView";
 import { OperationBanner } from "@/components/OperationBanner";
 import { Palette } from "@/components/Palette";
@@ -26,7 +31,17 @@ import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { useRepoSync } from "@/hooks/useRepoSync";
 import { useToast } from "@/hooks/useToast";
 
+/** ⌘Q with unsaved edits: the backend asks the page ("quit-requested"); quit once the edits are saved or dropped. */
+function useQuitGuard() {
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    const pending = listen("quit-requested", () => void confirmLeave().then((ok) => ok && void recoverApi.quitApp()));
+    return () => void pending.then((stop) => stop()).catch(() => undefined);
+  }, []);
+}
+
 export default function App() {
+  useQuitGuard();
   return (
     <SettingsProvider>
       <ShortcutProvider>
@@ -111,13 +126,28 @@ interface RepoScreenProps {
   tabBar: ReactNode;
 }
 
+/** The recovery dialogs, opened by their commands (menu, palette, the changes list). */
+function useRecoverDialogs() {
+  const [open, setOpen] = useState<"backups" | "branch" | null>(null);
+  useCommandHandlers({ restore_discarded: () => setOpen("backups"), branch_history: () => setOpen("branch") });
+  const close = () => setOpen(null);
+  return open === "backups" ? <BackupsDialog onClose={close} /> : open === "branch" ? <BranchHistoryDialog onClose={close} /> : null;
+}
+
+/** Sidebar state, repo syncing and the screen's command handlers. */
+function useScreenSetup(onClose: () => void, togglePalette: () => void) {
+  const sidebar = useSidebarToggle();
+  useRepoSync();
+  useRepoCommandHandlers(onClose, togglePalette);
+  useScreenCommands(sidebar.toggle);
+  return sidebar;
+}
+
 function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }: RepoScreenProps) {
   const { view } = useRepo();
   const [isPaletteOpen, setPaletteOpen] = useState(false);
-  const sidebar = useSidebarToggle();
-  useRepoSync();
-  useRepoCommandHandlers(onClose, () => setPaletteOpen((open) => !open));
-  useScreenCommands(sidebar.toggle);
+  const recover = useRecoverDialogs();
+  const sidebar = useScreenSetup(onClose, () => setPaletteOpen((open) => !open));
   return (
     <div className={sidebar.isCollapsed ? "shell shell--collapsed" : "shell"}>
       {!sidebar.isCollapsed && <Sidebar onClose={onClose} onOpenRepo={onOpenRepo} onPickRepo={onPickRepo} />}
@@ -128,6 +158,7 @@ function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }:
         {view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}
       </main>
       {isPaletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenRepo={onOpenRepo} />}
+      {recover}
     </div>
   );
 }

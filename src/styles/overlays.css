@@ -141,6 +141,8 @@
   cursor: default;
 }
 .toast--ok { background: var(--bg-raised); border-color: var(--hair-strong); color: var(--text); }
+.toast__action { margin-left: 12px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.toast__action:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: no-preference) {
   .toast { animation: toast-in 160ms ease-out; }
   @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
@@ -200,3 +202,17 @@
 .key-hint--inside { transform: translate(-100%, -50%); }
 @keyframes key-hint-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .key-hint { animation: none; } }
+
+/* Recovery dialogs: restore discarded changes, branch history */
+.recover { width: min(720px, calc(100% - 32px)); max-height: 72vh; display: flex; flex-direction: column; border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--bg-panel); box-shadow: 0 16px 48px #00000080; }
+.recover__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 4px; }
+.recover__title { margin: 0; font-size: 15px; font-weight: 600; }
+.recover__note { margin: 0; padding: 0 16px 12px; color: var(--text-3); font-size: 12px; }
+.recover__list { overflow: auto; border-top: 1px solid var(--hair); }
+.recover__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 16px; border-bottom: 1px solid var(--hair); font-size: 13px; }
+.recover__what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.recover__what b { color: var(--text); font-weight: 500; }
+.recover__when { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.recover__oid { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+.recover__now { color: var(--text-3); font-size: 12px; padding: 0 8px; }
+.recover__empty { padding: 24px 16px; color: var(--text-3); text-align: center; }

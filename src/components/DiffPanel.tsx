@@ -9,6 +9,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { useCommandLayer } from "@/context/ShortcutContext";
 import { useDiffLoader } from "@/hooks/useDiff";
 import { picksOf, textOf, useLineSelection, type LineSelection } from "@/hooks/useLineSelection";
+import { useRestore } from "@/hooks/useRecover";
 import { api } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
 import { labelOfKind } from "@/lib/format";
@@ -89,34 +90,42 @@ function useHunkAction(selection: FileSelection | null) {
   const { repo, runTask } = useRepo();
   const { diffOptions, settings } = useSettings();
   const { confirm } = useDialogs();
-  const askDiscard = () => confirm({ title: "Discard this hunk?", message: "This can't be undone.", confirmLabel: "Discard", danger: true });
+  const { discarded } = useRestore();
+  const askDiscard = () => confirm({ title: "Discard this hunk?", message: "A copy of the file is kept, so you can restore it afterwards.", confirmLabel: "Discard", danger: true });
   return async (index: number, action: HunkAction) => {
     if (!selection) return;
     if (action === "discard" && settings.confirmDiscard && !(await askDiscard())) return;
     const label = action === "stage" ? "Staging hunk" : action === "unstage" ? "Unstaging hunk" : "Discarding hunk";
-    await runTask(label, () => write.applyHunk(repo.root, selection.file.path, index, action, diffOptions.context));
+    await runTask(label, () => write.applyHunk(repo.root, selection.file.path, index, action, diffOptions.context), action === "discard" ? discarded("the hunk") : undefined);
+  };
+}
+
+/** Copies the picked lines (with their +/- signs). */
+function useCopyLines(diff: FileDiff | null, lines: LineSelection) {
+  const { notifyDone, notifyError } = useRepo();
+  return () => {
+    if (!diff || lines.count === 0) return;
+    void navigator.clipboard.writeText(textOf(diff, lines.keys)).then(() => notifyDone("Copied the selected lines."), () => notifyError("Couldn't copy the lines."));
   };
 }
 
 /** Stage, unstage or discard the picked lines; copy them. Discard asks first (unless turned off in settings). */
 function useLineActions(shown: FileSelection | null, diff: FileDiff | null, lines: LineSelection) {
-  const { repo, runTask, notifyDone, notifyError } = useRepo();
+  const { repo, runTask } = useRepo();
   const { diffOptions, settings } = useSettings();
   const { confirm } = useDialogs();
+  const { discarded } = useRestore();
   const run = async (action: HunkAction) => {
     if (!shown || !diff || lines.count === 0) return;
     const n = lines.count === 1 ? "this line" : `these ${lines.count} lines`;
     if (action === "discard" && settings.confirmDiscard
-      && !(await confirm({ title: `Discard ${n}?`, message: "This can't be undone.", confirmLabel: "Discard", danger: true }))) return;
+      && !(await confirm({ title: `Discard ${n}?`, message: "A copy of the file is kept, so you can restore it afterwards.", confirmLabel: "Discard", danger: true }))) return;
     const label = action === "stage" ? "Staging lines" : action === "unstage" ? "Unstaging lines" : "Discarding lines";
-    const ok = await runTask(label, () => write.applyLines(repo.root, shown.file.path, picksOf(diff, lines.keys), action, diffOptions.context));
+    const ok = await runTask(label, () => write.applyLines(repo.root, shown.file.path, picksOf(diff, lines.keys), action, diffOptions.context),
+      action === "discard" ? discarded(n) : undefined);
     if (ok) lines.clear();
   };
-  const copy = () => {
-    if (!diff || lines.count === 0) return;
-    void navigator.clipboard.writeText(textOf(diff, lines.keys)).then(() => notifyDone("Copied the selected lines."), () => notifyError("Couldn't copy the lines."));
-  };
-  return { stage: () => void run("stage"), unstage: () => void run("unstage"), discard: () => void run("discard"), copy };
+  return { stage: () => void run("stage"), unstage: () => void run("unstage"), discard: () => void run("discard"), copy: useCopyLines(diff, lines) };
 }
 
 type LineActs = ReturnType<typeof useLineActions>;

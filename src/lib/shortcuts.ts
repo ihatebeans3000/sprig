@@ -4,7 +4,7 @@ export type CommandId =
   | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
-  | "delete" | "stage_selected";
+  | "delete" | "stage_selected" | "restore_discarded" | "branch_history";
 
 export interface CommandSpec {
   id: CommandId;
@@ -46,6 +46,8 @@ export const COMMANDS: CommandSpec[] = [
   // ⌘↵ and ⌘⌫ (Windows: Ctrl+Enter, Ctrl+Backspace) are wired by their own listener, not here: in text fields they
   // must keep committing and deleting text.
   { id: "stage_selected", label: "Stage the selected file or lines", group: "Repository" },
+  { id: "restore_discarded", label: "Restore discarded changes…", group: "Repository" },
+  { id: "branch_history", label: "Branch history (undo a reset, amend or rebase)…", group: "Repository" },
   { id: "delete", label: "Unstage (staged) or discard (unstaged) the selected file or lines", group: "Repository" },
 ];
 

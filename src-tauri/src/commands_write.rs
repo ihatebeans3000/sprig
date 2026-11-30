@@ -1,10 +1,13 @@
 //! Commands that change the repository. The frontend handles confirming risky actions.
+//! Whatever overwrites or deletes working-tree files keeps a backup first (backup.rs) and stops if it can't.
 
-use crate::commands::{blocking, home_dir};
+use crate::backup::{self, Backup};
+use crate::commands::{blocking, config_dir, home_dir};
 use crate::git::{
     self, config::Identity, history::ResetMode, worktree::{HunkAction, Side}, GitResult,
 };
 use std::path::{Path, PathBuf};
+use tauri::Runtime;
 
 #[tauri::command]
 pub async fn stage(repo: String, paths: Vec<String>) -> GitResult<()> {
@@ -22,24 +25,58 @@ pub async fn commit(repo: String, message: String, amend: bool) -> GitResult<Str
 }
 
 #[tauri::command]
-pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> GitResult<()> {
-    blocking(move || git::worktree::discard(Path::new(&repo), &tracked, &untracked)).await
+pub async fn discard<R: Runtime>(app: tauri::AppHandle<R>, repo: String, tracked: Vec<String>, untracked: Vec<String>) -> GitResult<Backup> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = backup::save(&base, r, &[tracked.clone(), untracked.clone()].concat(), "Discard changes")?;
+        git::worktree::discard(r, &tracked, &untracked).map(|_| kept)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn apply_hunk(repo: String, path: String, hunk_index: usize, action: HunkAction, context: u32) -> GitResult<()> {
-    blocking(move || git::worktree::apply_hunk(Path::new(&repo), &path, hunk_index, action, context)).await
+pub async fn apply_hunk<R: Runtime>(app: tauri::AppHandle<R>, repo: String, path: String, hunk_index: usize, action: HunkAction, context: u32) -> GitResult<Option<Backup>> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = keep_before_discard(&base, r, &path, action, "Discard hunk")?;
+        git::worktree::apply_hunk(r, &path, hunk_index, action, context).map(|_| kept)
+    })
+    .await
+}
+
+/// A backup of the file when the action discards working-tree changes; None for stage and unstage.
+fn keep_before_discard(base: &Path, repo: &Path, path: &str, action: HunkAction, reason: &str) -> GitResult<Option<Backup>> {
+    if action != HunkAction::Discard {
+        return Ok(None);
+    }
+    backup::save(base, repo, &[path.to_string()], reason).map(Some)
 }
 
 /// Stages, unstages or discards only the picked lines of the shown diff.
 #[tauri::command]
-pub async fn apply_lines(repo: String, path: String, picks: Vec<git::lines::LinePick>, action: HunkAction, context: u32) -> GitResult<()> {
-    blocking(move || git::lines::apply_lines(Path::new(&repo), &path, &picks, action, context)).await
+pub async fn apply_lines<R: Runtime>(
+    app: tauri::AppHandle<R>, repo: String, path: String, picks: Vec<git::lines::LinePick>, action: HunkAction, context: u32,
+) -> GitResult<Option<Backup>> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = keep_before_discard(&base, r, &path, action, "Discard lines")?;
+        git::lines::apply_lines(r, &path, &picks, action, context).map(|_| kept)
+    })
+    .await
 }
 
 #[tauri::command]
-pub async fn resolve_conflict(repo: String, path: String, side: Side) -> GitResult<()> {
-    blocking(move || git::worktree::resolve_with(Path::new(&repo), &path, side)).await
+pub async fn resolve_conflict<R: Runtime>(app: tauri::AppHandle<R>, repo: String, path: String, side: Side) -> GitResult<Backup> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let kept = backup::save(&base, r, &[path.clone()], "Resolve conflict")?;
+        git::worktree::resolve_with(r, &path, side).map(|_| kept)
+    })
+    .await
 }
 
 #[tauri::command]

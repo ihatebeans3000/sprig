@@ -6,7 +6,7 @@ import { useFileActions } from "@/components/fileMenus";
 import { Icon } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
-import { useCommandHandlers } from "@/context/ShortcutContext";
+import { useCommandHandlers, useRunCommand } from "@/context/ShortcutContext";
 import { useChangeKeys } from "@/hooks/useChangeKeys";
 import { useChangeSelection, type ChangeSelection } from "@/hooks/useChangeSelection";
 import { ColumnGrip, FILE_LIST_COLUMN } from "@/hooks/useColumnResize";
@@ -46,10 +46,12 @@ export function ChangesView() {
 function ListBar() {
   const { settings, saveSettings } = useSettings();
   const pick = (treeView: boolean) => () => void saveSettings({ ...settings, treeView });
+  const run = useRunCommand();
   const hint = keyLabel("toggle_tree");
   return (
     <div className="listbar">
       <span className="listbar__title">Working tree</span>
+      <button className="icon-btn" onClick={() => run("restore_discarded")} title="Restore discarded changes" aria-label="Restore discarded changes"><Icon name="history" size={14} /></button>
       <div className="segs segs--icons" role="group" aria-label="File layout">
         <button className={settings.treeView ? "seg" : "seg seg--active"} onClick={pick(false)} title={`Show as list (${hint})`} aria-label="Show as list"><Icon name="list" size={14} /></button>
         <button className={settings.treeView ? "seg seg--active" : "seg"} onClick={pick(true)} title={`Show as tree (${hint})`} aria-label="Show as tree"><Icon name="tree" size={14} /></button>

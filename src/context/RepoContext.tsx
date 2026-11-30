@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api } from "@/lib/api";
 import type { Result } from "@/lib/result";
 import { appApi } from "@/lib/apiApp";
+import type { ToastAction } from "@/hooks/useToast";
 import { confirmLeave } from "@/lib/unsavedGuard";
 import type { Account, Branch, HistoryTarget, Remote, RepoInfo, StashEntry, Status, Tag, Worktree } from "@/lib/types";
 
@@ -32,13 +33,14 @@ export interface RepoValue {
   /** Changes the shown status right away (a guess, e.g. a file moved to staged). The next reload replaces it. */
   patchStatus: (change: (status: Status) => Status) => void;
   busy: string | null;
-  runTask: <T>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => string) => Promise<boolean>;
+  /** done: the completion toast, as text or with a button (e.g. Restore after a discard). */
+  runTask: <T>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => DoneMessage) => Promise<boolean>;
   view: View;
   setView: (view: View) => void;
   historyTarget: HistoryTarget;
   setHistoryTarget: (target: HistoryTarget) => void;
   notifyError: (text: string) => void;
-  notifyDone: (text: string) => void;
+  notifyDone: (text: string, action?: ToastAction) => void;
   /** Request to jump to and select this commit in history (sidebar, palette). label marks which sidebar row was clicked. */
   focus: { oid: string; label: string; seq: number } | null;
   requestFocus: (oid: string, label: string) => void;
@@ -98,14 +100,17 @@ function useRepoLoader(root: string, notifyError: (text: string) => void) {
 }
 
 /** One task at a time. When done, shows a toast and reloads everything. */
-function useTaskRunner(reloadAll: () => Promise<void>, notifyError: (t: string) => void, notifyDone: (t: string) => void) {
+/** A completion toast: plain text, or text with a button. */
+export type DoneMessage = string | { text: string; action?: ToastAction };
+
+function useTaskRunner(reloadAll: () => Promise<void>, notifyError: (t: string) => void, notifyDone: (t: string, action?: ToastAction) => void) {
   const [busy, setBusy] = useState<string | null>(null);
-  const runTask = useCallback(async <T,>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => string) => {
+  const runTask = useCallback(async <T,>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => DoneMessage) => {
     setBusy(label);
     const res = await task();
     setBusy(null);
     const message = res.success && done ? done(res.data) : "";
-    if (message) notifyDone(message);
+    if (typeof message === "string" ? message : message.text) notifyDone(typeof message === "string" ? message : message.text, typeof message === "string" ? undefined : message.action);
     if (!res.success) notifyError(res.error);
     await reloadAll();
     return res.success;
@@ -117,7 +122,7 @@ interface RepoProviderProps {
   repo: RepoInfo;
   initialScope: "current" | "all";
   notifyError: (text: string) => void;
-  notifyDone: (text: string) => void;
+  notifyDone: (text: string, action?: ToastAction) => void;
   openRepo: (path: string) => void;
   pickRepo: () => void;
   children: ReactNode;

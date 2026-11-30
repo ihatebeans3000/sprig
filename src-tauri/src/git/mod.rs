@@ -17,6 +17,7 @@ pub mod runner;
 pub mod show;
 pub mod stash;
 pub mod status;
+pub mod undo;
 pub mod worktree;
 pub mod worktrees;
 
@@ -28,5 +29,7 @@ mod tests_ops;
 mod tests_clone;
 #[cfg(test)]
 mod tests_lines;
+#[cfg(test)]
+mod tests_undo;
 
 pub use runner::{GitError, GitResult};

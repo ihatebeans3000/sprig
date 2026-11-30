@@ -3,6 +3,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { DEMO_COMMITS, DEMO_TAGS, makeDemoBranches } from "@/dev/demoHistory";
 import { fileHandlers } from "@/dev/mockFiles";
+import { recoverHandlers } from "@/dev/mockRecover";
 import { signInHandlers } from "@/dev/mockSignIn";
 import {
   demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
@@ -131,7 +132,7 @@ function delayed(cmd: string, answer: () => unknown): unknown {
 export function installMockBackend() {
   mockIPC((cmd, payload) => {
     const args = (payload ?? {}) as Args;
-    const handle = readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
+    const handle = recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
     if (handle) return delayed(cmd, () => handle(args));
     if (SILENT.includes(cmd)) return null;
     throw new Error(`mock: unknown command ${cmd}`);

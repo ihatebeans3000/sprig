@@ -31,6 +31,8 @@ pub enum ResetMode {
     Soft,
     Mixed,
     Hard,
+    /// Moves the branch but keeps local changes; refuses if a changed file would be overwritten.
+    Keep,
 }
 
 /// Moves the current branch to a commit. hard discards work, so the frontend confirms twice.
@@ -40,6 +42,7 @@ pub fn reset(repo: &Path, oid: &str, mode: ResetMode) -> GitResult<()> {
         ResetMode::Soft => "--soft",
         ResetMode::Mixed => "--mixed",
         ResetMode::Hard => "--hard",
+        ResetMode::Keep => "--keep",
     };
     git(repo, &["reset", flag, oid], Access::Write).map(|_| ())
 }

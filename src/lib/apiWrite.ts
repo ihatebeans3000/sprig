@@ -1,6 +1,7 @@
 // Calls for commands that modify the repo. Callers show any confirm dialog.
 import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
+import type { Backup } from "@/lib/recoverTypes";
 import type { HunkAction, Identity } from "@/lib/types";
 
 const call = <T>(cmd: string, args: Record<string, unknown>) => runSafely(() => invoke<T>(cmd, args));
@@ -9,13 +10,14 @@ export const write = {
   stagePaths: (repo: string, paths: string[]) => call<void>("stage", { repo, paths }),
   unstagePaths: (repo: string, paths: string[]) => call<void>("unstage", { repo, paths }),
   commitChanges: (repo: string, message: string, amend: boolean) => call<string>("commit", { repo, message, amend }),
-  discardChanges: (repo: string, tracked: string[], untracked: string[]) => call<void>("discard", { repo, tracked, untracked }),
+  /** Returns the backup kept just before (restore it to undo the discard). */
+  discardChanges: (repo: string, tracked: string[], untracked: string[]) => call<Backup>("discard", { repo, tracked, untracked }),
   applyHunk: (repo: string, path: string, hunkIndex: number, action: HunkAction, context: number) =>
-    call<void>("apply_hunk", { repo, path, hunkIndex, action, context }),
+    call<Backup | null>("apply_hunk", { repo, path, hunkIndex, action, context }),
   /** Stages, unstages or discards only the picked lines of the shown diff. */
   applyLines: (repo: string, path: string, picks: LinePick[], action: HunkAction, context: number) =>
-    call<void>("apply_lines", { repo, path, picks, action, context }),
-  resolveConflict: (repo: string, path: string, side: "ours" | "theirs") => call<void>("resolve_conflict", { repo, path, side }),
+    call<Backup | null>("apply_lines", { repo, path, picks, action, context }),
+  resolveConflict: (repo: string, path: string, side: "ours" | "theirs") => call<Backup>("resolve_conflict", { repo, path, side }),
   abortOperation: (repo: string) => call<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => call<void>("continue_operation", { repo }),
   fetchRemotes: (repo: string) => call<string>("fetch", { repo }),

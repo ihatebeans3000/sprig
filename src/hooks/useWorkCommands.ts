@@ -1,4 +1,7 @@
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { useRestore } from "@/hooks/useRecover";
+import type { DoneMessage } from "@/context/RepoContext";
+import type { Backup } from "@/lib/recoverTypes";
 import { listChangePaths } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { write } from "@/lib/apiWrite";
@@ -13,16 +16,16 @@ function stageAll(ctx: CommandContext) {
   return ctx.runTask("Staging", () => write.stagePaths(ctx.root, files.flatMap(listChangePaths)));
 }
 
-async function discard(ctx: CommandContext, files: FileChange[]) {
+async function discard(ctx: CommandContext, files: FileChange[], done: (what: string) => (b: Backup | null) => DoneMessage) {
   const names = files.length === 1 ? files[0].path : `${files.length} files`;
   const ok = !ctx.settings.confirmDiscard || await ctx.confirm({
-    title: `Discard changes in ${names}?`, message: "This can't be undone. New files will be deleted.", confirmLabel: "Discard", danger: true,
+    title: `Discard changes in ${names}?`, message: "New files will be deleted. A copy is kept, so you can restore them afterwards.", confirmLabel: "Discard", danger: true,
   });
   if (!ok) return false;
   ctx.repoValue.patchStatus((s) => discardLocally(s, files));
   const tracked = files.filter((f) => f.kind !== "untracked").map((f) => f.path);
   const untracked = files.filter((f) => f.kind === "untracked").map((f) => f.path);
-  return ctx.runTask("Discarding", () => write.discardChanges(ctx.root, tracked, untracked));
+  return ctx.runTask("Discarding", () => write.discardChanges(ctx.root, tracked, untracked), done(`changes in ${names}`));
 }
 
 async function saveStash(ctx: CommandContext) {
@@ -56,9 +59,10 @@ async function revealFile(ctx: CommandContext, path: string) {
 /** Working tree, stash and file-open actions. */
 export function useWorkCommands() {
   const ctx = useCommandContext();
+  const { discarded } = useRestore();
   return {
     stageAll: () => stageAll(ctx),
-    discard: (files: FileChange[]) => discard(ctx, files),
+    discard: (files: FileChange[]) => discard(ctx, files, discarded),
     saveStash: () => saveStash(ctx),
     applyStash: (e: StashEntry, pop: boolean) => applyStash(ctx, e, pop),
     dropStash: (e: StashEntry) => dropStash(ctx, e),

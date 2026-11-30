@@ -3,11 +3,13 @@ mod commands_app;
 mod commands_clone;
 mod commands_files;
 mod commands_github;
+mod commands_recover;
 mod dart_packages;
 mod commands_write;
 mod account_repos;
 mod accounts_api;
 mod avatars;
+mod backup;
 mod blur;
 mod discover;
 mod github_oauth;
@@ -86,6 +88,14 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::cherry_pick,
         commands_write::revert_commit,
         commands_write::reset_to,
+        commands_recover::list_backups,
+        commands_recover::restore_backup,
+        commands_recover::commit_is_pushed,
+        commands_recover::undo_commit,
+        commands_recover::branch_reflog,
+        commands_recover::restore_branch,
+        commands_recover::set_unsaved,
+        commands_recover::quit_app,
         commands_write::set_identity,
         commands_app::get_settings,
         commands_app::save_settings,
@@ -128,6 +138,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(watcher::WatchState(Default::default()))
         .manage(git::clone::CloneControl::default())
+        .manage(commands_recover::UnsavedEdits::default())
         .setup(|app| {
             commands_app::apply_saved_settings(app.handle());
             #[cfg(target_os = "macos")]
