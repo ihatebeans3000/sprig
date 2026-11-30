@@ -18,7 +18,7 @@
 }
 .is-translucent .main, .is-translucent .app-frame { background: transparent; }
 .is-translucent .toolbar { background: var(--bg-app); }
-.is-translucent .main > :not(.toolbar):not(.opbanner):not(.tabbar) { background: var(--bg-app); }
+.is-translucent .main > :not(.toolbar):not(.opbanner):not(.errorbar):not(.tabbar) { background: var(--bg-app); }
 
 .range { display: flex; align-items: center; gap: 10px; }
 .range input { width: 160px; accent-color: var(--accent); }

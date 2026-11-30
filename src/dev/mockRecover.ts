@@ -2,10 +2,12 @@
 import type { Backup } from "@/lib/recoverTypes";
 import type { Status } from "@/lib/types";
 
-/** For trying the conflict screen: set window.__mockConflict = true in the console (a merge stopped on one file). */
+/** For trying the conflict screen: set window.__mockConflict = true in the console (a merge stopped on one file), or
+ *  "stash" for a conflict left by a stash pop (no merge in progress). */
 export function withMockConflict(st: Status): Status {
-  if (!(window as unknown as { __mockConflict?: boolean }).__mockConflict) return st;
-  return { ...st, operation: "merge", conflicted: [{ path: "lib/sync/sync_service.dart", origPath: null, kind: "conflicted", conflict: "both modified" }] };
+  const flag = (window as unknown as { __mockConflict?: boolean | "stash" }).__mockConflict;
+  if (!flag) return st;
+  return { ...st, operation: flag === "stash" ? null : "merge", conflicted: [{ path: "lib/sync/sync_service.dart", origPath: null, kind: "conflicted", conflict: "both modified" }] };
 }
 
 const CONFLICT_PATH = "lib/sync/sync_service.dart";

@@ -12,7 +12,10 @@ import { RebaseDialog } from "@/components/RebaseDialog";
 import { BackupsDialog, BranchHistoryDialog } from "@/components/RecoverDialogs";
 import { ScreenDialogsProvider } from "@/context/ScreenDialogs";
 import { HistoryView } from "@/components/HistoryView";
+import { ErrorBar } from "@/components/ErrorBar";
 import { OperationBanner } from "@/components/OperationBanner";
+import { StashConflictBanner } from "@/components/StashConflictBanner";
+import { ErrorBarProvider, useErrorNotices } from "@/context/ErrorBarContext";
 import { Palette } from "@/components/Palette";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
@@ -73,31 +76,36 @@ function useCloneWindow(tabs: RepoTabs, showDone: (text: string) => void) {
 }
 
 function AppBody() {
-  const { toast, showError, showDone, dismissToast } = useToast();
+  const { toast, showError: toastError, showDone, dismissToast } = useToast();
+  const errors = useErrorNotices(toastError);
+  const showError = errors.show;
   const tabs = useRepoTabs(showError);
+  const root = tabs.repo?.root;
+  useEffect(() => errors.clear(), [root, errors.clear]);
   const clone = useCloneWindow(tabs, showDone);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => setSettingsOpen(true);
   useCommandHandlers({ settings: openSettings, open_repo: () => void tabs.pick(), clone_repo: clone.open, next_tab: () => tabs.cycle(1), prev_tab: () => tabs.cycle(-1) });
   return (
-    <div className="app-frame">
-      <RepoArea tabs={tabs} showError={showError} showDone={showDone} onOpenSettings={openSettings} />
+    <ErrorBarProvider value={errors.value}><div className="app-frame">
+      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
       {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
       {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
       <Toast toast={toast} onDismiss={dismissToast} />
-    </div>
+    </div></ErrorBarProvider>
   );
 }
 
 interface RepoAreaProps {
   tabs: RepoTabs;
-  showError: (text: string) => void;
+  showError: (text: string, title?: string) => void;
+  clearError: () => void;
   showDone: (text: string) => void;
   onOpenSettings: () => void;
 }
 
 /** Open repository view. Welcome screen if none; blank background while opening (startup, tab switch) so the welcome screen doesn't flash. */
-function RepoArea({ tabs, showError, showDone, onOpenSettings }: RepoAreaProps) {
+function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings }: RepoAreaProps) {
   const { settings } = useSettings();
   const { repo } = tabs;
   const open = (p: string) => void tabs.open(p);
@@ -105,7 +113,7 @@ function RepoArea({ tabs, showError, showDone, onOpenSettings }: RepoAreaProps) 
   const closeActive = () => tabs.active && tabs.close([tabs.active]);
   if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} />;
   return (
-    <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} openRepo={open} pickRepo={pick}>
+    <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} clearError={clearError} openRepo={open} pickRepo={pick}>
       <FilesProvider>
         <RepoScreen onClose={closeActive} onOpenRepo={open} onPickRepo={pick} onOpenSettings={onOpenSettings}
           tabBar={<TabBar tabs={tabs} showDone={showDone} showError={showError} />} />
@@ -152,6 +160,11 @@ function useScreenSetup(onClose: () => void, togglePalette: () => void) {
   return sidebar;
 }
 
+/** Bars under the toolbar: the last error, a paused merge or rebase, a stash pop stopped at conflicts. */
+function ScreenBanners() {
+  return <><ErrorBar /><OperationBanner /><StashConflictBanner /></>;
+}
+
 function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }: RepoScreenProps) {
   const { view } = useRepo();
   const [isPaletteOpen, setPaletteOpen] = useState(false);
@@ -163,7 +176,7 @@ function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }:
       <main className="main">
         {tabBar}
         <Toolbar onOpenPalette={() => setPaletteOpen(true)} onOpenSettings={onOpenSettings} />
-        <OperationBanner />
+        <ScreenBanners />
         <ErrorBoundary resetKey={view}>{view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}</ErrorBoundary>
       </main>
       {isPaletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenRepo={onOpenRepo} />}

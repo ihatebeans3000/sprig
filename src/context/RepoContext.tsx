@@ -1,5 +1,5 @@
 // Data for one open repo, plus state shared across screens (view, history target, busy indicator).
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { Result } from "@/lib/result";
 import { appApi } from "@/lib/apiApp";
@@ -39,7 +39,8 @@ export interface RepoValue {
   setView: (view: View) => void;
   historyTarget: HistoryTarget;
   setHistoryTarget: (target: HistoryTarget) => void;
-  notifyError: (text: string) => void;
+  /** title: what failed (e.g. "Pushing failed"); the text is git's message. */
+  notifyError: (text: string, title?: string) => void;
   notifyDone: (text: string, action?: ToastAction) => void;
   /** Request to jump to and select this commit in history (sidebar, palette). label marks which sidebar row was clicked. */
   focus: { oid: string; label: string; seq: number } | null;
@@ -103,34 +104,45 @@ function useRepoLoader(root: string, notifyError: (text: string) => void) {
 /** A completion toast: plain text, or text with a button. */
 export type DoneMessage = string | { text: string; action?: ToastAction };
 
-function useTaskRunner(reloadAll: () => Promise<void>, notifyError: (t: string) => void, notifyDone: (t: string, action?: ToastAction) => void) {
+interface Notify {
+  error: (text: string, title?: string) => void;
+  done: (text: string, action?: ToastAction) => void;
+  /** Takes down the error bar (a new action starts). */
+  clearError: () => void;
+}
+
+function useTaskRunner(reloadAll: () => Promise<void>, notify: Notify) {
   const [busy, setBusy] = useState<string | null>(null);
+  const { error: notifyError, done: notifyDone, clearError } = notify;
   const runTask = useCallback(async <T,>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => DoneMessage) => {
+    clearError();
     setBusy(label);
     const res = await task();
     setBusy(null);
     const message = res.success && done ? done(res.data) : "";
     if (typeof message === "string" ? message : message.text) notifyDone(typeof message === "string" ? message : message.text, typeof message === "string" ? undefined : message.action);
-    if (!res.success) notifyError(res.error);
+    if (!res.success) notifyError(res.error, `${label} failed`);
     await reloadAll();
     return res.success;
-  }, [reloadAll, notifyError, notifyDone]);
+  }, [reloadAll, notifyError, notifyDone, clearError]);
   return { busy, runTask };
 }
 
 interface RepoProviderProps {
   repo: RepoInfo;
   initialScope: "current" | "all";
-  notifyError: (text: string) => void;
+  notifyError: (text: string, title?: string) => void;
   notifyDone: (text: string, action?: ToastAction) => void;
+  clearError: () => void;
   openRepo: (path: string) => void;
   pickRepo: () => void;
   children: ReactNode;
 }
 
-export function RepoProvider({ repo, initialScope, notifyError, notifyDone, openRepo, pickRepo, children }: RepoProviderProps) {
+export function RepoProvider({ repo, initialScope, notifyError, notifyDone, clearError, openRepo, pickRepo, children }: RepoProviderProps) {
   const { data, reloadKey, historyKey, reloadAll, patchStatus } = useRepoLoader(repo.root, notifyError);
-  const { busy, runTask } = useTaskRunner(reloadAll, notifyError, notifyDone);
+  const notify = useMemo(() => ({ error: notifyError, done: notifyDone, clearError }), [notifyError, notifyDone, clearError]);
+  const { busy, runTask } = useTaskRunner(reloadAll, notify);
   const [view, setViewNow] = useState<View>("history");
   /** Asks first if the file editor has unsaved edits. */
   const setView = useCallback((next: View) => {

@@ -1,8 +1,9 @@
 // Switching when uncommitted changes are in the way, and applying a stash that may conflict.
 // - A switch git refuses (it would overwrite uncommitted changes) offers "Stash and switch". The toast afterwards has
 //   "Pop here", which brings the changes onto the new branch.
-// - Applying a stash that conflicts says so in plain words (the stash is kept). After a Pop that conflicted, once every
-//   conflict is resolved, asks whether to drop the stash.
+// - Applying a stash that conflicts says so in plain words (the stash is kept). A Pop that conflicted puts up a banner
+//   (StashConflictBanner) until the conflicts are resolved, then asks whether to drop the stash (useStashDropPrompt).
+import { useSyncExternalStore } from "react";
 import { askFirst, type CommandContext } from "@/hooks/commandContext";
 import type { DoneMessage } from "@/context/RepoContext";
 import { write } from "@/lib/apiWrite";
@@ -56,9 +57,10 @@ export async function switchTo(ctx: CommandContext, target: SwitchTarget) {
   return ok && blocked ? stashAndSwitch(ctx, target, blocked) : ok;
 }
 
+/** Apply: a toast. Pop: nothing here, the banner takes over (it stays until the conflicts are resolved). */
 function conflictNotice(ctx: CommandContext, conflicts: string[], pop: boolean): DoneMessage {
-  const kept = pop ? " The stash is kept; you'll be asked to drop it once they're resolved." : "";
-  return { text: `The stash conflicts with your files in ${names(conflicts)}. Resolve them in Changes.${kept}`, action: { label: "Show conflicts", run: () => ctx.repoValue.setView("changes") } };
+  if (pop) return "";
+  return { text: `The stash conflicts with your files in ${names(conflicts)}. Resolve them in Changes.`, action: { label: "Show conflicts", run: () => ctx.repoValue.setView("changes") } };
 }
 
 /** Applies or pops a stash. ask: false when the click itself was the confirmation (the toast's "Pop here"). */
@@ -74,5 +76,19 @@ export async function applyStash(ctx: CommandContext, entry: StashRef, pop: bool
   return ok;
 }
 
-/** Stashes popped with conflicts, by repository: once the conflicts are resolved, offer to drop them. */
-export const awaitingDrop = new Map<string, StashRef>();
+const waiting = new Map<string, StashRef>();
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((l) => l());
+
+/** Stashes popped with conflicts, by repository: a banner shows while conflicts remain, then the app offers to drop them. */
+export const awaitingDrop = {
+  get: (root: string) => waiting.get(root),
+  set: (root: string, entry: StashRef) => { waiting.set(root, entry); changed(); },
+  delete: (root: string) => { if (waiting.delete(root)) changed(); },
+  subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+};
+
+/** The stash waiting in this repository, re-rendering when it changes. */
+export function useAwaitingDrop(root: string): StashRef | undefined {
+  return useSyncExternalStore(awaitingDrop.subscribe, () => waiting.get(root));
+}

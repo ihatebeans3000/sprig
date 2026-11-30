@@ -211,6 +211,30 @@
 .opbanner__name { color: var(--st-modified); font-weight: 600; }
 .opbanner__hint { flex: 1; color: var(--text-2); }
 
+/* Last error: stays under the toolbar until dismissed or until the next action starts */
+.errorbar {
+  border-bottom: 1px solid color-mix(in srgb, var(--st-deleted) 30%, transparent);
+  background: color-mix(in srgb, var(--st-deleted) 11%, var(--bg-app));
+  font-size: 12px;
+}
+.errorbar__row { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px 4px 16px; box-sizing: border-box; }
+.errorbar__row > .icon { flex: none; color: var(--st-deleted); }
+.errorbar__title { flex: none; color: var(--st-deleted); font-weight: 600; }
+.errorbar__summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.errorbar__close { flex: none; font-size: 16px; }
+.errorbar__details {
+  margin: 0 12px 8px 38px;
+  padding: 8px 12px;
+  max-height: 200px;
+  overflow: auto;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text-2);
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 /* Repository switch button (sidebar header row) */
 .repo-switch {
   display: flex;

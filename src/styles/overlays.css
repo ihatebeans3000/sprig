@@ -130,9 +130,9 @@
   overflow: auto;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #2a1414;
-  border: 1px solid #f28b8255;
-  color: #ffd9d6;
+  background: color-mix(in srgb, var(--st-deleted) 16%, var(--bg-raised));
+  border: 1px solid color-mix(in srgb, var(--st-deleted) 45%, transparent);
+  color: var(--text);
   font-size: 12px;
   line-height: 1.5;
   white-space: pre-wrap;
