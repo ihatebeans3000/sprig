@@ -1,86 +1,93 @@
-// Keys in the changes view: ↑↓ move between changed files, Space stages or unstages the selected file,
-// ⌘↵ stages it, ⌘⌫ unstages a staged file or discards an unstaged one (after asking). Windows uses Ctrl.
-// Afterwards the next file in the same group is selected, so repeating the key walks down the list.
+// Keys in the changes view: ↑↓ move between files, ⇧↑↓ extend the selection, ⌘A selects the whole list,
+// Space stages or unstages the selected files, ⌘↵ stages them, ⌘⌫ unstages staged ones or discards unstaged ones
+// (after asking). Windows uses Ctrl. Afterwards the file after the selection is selected, so repeating walks down the list.
 import { useEffect } from "react";
 import { useRepo } from "@/context/RepoContext";
 import { useCommandLayer } from "@/context/ShortcutContext";
+import type { ChangeSelection } from "@/hooks/useChangeSelection";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { listChangePaths } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
+import { groupOf, neighborRow, selectionOf } from "@/lib/changeRows";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
+import { IS_MAC } from "@/lib/shortcuts";
 import { stageLocally, unstageLocally } from "@/lib/statusGuess";
-import type { DiffSource, FileSelection, Status } from "@/lib/types";
+import type { FileSelection, Status } from "@/lib/types";
 
-/** Rows in display order (folders that are collapsed hide their files). */
-function rows(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>(".changes__lists .file[data-path]")];
+/** The file to select once these leave their list: the one after the last, else the one before the first. */
+function nextAfter(files: FileSelection[], status: Status): FileSelection | null {
+  return selectionOf(neighborRow(files[files.length - 1], 1, true) ?? neighborRow(files[0], -1, true), status);
 }
 
-/** The row `step` away from the selection. sameSource: only rows of the same group. */
-function neighbor(sel: FileSelection | null, step: 1 | -1, sameSource = false): HTMLElement | null {
-  const all = rows().filter((r) => !sameSource || r.dataset.source === sel?.source);
-  const at = all.findIndex((r) => r.dataset.path === sel?.file.path && r.dataset.source === sel?.source);
-  if (at < 0) return sameSource ? null : all[step > 0 ? 0 : all.length - 1] ?? null;
-  return all[at + step] ?? null;
-}
-
-function selectionOf(row: HTMLElement | null, status: Status): FileSelection | null {
-  const source = row?.dataset.source as DiffSource | undefined;
-  if (!row || !source) return null;
-  const list = source === "staged" ? status.staged : [...status.conflicted, ...status.unstaged];
-  const file = list.find((f) => f.path === row.dataset.path);
-  return file ? { file, source } : null;
-}
-
-/** The file to select once the current one leaves its group. */
-const nextInGroup = (sel: FileSelection, status: Status) => selectionOf(neighbor(sel, 1, true) ?? neighbor(sel, -1, true), status);
-
-function useMoveAndStage(selection: FileSelection | null, select: (s: FileSelection | null) => void) {
+/** Moves the rows at once and selects the next file; git catches up behind (the reload fixes any wrong guess). */
+function useStageToggle(sel: ChangeSelection) {
   const { repo, runTask, patchStatus } = useRepo();
-  /** Moves the row at once and selects the next file; git catches up behind (the reload fixes any wrong guess). */
-  const toggleStage = async (sel: FileSelection, st: Status) => {
-    if (sel.file.kind === "conflicted") return;
-    const next = nextInGroup(sel, st);
-    const isStaged = sel.source === "staged";
-    patchStatus((s) => (isStaged ? unstageLocally : stageLocally)(s, [sel.file]));
-    select(next);
-    await runTask(isStaged ? "Unstaging" : "Staging", () => (isStaged ? write.unstagePaths : write.stagePaths)(repo.root, listChangePaths(sel.file)));
+  return async (files: FileSelection[], status: Status) => {
+    const movable = files.filter((f) => f.file.kind !== "conflicted");
+    if (movable.length === 0) return;
+    const isStaged = movable[0].source === "staged";
+    const changes = movable.map((f) => f.file);
+    sel.set(nextAfter(movable, status));
+    patchStatus((s) => (isStaged ? unstageLocally : stageLocally)(s, changes));
+    const paths = changes.flatMap(listChangePaths);
+    await runTask(isStaged ? "Unstaging" : "Staging", () => (isStaged ? write.unstagePaths : write.stagePaths)(repo.root, paths));
   };
-  const move = (step: 1 | -1, st: Status) => {
-    const row = neighbor(selection, step);
-    row?.scrollIntoView({ block: "nearest" });
-    if (row) select(selectionOf(row, st));
-  };
-  return { toggleStage, move };
 }
 
-export function useChangeKeys(status: Status | null, selection: FileSelection | null, select: (s: FileSelection | null) => void) {
-  const work = useWorkCommands();
-  const { toggleStage, move } = useMoveAndStage(selection, select);
-  const remove = () => {
-    if (!selection || !status || selection.file.kind === "conflicted") return;
-    if (selection.source === "staged") return void toggleStage(selection, status);
-    const next = nextInGroup(selection, status);
-    void work.discard([selection.file]).then((ok) => ok && select(next));
-  };
-  const stage = () => { if (selection && status && selection.source !== "staged") void toggleStage(selection, status); };
-  useCommandLayer({ delete: remove, stage_selected: stage }, !!selection);
-  useListKeys((e) => {
-    if (!status) return false;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { move(e.key === "ArrowDown" ? 1 : -1, status); return true; }
-    if (e.code !== "Space" || !selection || e.target instanceof HTMLButtonElement) return false;
-    void toggleStage(selection, status);
-    return true;
-  });
-}
-
-/** Plain keys outside text fields and dialogs. The handler returns true when it used the key. */
-function useListKeys(handle: (e: KeyboardEvent) => boolean) {
+/** ⌘A (Windows: Ctrl+A) outside text fields selects the current list. Text fields keep their own select-all. */
+function useSelectAllKey(onSelectAll: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isAppKeyTarget(e) && isPlainKey(e) && handle(e)) e.preventDefault();
+      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (!mod || e.shiftKey || e.altKey || e.code !== "KeyA" || !isAppKeyTarget(e)) return;
+      e.preventDefault();
+      onSelectAll();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+}
+
+/** Plain keys outside text fields and dialogs (Shift allowed). The handler returns true when it used the key. */
+function useListKeys(handle: (e: KeyboardEvent) => boolean) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isAppKeyTarget(e) && isPlainKey(e, true) && handle(e)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+}
+
+function useArrowAndSpace(status: Status | null, sel: ChangeSelection, toggle: ReturnType<typeof useStageToggle>) {
+  useListKeys((e) => {
+    if (!status) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      const row = neighborRow(sel.current, e.key === "ArrowDown" ? 1 : -1, e.shiftKey);
+      const next = selectionOf(row, status);
+      row?.scrollIntoView({ block: "nearest" });
+      if (next) (e.shiftKey ? sel.click(next, { shiftKey: true, metaKey: false, ctrlKey: false }) : sel.set(next));
+      return true;
+    }
+    if (e.code !== "Space" || e.shiftKey || sel.count === 0 || e.target instanceof HTMLButtonElement) return false;
+    void toggle(sel.inGroup(), status);
+    return true;
+  });
+}
+
+export function useChangeKeys(status: Status | null, sel: ChangeSelection) {
+  const work = useWorkCommands();
+  const toggle = useStageToggle(sel);
+  const remove = () => {
+    const files = sel.inGroup();
+    if (!status || files.length === 0) return;
+    if (files[0].source === "staged") return void toggle(files, status);
+    const next = nextAfter(files, status);
+    const changes = files.map((f) => f.file).filter((f) => f.kind !== "conflicted");
+    if (changes.length) void work.discard(changes).then((ok) => ok && sel.set(next));
+  };
+  const stage = () => { const files = sel.inGroup(); if (status && files.length && files[0].source !== "staged") void toggle(files, status); };
+  useCommandLayer({ delete: remove, stage_selected: stage }, sel.count > 0);
+  useSelectAllKey(() => sel.selectAll(sel.current ? groupOf(sel.current.source) : "work"));
+  useArrowAndSpace(status, sel, toggle);
 }

@@ -35,7 +35,8 @@ function lineModeOf(shown: FileSelection | null, diff: FileDiff | null, ignoresS
 }
 
 /** Header and hunk buttons follow the file the visible diff was loaded for, not the selected file (so a hunk never applies to the wrong file before the new diff arrives). */
-export function DiffPanel({ selection }: { selection: FileSelection | null }) {
+/** selectedCount: how many files are selected in the list (the diff shows the current one). */
+export function DiffPanel({ selection, selectedCount = 1 }: { selection: FileSelection | null; selectedCount?: number }) {
   const { repo, reloadKey } = useRepo();
   const { diffOptions } = useSettings();
   const load = selection
@@ -48,11 +49,17 @@ export function DiffPanel({ selection }: { selection: FileSelection | null }) {
   if (!shown) return <DiffView header={null} state={{ phase: "loading" }} />;
   return (
     <DiffView
-      header={<DiffHeader path={shown.file.origPath ? `${shown.file.origPath} → ${shown.file.path}` : shown.file.path} meta={`${labelOfKind(shown.file.kind)} · ${SOURCE_LABEL[shown.source]}`} />}
+      header={<DiffHeader path={shown.file.origPath ? `${shown.file.origPath} → ${shown.file.path}` : shown.file.path} meta={metaOf(shown, selectedCount)} />}
       state={state} lines={picking.lines} floating={picking.bar} hunkButtons={hunkButtonsOf(shown)}
       onHunkAction={diffOptions.ignoreWhitespace ? undefined : onHunkAction}
     />
   );
+}
+
+/** "Modified · Working tree", or just "New file" for an untracked file; plus how many files are selected. */
+function metaOf(shown: FileSelection, selectedCount: number): string {
+  const what = shown.source === "untracked" ? SOURCE_LABEL.untracked : `${labelOfKind(shown.file.kind)} · ${SOURCE_LABEL[shown.source]}`;
+  return selectedCount > 1 ? `${what} · ${selectedCount} files selected` : what;
 }
 
 const hunkButtonsOf = (shown: FileSelection) =>

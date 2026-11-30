@@ -1,5 +1,4 @@
 // Changes: file groups and commit box on the left, diff on the right.
-import { useEffect, useState } from "react";
 import { CommitBox } from "@/components/CommitBox";
 import { DiffPanel } from "@/components/DiffPanel";
 import { FileGroup } from "@/components/FileGroup";
@@ -9,24 +8,24 @@ import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
 import { useCommandHandlers } from "@/context/ShortcutContext";
 import { useChangeKeys } from "@/hooks/useChangeKeys";
+import { useChangeSelection, type ChangeSelection } from "@/hooks/useChangeSelection";
 import { ColumnGrip, FILE_LIST_COLUMN } from "@/hooks/useColumnResize";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { keyLabel } from "@/lib/shortcuts";
-import type { FileSelection, Status } from "@/lib/types";
+import type { Status } from "@/lib/types";
 
-/** Selected file. Cleared when it disappears; the "Open in editor" command opens this file. */
+/** Selected files (one is current: its diff is shown). The "Open in editor" command opens the current file. */
 function useFileSelection(status: Status | null) {
-  const [selection, setSelection] = useState<FileSelection | null>(null);
+  const sel = useChangeSelection(status);
   const { openFile } = useWorkCommands();
-  useDropVanishedSelection(status, selection, setSelection);
-  useCommandHandlers({ open_file: () => selection && void openFile(selection.file.path) });
-  useChangeKeys(status, selection, setSelection);
-  return { selection, setSelection };
+  useCommandHandlers({ open_file: () => sel.current && void openFile(sel.current.file.path) });
+  useChangeKeys(status, sel);
+  return sel;
 }
 
 export function ChangesView() {
   const status = useRepo().data.status;
-  const { selection, setSelection } = useFileSelection(status);
+  const sel = useFileSelection(status);
   if (!status) return <div className="empty-state">Reading the repository…</div>;
   return (
     <div className="changes">
@@ -34,23 +33,13 @@ export function ChangesView() {
         <ColumnGrip spec={FILE_LIST_COLUMN} label="Resize file list" />
         <ListBar />
         <div className="changes__lists">
-          <FileGroups status={status} selection={selection} onSelect={setSelection} />
+          <FileGroups status={status} sel={sel} />
         </div>
         <CommitBox />
       </div>
-      <DiffPanel selection={selection} />
+      <DiffPanel selection={sel.current} selectedCount={sel.count} />
     </div>
   );
-}
-
-/** Clears the selection when a file is committed or reverted elsewhere and leaves the list, so no stale diff shows. */
-function useDropVanishedSelection(status: Status | null, selection: FileSelection | null,
-  setSelection: (s: FileSelection | null) => void) {
-  useEffect(() => {
-    if (!status || !selection) return;
-    const list = selection.source === "staged" ? status.staged : [...status.unstaged, ...status.conflicted];
-    if (!list.some((f) => f.path === selection.file.path)) setSelection(null);
-  }, [status, selection, setSelection]);
 }
 
 /** List/tree toggle. Saved to settings so it opens the same way next time. */
@@ -71,14 +60,13 @@ function ListBar() {
 
 interface FileGroupsProps {
   status: Status;
-  selection: FileSelection | null;
-  onSelect: (selection: FileSelection | null) => void;
+  sel: ChangeSelection;
 }
 
-function FileGroups({ status, selection, onSelect }: FileGroupsProps) {
+function FileGroups({ status, sel }: FileGroupsProps) {
   const { settings } = useSettings();
-  const actions = useFileActions(() => onSelect(null));
-  const shared = { selection, onSelect, actions, asTree: settings.treeView };
+  const actions = useFileActions(() => sel.set(null));
+  const shared = { sel, actions, asTree: settings.treeView };
   return (
     <>
       <FileGroup {...shared} kind="conflicts" title="Conflicts" files={status.conflicted} />
