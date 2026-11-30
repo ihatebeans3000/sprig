@@ -101,8 +101,9 @@
 .cm-line.cm-conflictMarker * { color: inherit !important; }
 .cm-line.cm-conflictMarker--ours { background: color-mix(in srgb, var(--st-added) 24%, transparent); }
 .cm-line.cm-conflictMarker--theirs { background: color-mix(in srgb, var(--st-renamed) 26%, transparent); }
-/* One fixed-height row (no wrapping) so the merge view's three panes keep their rows lined up. */
-.cm-conflictBar { display: flex; gap: 12px; height: 21px; padding: 3px 0 2px 6px; overflow: hidden; white-space: nowrap; font-family: var(--ui); font-size: 11.5px; line-height: 16px; box-sizing: border-box; }
+/* One fixed-height row (no wrapping) so the merge view's three panes keep their rows lined up. contain: its links
+   never widen the editor (a horizontal scrollbar would make that pane shorter than the others). */
+.cm-conflictBar { contain: inline-size; display: flex; gap: 12px; height: 21px; padding: 3px 0 2px 6px; overflow: hidden; white-space: nowrap; font-family: var(--ui); font-size: 11.5px; line-height: 16px; box-sizing: border-box; }
 .cm-conflictBar button { padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; cursor: pointer; }
 .cm-conflictBar button:hover { color: var(--accent); text-decoration: underline; }
 .conflict__buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: center; }

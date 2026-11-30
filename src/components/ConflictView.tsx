@@ -4,7 +4,7 @@
 // file's line endings and staged. A backup is kept first and the toast offers Restore. Unsaved work survives
 // switching to another file and back (kept per file until it changes on disk).
 import { Text } from "@codemirror/state";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CodeEditor, type EditorHandle } from "@/components/files/CodeEditor";
 import { MergeWindow } from "@/components/MergeWindow";
 import { useDialogs } from "@/context/DialogContext";
@@ -43,17 +43,18 @@ function useConflictActions(path: string, file: FileContent, editor: React.RefOb
   const { confirm } = useDialogs();
   const { restore } = useRestore();
   const withRestore = (text: string) => (backup: Backup) => ({ text, action: { label: "Restore", run: () => restore(backup) } });
-  const save = (given?: string) => {
+  const save = async (given?: string) => {
     const text = given ?? editor.current?.snapshot().text;
-    if (text === undefined) return;
+    if (text === undefined) return false;
     drafts.delete(draftKey);
-    void runTask("Resolving", () => write.resolveConflictText(repo.root, path, text, file), withRestore(`Resolved ${path}.`));
+    return runTask("Resolving", () => write.resolveConflictText(repo.root, path, text, file), withRestore(`Resolved ${path}.`));
   };
+  /** True once the markers are back. */
   const startOver = async () => {
     const ok = await confirm({ title: "Start over?", message: "Puts the conflict markers back as git wrote them. A copy of the file is kept.", confirmLabel: "Start over" });
-    if (!ok) return;
+    if (!ok) return false;
     drafts.delete(draftKey);
-    void runTask("Starting over", () => write.restartConflict(repo.root, path), withRestore(`Put the conflicts in ${path} back.`));
+    return runTask("Starting over", () => write.restartConflict(repo.root, path), withRestore(`Put the conflicts in ${path} back.`));
   };
   return { save, startOver };
 }
@@ -100,22 +101,42 @@ function ConflictBar({ path, left, onJump, onSides, onStartOver, onSave }: BarPr
   );
 }
 
+/**
+ * Keeps unsaved work as a draft when the editor goes away, except while saving or starting over. Start over also
+ * rebuilds the editor (gen), since git may write back exactly the text the editor started from.
+ */
+function useDrafts(file: FileContent & { text: string }, draftKey: string, act: ReturnType<typeof useConflictActions>) {
+  const isDropping = useRef(false);
+  const [gen, setGen] = useState(0);
+  useEffect(() => { isDropping.current = false; }, [gen]);
+  const keep = (text?: string) => { if (!isDropping.current && text !== undefined && text !== file.text) drafts.set(draftKey, text); };
+  const drop = async (run: () => Promise<boolean>) => {
+    isDropping.current = true;
+    const ok = await run();
+    isDropping.current = ok;
+    return ok;
+  };
+  const save = (text?: string) => void drop(() => act.save(text));
+  const startOver = () => void drop(act.startOver).then((ok) => ok && setGen((g) => g + 1));
+  return { gen, keep, save, startOver };
+}
+
 /** The inline editor, or the side-by-side merge window; switching keeps the text being worked on. */
 function ConflictEditor({ path, file }: { path: string; file: FileContent & { text: string } }) {
   const { repo } = useRepo();
   const draftKey = `${repo.root}\u0000${path}\u0000${file.hash}`;
   const [mode, setMode] = useState(preferredMode);
   const editor = useRef<EditorHandle | null>(null);
-  const act = useConflictActions(path, file, editor, draftKey);
+  const d = useDrafts(file, draftKey, useConflictActions(path, file, editor, draftKey));
   const switchTo = (next: "inline" | "sides", text?: string) => {
-    if (text !== undefined && text !== file.text) drafts.set(draftKey, text);
+    d.keep(text);
     preferredMode = next;
     setMode(next);
   };
   if (mode === "sides") {
-    return <MergeWindow path={path} start={drafts.get(draftKey) ?? file.text} onInline={(text) => switchTo("inline", text)} onSave={(text) => act.save(text)} />;
+    return <MergeWindow key={d.gen} path={path} start={drafts.get(draftKey) ?? file.text} onInline={(text) => switchTo("inline", text)} onSave={d.save} onLeave={d.keep} />;
   }
-  return <InlineEditor path={path} file={file} draftKey={draftKey} editor={editor} act={act} onSides={() => switchTo("sides", editor.current?.snapshot().text)} />;
+  return <InlineEditor key={d.gen} path={path} file={file} draftKey={draftKey} editor={editor} d={d} onSides={() => switchTo("sides", editor.current?.snapshot().text)} />;
 }
 
 interface InlineProps {
@@ -123,20 +144,23 @@ interface InlineProps {
   file: FileContent & { text: string };
   draftKey: string;
   editor: React.MutableRefObject<EditorHandle | null>;
-  act: ReturnType<typeof useConflictActions>;
+  d: ReturnType<typeof useDrafts>;
   onSides: () => void;
 }
 
-function InlineEditor({ path, file, draftKey, editor, act, onSides }: InlineProps) {
+function InlineEditor({ path, file, draftKey, editor, d, onSides }: InlineProps) {
   const start = useMemo(() => drafts.get(draftKey) ?? file.text, [draftKey, file.text]);
   const [left, setLeft] = useState(() => findConflicts(Text.of(start.split("\n"))).length);
   const extensions = useMemo(() => conflictEditing(setLeft), []);
-  useEffect(() => () => { const t = editor.current?.snapshot().text; if (t !== undefined && t !== file.text) drafts.set(draftKey, t); }, [draftKey, file.text, editor]);
+  const keep = useRef(d.keep);
+  useLayoutEffect(() => { keep.current = d.keep; });
+  // The handle is kept after the editor closes (its last text is still readable), so leaving can keep a draft.
+  useEffect(() => () => keep.current(editor.current?.snapshot().text), [draftKey, editor]);
   return (
     <div className="conflicts">
       <ConflictBar path={path} left={left} onJump={(s) => editor.current?.withView((v) => goToConflict(v, s))}
-        onSides={onSides} onStartOver={() => void act.startOver()} onSave={() => act.save()} />
-      <CodeEditor docKey={draftKey} path={path} text={start} isEditable extensions={extensions} onReady={(h) => { editor.current = h; }} />
+        onSides={onSides} onStartOver={d.startOver} onSave={() => d.save()} />
+      <CodeEditor docKey={draftKey} path={path} text={start} isEditable extensions={extensions} onReady={(h) => { if (h) editor.current = h; }} />
     </div>
   );
 }

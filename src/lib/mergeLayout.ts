@@ -56,7 +56,7 @@ function buildPane(doc: Text, side: "ours" | "theirs"): SidePane {
   return pane;
 }
 
-export function mergePanes(result: string): MergePanes {
-  const doc = Text.of(result.split("\n"));
+export function mergePanes(result: string | Text): MergePanes {
+  const doc = typeof result === "string" ? Text.of(result.split("\n")) : result;
   return { ours: buildPane(doc, "ours"), theirs: buildPane(doc, "theirs") };
 }

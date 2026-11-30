@@ -1,6 +1,7 @@
 // A side pane of the merge view (mergeLayout.ts): its conflict lines tinted, filler rows hatched, and an Accept bar
-// above each conflict, the same height as the result pane's bar so the rows stay lined up.
-import { RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
+// above each conflict, the same height as the result pane's bar so the rows stay lined up. The pane stays mounted
+// while the result is edited: updateSide changes only the part that differs, so its scroll position is kept.
+import { RangeSetBuilder, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
 import type { SidePane } from "@/lib/mergeLayout";
 
@@ -35,13 +36,30 @@ function decorate(state: EditorState, pane: SidePane, tint: string, label: strin
   return builder.finish();
 }
 
+const setPane = StateEffect.define<SidePane>();
+
 /** side: which pane (sets the tint and the bar's label, e.g. "Accept →"). onAccept takes the conflict index. */
-export function mergeSide(pane: SidePane, side: "ours" | "theirs", onAccept: (index: number) => void): Extension {
+export function mergeSide(start: SidePane, side: "ours" | "theirs", onAccept: (index: number) => void): Extension {
   const tint = side === "ours" ? "cm-conflictOurs" : "cm-conflictTheirs";
   const label = side === "ours" ? "Accept →" : "← Accept";
   return StateField.define<DecorationSet>({
-    create: (state) => decorate(state, pane, tint, label, onAccept),
-    update: (deco) => deco,
+    create: (state) => decorate(state, start, tint, label, onAccept),
+    update: (deco, tr) => {
+      const next = tr.effects.find((e) => e.is(setPane));
+      return next ? decorate(tr.state, next.value as SidePane, tint, label, onAccept) : deco.map(tr.changes);
+    },
     provide: (f) => EditorView.decorations.from(f),
   });
+}
+
+/** Puts the new pane into the view, replacing only the text between the unchanged start and end. */
+export function updateSide(view: EditorView, pane: SidePane) {
+  const now = view.state.doc.toString();
+  const next = pane.text;
+  let head = 0;
+  while (head < now.length && head < next.length && now[head] === next[head]) head++;
+  let tail = 0;
+  while (tail < now.length - head && tail < next.length - head && now[now.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
+  const changes = now === next ? [] : { from: head, to: now.length - tail, insert: next.slice(head, next.length - tail) };
+  view.dispatch({ changes, effects: setPane.of(pane) });
 }
