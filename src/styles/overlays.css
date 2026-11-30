@@ -189,3 +189,14 @@
 .repo-item__tag { color: var(--text-3); font-size: 11px; }
 .repo-item__time { color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .repo-item__desc { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 12px; }
+
+/* Shortcut badges while ⌘ (Windows: Ctrl) is held */
+.key-hints { position: fixed; inset: 0; z-index: 1000; pointer-events: none; }
+.key-hint {
+  position: absolute; transform: translateX(-50%); height: 22px; padding: 0 7px; border-radius: 6px;
+  background: var(--text); color: var(--bg-deep); font: 600 12px/22px var(--ui); white-space: nowrap;
+  box-shadow: 0 1px 4px #0000004d; animation: key-hint-in 0.12s ease-out;
+}
+.key-hint--inside { transform: translate(-100%, -50%); }
+@keyframes key-hint-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .key-hint { animation: none; } }

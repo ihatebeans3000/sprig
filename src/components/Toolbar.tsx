@@ -24,7 +24,7 @@ export function Toolbar({ onOpenPalette, onOpenSettings }: ToolbarProps) {
       <button className="searchbox" onClick={onOpenPalette} title={`Search everywhere (${keyLabel("search")})`}>
         <Icon name="search" size={14} /><span>Search</span><kbd className="kbd">{keyLabel("search")}</kbd>
       </button>
-      <button className="icon-btn" onClick={onOpenSettings} title={`Settings (${keyLabel("settings")})`} aria-label="Settings">
+      <button className="icon-btn" onClick={onOpenSettings} title={`Settings (${keyLabel("settings")})`} aria-label="Settings" data-keys={keyLabel("settings")}>
         <Icon name="settings" />
       </button>
     </header>
@@ -42,7 +42,7 @@ interface ToolProps {
 
 function Tool({ icon, label, shortcut, badge, disabled, onClick }: ToolProps) {
   return (
-    <button className="tool" disabled={disabled} onClick={onClick} title={`${label} (${keyLabel(shortcut)})`}>
+    <button className="tool" disabled={disabled} onClick={onClick} title={`${label} (${keyLabel(shortcut)})`} data-keys={keyLabel(shortcut)}>
       <Icon name={icon} size={15} />
       <span>{label}</span>
       {badge && <span className="tool__badge">{badge}</span>}

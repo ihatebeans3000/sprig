@@ -34,7 +34,7 @@ function OpenInEditor({ path }: { path: string }) {
 function BackButton() {
   const { canGoBack, goBack } = useFiles();
   if (!canGoBack) return null;
-  return <button className="icon-btn filebar__back" onClick={goBack} title={`Go back (${keyLabel("go_back")})`} aria-label="Go back"><Icon name="chevron" size={14} /></button>;
+  return <button className="icon-btn filebar__back" onClick={goBack} title={`Go back (${keyLabel("go_back")})`} aria-label="Go back" data-keys={keyLabel("go_back")}><Icon name="chevron" size={14} /></button>;
 }
 
 interface FileHeaderProps {

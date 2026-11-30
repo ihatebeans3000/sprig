@@ -71,7 +71,7 @@ export function TabBar(props: TabBarProps) {
         <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} keys={i < 9 ? tabKeyLabel(i + 1) : ""} isActive={path === tabs.active}
           onSelect={() => path !== tabs.active && void tabs.open(path)} onClose={() => tabs.close([path])} onMenu={(e) => openMenu(e, tabItems(path, props))} />
       ))}
-      <button className="icon-btn tabbar__add" onClick={(e) => void openAdd(e)} title="Open another repository" aria-label="Open another repository"><Icon name="plus" size={14} /></button>
+      <button className="icon-btn tabbar__add" onClick={(e) => void openAdd(e)} title="Open another repository" aria-label="Open another repository" data-keys={keyLabel("open_repo")}><Icon name="plus" size={14} /></button>
       <span className="tabbar__drag" data-tauri-drag-region />
     </div>
   );
@@ -90,7 +90,7 @@ interface RepoTabProps {
 
 function RepoTab({ path, hint, keys, isActive, onSelect, onClose, onMenu }: RepoTabProps) {
   return (
-    <div className={isActive ? "repo-tab repo-tab--active" : "repo-tab"} role="tab" aria-selected={isActive} tabIndex={0} title={keys ? `${path} (${keys})` : path}
+    <div className={isActive ? "repo-tab repo-tab--active" : "repo-tab"} role="tab" aria-selected={isActive} tabIndex={0} title={keys ? `${path} (${keys})` : path} data-keys={keys || undefined}
       onClick={onSelect} onAuxClick={(e) => e.button === 1 && onClose()} onContextMenu={onMenu}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect()}>
       <span className="repo-tab__name">{splitPath(path).name}{hint && <span className="repo-tab__hint">{hint}</span>}</span>

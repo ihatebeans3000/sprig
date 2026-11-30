@@ -15,7 +15,7 @@ export function SidebarToggle() {
   const { isCollapsed, toggle } = useSidebarToggle();
   const label = `${isCollapsed ? "Show" : "Hide"} sidebar (${keyLabel("toggle_sidebar")})`;
   return (
-    <button className="icon-btn sidebar-toggle" onClick={toggle} title={label} aria-label={label} aria-pressed={!isCollapsed}>
+    <button className="icon-btn sidebar-toggle" onClick={toggle} title={label} aria-label={label} aria-pressed={!isCollapsed} data-keys={keyLabel("toggle_sidebar")}>
       <Icon name="sidebar" size={16} />
     </button>
   );

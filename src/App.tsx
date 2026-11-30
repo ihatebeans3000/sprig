@@ -18,6 +18,7 @@ import { MenuProvider } from "@/context/MenuContext";
 import { RepoProvider, useRepo } from "@/context/RepoContext";
 import { SettingsProvider, useSettings } from "@/context/SettingsContext";
 import { ShortcutProvider, useCommandHandlers } from "@/context/ShortcutContext";
+import { ShortcutHints } from "@/components/ShortcutHints";
 import { useRepoCommandHandlers } from "@/hooks/useRepoCommandHandlers";
 import type { CloneRequest } from "@/hooks/useCloneJob";
 import { useRepoTabs, type RepoTabs } from "@/hooks/useRepoTabs";
@@ -32,6 +33,7 @@ export default function App() {
         <DialogProvider>
           <MenuProvider>
             <AppBody />
+            <ShortcutHints />
           </MenuProvider>
         </DialogProvider>
       </ShortcutProvider>
