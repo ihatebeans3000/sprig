@@ -1,0 +1,169 @@
+//! fetch · pull · push. Auth is left to the user's existing credential helper / SSH agent.
+//! Never prompts (GIT_TERMINAL_PROMPT=0). On failure, returns git's message as is.
+
+use super::runner::{git, run, Access, GitError, GitResult};
+use serde::Serialize;
+use std::path::Path;
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Remote {
+    pub name: String,
+    pub url: String,
+}
+
+pub fn list(repo: &Path) -> GitResult<Vec<Remote>> {
+    let out = git(repo, &["remote", "-v"], Access::Read)?;
+    let mut remotes: Vec<Remote> = Vec::new();
+    for line in out.text().lines() {
+        let mut parts = line.split_whitespace();
+        let (Some(name), Some(url)) = (parts.next(), parts.next()) else { continue };
+        if !remotes.iter().any(|r| r.name == name) {
+            remotes.push(Remote { name: name.to_string(), url: url.to_string() });
+        }
+    }
+    Ok(remotes)
+}
+
+/// Fetches from all remotes and prunes deleted remote branches.
+pub fn fetch(repo: &Path) -> GitResult<String> {
+    let out = git(repo, &["fetch", "--all", "--prune", "--tags", "--no-progress"], Access::Write)?;
+    Ok(summary(&out.stderr, "Already up to date."))
+}
+
+pub fn pull(repo: &Path, rebase: bool) -> GitResult<String> {
+    let mode = if rebase { "--rebase" } else { "--no-rebase" };
+    let out = git(repo, &["pull", mode, "--no-edit", "--no-progress"], Access::Write)?;
+    Ok(summary(&format!("{}\n{}", out.text(), out.stderr), "Pulled."))
+}
+
+/// Pushes the current branch. Without an upstream, creates it under the same name on one remote (origin first) and links it.
+pub fn push(repo: &Path, force_with_lease: bool) -> GitResult<String> {
+    let branch = current_branch(repo)?;
+    let has_upstream = git(repo, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], Access::Read).is_ok();
+    let mut args = vec!["push", "--no-progress"];
+    if force_with_lease {
+        args.push("--force-with-lease");
+    }
+    let remote;
+    if !has_upstream {
+        remote = default_remote(repo)?;
+        args.extend(["--set-upstream", remote.as_str(), branch.as_str()]);
+    }
+    let out = run(repo, &args, Access::Write, None, &[0])?;
+    Ok(summary(&out.stderr, "Pushed."))
+}
+
+fn current_branch(repo: &Path) -> GitResult<String> {
+    let out = git(repo, &["symbolic-ref", "--short", "-q", "HEAD"], Access::Read)
+        .map_err(|_| GitError::new("You are not on a branch. Check out a branch before pushing."))?;
+    Ok(out.text().trim().to_string())
+}
+
+fn default_remote(repo: &Path) -> GitResult<String> {
+    let remotes = list(repo)?;
+    if remotes.iter().any(|r| r.name == "origin") {
+        return Ok("origin".into());
+    }
+    remotes
+        .into_iter()
+        .next()
+        .map(|r| r.name)
+        .ok_or_else(|| GitError::new("This repository has no remote. Add one before pushing."))
+}
+
+/// Uses the last meaningful line git left on stderr as the result message.
+fn summary(text: &str, fallback: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with("hint:"))
+        .last()
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+/// Name of the remote the current branch tracks (None if none). Used to pick avatars and links based on this remote.
+pub fn current_remote(repo: &Path) -> Option<String> {
+    let branch = git(repo, &["symbolic-ref", "--short", "-q", "HEAD"], Access::Read).ok()?.text().trim().to_string();
+    let key = format!("branch.{branch}.remote");
+    let name = git(repo, &["config", "--get", &key], Access::Read).ok()?.text().trim().to_string();
+    (!name.is_empty() && name != ".").then_some(name)
+}
+
+/// Remote name: only letters, digits, `.`, `_`, `-`, not starting with `-` or `.` (so it isn't read as an option or hidden name).
+fn check_remote_name(name: &str) -> GitResult<()> {
+    let ok = !name.is_empty()
+        && !name.starts_with(['-', '.'])
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    if ok { Ok(()) } else { Err(GitError::new(format!("\"{name}\" can't be a remote name. Use letters, numbers, dots, dashes or underscores."))) }
+}
+
+fn check_url(url: &str) -> GitResult<()> {
+    if url.trim().is_empty() || url.trim().starts_with('-') {
+        return Err(GitError::new("Enter the remote URL, for example https://host/group/repo.git or git@host:group/repo.git."));
+    }
+    Ok(())
+}
+
+pub fn add(repo: &Path, name: &str, url: &str) -> GitResult<()> {
+    check_remote_name(name)?;
+    check_url(url)?;
+    git(repo, &["remote", "add", "--", name, url.trim()], Access::Write).map(|_| ())
+}
+
+/// Changes the URL, and the name if it changed (remote-tracking branches move along).
+pub fn edit(repo: &Path, name: &str, new_name: &str, url: &str) -> GitResult<()> {
+    check_remote_name(new_name)?;
+    check_url(url)?;
+    git(repo, &["remote", "set-url", "--", name, url.trim()], Access::Write)?;
+    if new_name != name {
+        git(repo, &["remote", "rename", "--", name, new_name], Access::Write)?;
+    }
+    Ok(())
+}
+
+/// Removes only the remote's settings and its remote-tracking branches. Nothing happens on the server.
+pub fn remove(repo: &Path, name: &str) -> GitResult<()> {
+    git(repo, &["remote", "remove", "--", name], Access::Write).map(|_| ())
+}
+
+fn ensure_remote(repo: &Path, name: &str) -> GitResult<()> {
+    if list(repo)?.iter().any(|r| r.name == name) { Ok(()) } else { Err(GitError::new(format!("There is no remote named {name}."))) }
+}
+
+/// Deletes one remote-tracking branch (the copy in this repository). The server is untouched.
+pub fn delete_tracking(repo: &Path, name: &str) -> GitResult<()> {
+    if name.trim().is_empty() || name.starts_with('-') {
+        return Err(GitError::new(format!("Not a remote branch: {name}")));
+    }
+    let full = format!("refs/remotes/{name}");
+    git(repo, &["show-ref", "--verify", "--quiet", &full], Access::Read).map_err(|_| GitError::new(format!("Not a remote branch: {name}")))?;
+    git(repo, &["update-ref", "-d", &full], Access::Write).map(|_| ())
+}
+
+/// Deletes all remote-tracking branches left under this remote name (cleans up copies left after the remote's settings were removed). Returns the count deleted.
+pub fn delete_all_tracking(repo: &Path, remote: &str) -> GitResult<usize> {
+    check_remote_name(remote)?;
+    let out = git(repo, &["for-each-ref", "--format=%(refname)", &format!("refs/remotes/{remote}/")], Access::Read)?;
+    let refs: Vec<String> = out.text().lines().map(str::to_string).filter(|r| !r.is_empty()).collect();
+    for r in &refs {
+        git(repo, &["update-ref", "-d", r], Access::Write)?;
+    }
+    Ok(refs.len())
+}
+
+/// Deletes the branch on the server (git push <remote> --delete <branch>).
+pub fn delete_on_remote(repo: &Path, remote: &str, branch: &str) -> GitResult<String> {
+    ensure_remote(repo, remote)?;
+    super::refs::check_name(repo, branch)?;
+    let out = run(repo, &["push", "--no-progress", "--delete", remote, branch], Access::Write, None, &[0])?;
+    Ok(summary(&out.stderr, "Deleted on the server."))
+}
+
+/// Prunes copies of branches already deleted on the server (git remote prune).
+pub fn prune(repo: &Path, remote: &str) -> GitResult<String> {
+    ensure_remote(repo, remote)?;
+    let out = git(repo, &["remote", "prune", "--", remote], Access::Write)?;
+    let pruned = out.text().lines().filter(|l| l.contains("[pruned]")).count();
+    Ok(if pruned == 0 { "Nothing to prune.".into() } else { format!("Pruned {pruned} branch(es).") })
+}

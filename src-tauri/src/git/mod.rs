@@ -1,0 +1,29 @@
+pub mod blame;
+pub mod branch;
+pub mod clone;
+pub mod commit_details;
+pub mod config;
+pub mod diff;
+pub mod files;
+pub mod history;
+pub mod log;
+pub mod range;
+pub mod ops;
+pub mod refs;
+pub mod remote;
+pub mod repo;
+pub mod runner;
+pub mod show;
+pub mod stash;
+pub mod status;
+pub mod worktree;
+pub mod worktrees;
+
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod tests_ops;
+#[cfg(test)]
+mod tests_clone;
+
+pub use runner::{GitError, GitResult};
