@@ -8,6 +8,7 @@ import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { listChangePaths } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
+import { stageLocally, unstageLocally } from "@/lib/statusGuess";
 import type { DiffSource, FileSelection, Status } from "@/lib/types";
 
 /** Rows in display order (folders that are collapsed hide their files). */
@@ -35,14 +36,15 @@ function selectionOf(row: HTMLElement | null, status: Status): FileSelection | n
 const nextInGroup = (sel: FileSelection, status: Status) => selectionOf(neighbor(sel, 1, true) ?? neighbor(sel, -1, true), status);
 
 function useMoveAndStage(selection: FileSelection | null, select: (s: FileSelection | null) => void) {
-  const { repo, runTask } = useRepo();
+  const { repo, runTask, patchStatus } = useRepo();
+  /** Moves the row at once and selects the next file; git catches up behind (the reload fixes any wrong guess). */
   const toggleStage = async (sel: FileSelection, st: Status) => {
     if (sel.file.kind === "conflicted") return;
     const next = nextInGroup(sel, st);
-    const paths = listChangePaths(sel.file);
     const isStaged = sel.source === "staged";
-    const ok = await runTask(isStaged ? "Unstaging" : "Staging", () => (isStaged ? write.unstagePaths : write.stagePaths)(repo.root, paths));
-    if (ok) select(next);
+    patchStatus((s) => (isStaged ? unstageLocally : stageLocally)(s, [sel.file]));
+    select(next);
+    await runTask(isStaged ? "Unstaging" : "Staging", () => (isStaged ? write.unstagePaths : write.stagePaths)(repo.root, listChangePaths(sel.file)));
   };
   const move = (step: 1 | -1, st: Status) => {
     const row = neighbor(selection, step);

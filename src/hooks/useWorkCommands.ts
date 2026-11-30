@@ -2,12 +2,14 @@ import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { listChangePaths } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { write } from "@/lib/apiWrite";
+import { discardLocally, stageLocally } from "@/lib/statusGuess";
 import type { FileChange, StashEntry } from "@/lib/types";
 
 function stageAll(ctx: CommandContext) {
   const st = ctx.repoValue.data.status;
   const files = [...(st?.unstaged ?? []), ...(st?.conflicted ?? [])];
   if (files.length === 0) return Promise.resolve(false);
+  ctx.repoValue.patchStatus((s) => stageLocally(s, files));
   return ctx.runTask("Staging", () => write.stagePaths(ctx.root, files.flatMap(listChangePaths)));
 }
 
@@ -17,6 +19,7 @@ async function discard(ctx: CommandContext, files: FileChange[]) {
     title: `Discard changes in ${names}?`, message: "This can't be undone. New files will be deleted.", confirmLabel: "Discard", danger: true,
   });
   if (!ok) return false;
+  ctx.repoValue.patchStatus((s) => discardLocally(s, files));
   const tracked = files.filter((f) => f.kind !== "untracked").map((f) => f.path);
   const untracked = files.filter((f) => f.kind === "untracked").map((f) => f.path);
   return ctx.runTask("Discarding", () => write.discardChanges(ctx.root, tracked, untracked));

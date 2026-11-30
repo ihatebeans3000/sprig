@@ -6,6 +6,7 @@ import { useOperationCommands } from "@/hooks/useOperationCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { listChangePaths } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
+import { stageLocally, unstageLocally } from "@/lib/statusGuess";
 import { IS_MAC } from "@/lib/shortcuts";
 import type { FileChange } from "@/lib/types";
 
@@ -17,9 +18,9 @@ export interface FileActions {
   useTheirs: (files: FileChange[]) => void;
 }
 
-/** Moves or reverts files. Clears the selection afterwards (the file moved to another group). */
+/** Moves or reverts files. Stage and unstage move the rows at once (a guess the reload then confirms) and clear the selection. */
 export function useFileActions(clearSelection: () => void): FileActions {
-  const { repo, runTask } = useRepo();
+  const { repo, runTask, patchStatus } = useRepo();
   const work = useWorkCommands();
   const ops = useOperationCommands();
   const paths = (files: FileChange[]) => files.flatMap(listChangePaths);
@@ -27,8 +28,8 @@ export function useFileActions(clearSelection: () => void): FileActions {
     for (const f of files) if (!(await ops.resolve(f.path, side))) return;
   };
   return {
-    stage: (files) => void runTask("Staging", () => write.stagePaths(repo.root, paths(files))).then(clearSelection),
-    unstage: (files) => void runTask("Unstaging", () => write.unstagePaths(repo.root, paths(files))).then(clearSelection),
+    stage: (files) => { patchStatus((s) => stageLocally(s, files)); clearSelection(); void runTask("Staging", () => write.stagePaths(repo.root, paths(files))); },
+    unstage: (files) => { patchStatus((s) => unstageLocally(s, files)); clearSelection(); void runTask("Unstaging", () => write.unstagePaths(repo.root, paths(files))); },
     discard: (files) => void work.discard(files).then((ok) => ok && clearSelection()),
     useOurs: (files) => void resolveAll(files, "ours"),
     useTheirs: (files) => void resolveAll(files, "theirs"),

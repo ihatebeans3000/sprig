@@ -29,6 +29,8 @@ export interface RepoValue {
   /** Bumped only when branches, tags or HEAD change (reloads history). */
   historyKey: number;
   reloadAll: (forceHistory?: boolean) => Promise<void>;
+  /** Changes the shown status right away (a guess, e.g. a file moved to staged). The next reload replaces it. */
+  patchStatus: (change: (status: Status) => Status) => void;
   busy: string | null;
   runTask: <T>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => string) => Promise<boolean>;
   view: View;
@@ -65,6 +67,15 @@ function refsSignature(d: RepoData): string {
   return [head, ...d.branches.map((b) => `${b.name}=${b.oid}`), ...d.tags.map((t) => `${t.name}=${t.oid}`), ...d.stashes.map((s) => s.oid)].join("|");
 }
 
+/** Shows a guessed status at once. A reload that started before the guess would bring back the old lists,
+ *  so its result is dropped (seq moves on); the reload after the git command brings the real status. */
+function usePatchStatus(seq: React.MutableRefObject<number>, setData: React.Dispatch<React.SetStateAction<RepoData>>) {
+  return useCallback((change: (status: Status) => Status) => {
+    seq.current++;
+    setData((d) => (d.status ? { ...d, status: change(d.status) } : d));
+  }, [seq, setData]);
+}
+
 /** Reloads all data. On overlapping calls only the last result is used. History isn't reloaded if refs are unchanged. */
 function useRepoLoader(root: string, notifyError: (text: string) => void) {
   const [data, setData] = useState<RepoData>(EMPTY);
@@ -83,7 +94,7 @@ function useRepoLoader(root: string, notifyError: (text: string) => void) {
     if (res.error) notifyError(res.error);
   }, [root, notifyError]);
   useEffect(() => void reloadAll(), [reloadAll]);
-  return { data, ...keys, reloadAll };
+  return { data, ...keys, reloadAll, patchStatus: usePatchStatus(seq, setData) };
 }
 
 /** One task at a time. When done, shows a toast and reloads everything. */
@@ -113,7 +124,7 @@ interface RepoProviderProps {
 }
 
 export function RepoProvider({ repo, initialScope, notifyError, notifyDone, openRepo, pickRepo, children }: RepoProviderProps) {
-  const { data, reloadKey, historyKey, reloadAll } = useRepoLoader(repo.root, notifyError);
+  const { data, reloadKey, historyKey, reloadAll, patchStatus } = useRepoLoader(repo.root, notifyError);
   const { busy, runTask } = useTaskRunner(reloadAll, notifyError, notifyDone);
   const [view, setViewNow] = useState<View>("history");
   /** Asks first if the file editor has unsaved edits. */
@@ -124,7 +135,7 @@ export function RepoProvider({ repo, initialScope, notifyError, notifyDone, open
   const [focus, setFocus] = useState<RepoValue["focus"]>(null);
   const requestFocus = useCallback((oid: string, label: string) => setFocus((f) => ({ oid, label, seq: (f?.seq ?? 0) + 1 })), []);
   const value: RepoValue = {
-    repo, data, reloadKey, historyKey, reloadAll, busy, runTask, view, setView, historyTarget, setHistoryTarget, notifyError, notifyDone,
+    repo, data, reloadKey, historyKey, reloadAll, patchStatus, busy, runTask, view, setView, historyTarget, setHistoryTarget, notifyError, notifyDone,
     openRepo, pickRepo, focus, requestFocus,
   };
   return <RepoContext.Provider value={value}>{children}</RepoContext.Provider>;

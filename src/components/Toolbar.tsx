@@ -1,4 +1,5 @@
 // Top bar: view switcher, remote actions, progress indicator, current branch, search and settings.
+import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
@@ -8,13 +9,26 @@ import { shortenOid } from "@/lib/format";
 import { keyLabel } from "@/lib/shortcuts";
 import type { HeadState } from "@/lib/types";
 
+/** The running task's label, shown only once it has run for 0.3 s: quick tasks like stage and unstage don't flash
+ *  a "Staging…" label or blink the buttons disabled. */
+function useShownBusy(): string | null {
+  const { busy } = useRepo();
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (!busy) return setShown(null);
+    const timer = window.setTimeout(() => setShown(busy), 300);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
+  return shown;
+}
+
 interface ToolbarProps {
   onOpenPalette: () => void;
   onOpenSettings: () => void;
 }
 
 export function Toolbar({ onOpenPalette, onOpenSettings }: ToolbarProps) {
-  const { busy } = useRepo();
+  const busy = useShownBusy();
   return (
     <header className="toolbar" data-tauri-drag-region>
       <RepoActions />
@@ -52,7 +66,8 @@ function Tool({ icon, label, shortcut, badge, disabled, onClick }: ToolProps) {
 
 /** When each button is disabled: no remote, a task running, or before the first commit. */
 function useToolState() {
-  const { busy, data } = useRepo();
+  const { data } = useRepo();
+  const busy = useShownBusy();
   const head = data.status?.head;
   const isBusy = !!busy || !head;
   const noRemote = data.remotes.length === 0;
