@@ -17,6 +17,8 @@ enum Part {
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum ShownPart {
     Text { text: String },
+    // rename_all on the enum only renames the tags; the fields need their own (oursLabel, theirsLabel).
+    #[serde(rename_all = "camelCase")]
     Conflict { ours: String, base: Option<String>, theirs: String, ours_label: String, theirs_label: String },
 }
 
@@ -176,6 +178,16 @@ mod tests {
         assert!(merge(&parts, &[Resolution::Ours, Resolution::Ours, Resolution::Ours], b"\n").is_err());
         let marker = Resolution::Custom { text: "<<<<<<< HEAD\nx".into() };
         assert!(merge(&parts, &[marker, Resolution::Ours], b"\n").is_err());
+    }
+
+    #[test]
+    fn sends_camel_case_fields_to_the_screen() {
+        let json = serde_json::to_value(shown(parse(FILE).unwrap())).unwrap();
+        let conflict = &json[1];
+        assert_eq!(conflict["kind"], "conflict");
+        assert_eq!(conflict["oursLabel"], "HEAD");
+        assert_eq!(conflict["theirsLabel"], "topic");
+        assert_eq!(json[0]["kind"], "text");
     }
 
     #[test]

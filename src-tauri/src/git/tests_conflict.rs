@@ -57,3 +57,17 @@ fn starts_over_from_git_markers() {
     restart(d, "a.txt").unwrap();
     assert!(read(d, "a.txt").unwrap().is_some(), "markers are back");
 }
+
+/// What selecting a conflicted file runs, against a real repository (by hand, read-only):
+/// SPRIG_LIVE_REPO=<repo> SPRIG_LIVE_FILE=<path> cargo test live_conflicted_file -- --ignored --nocapture
+#[test]
+#[ignore]
+fn live_conflicted_file() {
+    let repo = std::path::PathBuf::from(std::env::var("SPRIG_LIVE_REPO").expect("SPRIG_LIVE_REPO"));
+    let file = std::env::var("SPRIG_LIVE_FILE").expect("SPRIG_LIVE_FILE");
+    let parts = read(&repo, &file).unwrap();
+    println!("LIVE conflict parts: {:?}", parts.map(|p| p.len()));
+    let opts = super::diff::DiffOptions { context: 3, ignore_whitespace: false };
+    let d = super::diff::read_with(&repo, &file, None, super::diff::DiffSource::Unstaged, opts).unwrap();
+    println!("LIVE diff hunks: {}", d.hunks.len());
+}

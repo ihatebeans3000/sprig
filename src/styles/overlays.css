@@ -234,3 +234,7 @@
 .rebase textarea.rebase__message { grid-column: 2 / -1; width: 100%; height: auto; min-height: 64px; margin: 0 0 2px; padding-block: 6px; font-family: var(--mono); font-size: 12px; line-height: 18px; resize: vertical; }
 .rebase__foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
 .rebase__problem { flex: 1; min-width: 0; color: var(--st-deleted); font-size: 12px; }
+
+/* A view that failed to draw (ErrorBoundary) */
+.view-error { display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; text-align: center; }
+.view-error__message { max-width: 520px; padding: 6px 10px; border-radius: 6px; background: var(--bg-panel); color: var(--st-deleted); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }

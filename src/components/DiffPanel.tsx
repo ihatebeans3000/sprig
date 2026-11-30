@@ -2,6 +2,7 @@
 // With lines picked: S or ⌘↵ stages, U unstages, ⌘⌫ discards (unstaged) or unstages (staged), ⌘C copies, Esc clears.
 import { useEffect } from "react";
 import { ConflictView } from "@/components/ConflictView";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { DiffView, type HunkButton } from "@/components/DiffView";
 import { PickedLinesBar } from "@/components/PickedLinesBar";
 import { useDialogs } from "@/context/DialogContext";
@@ -49,7 +50,7 @@ export function DiffPanel({ selection, selectedCount = 1 }: { selection: FileSel
   const picking = useLinePicking(shown, state.phase === "ready" ? state.diff : null, diffOptions.ignoreWhitespace);
   if (!selection) return <div className="empty-state">Select a file to see what changed.</div>;
   if (!shown) return <DiffView header={null} state={{ phase: "loading" }} />;
-  if (shown.file.kind === "conflicted") return <ConflictView key={shown.file.path} path={shown.file.path} />;
+  if (shown.file.kind === "conflicted") return <ErrorBoundary resetKey={shown.file.path}><ConflictView key={shown.file.path} path={shown.file.path} /></ErrorBoundary>;
   return (
     <DiffView
       header={<DiffHeader path={shown.file.origPath ? `${shown.file.origPath} → ${shown.file.path}` : shown.file.path} meta={metaOf(shown, selectedCount)} />}

@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChangesView } from "@/components/ChangesView";
 import { FilesView } from "@/components/files/FilesView";
 import { CloneDialog } from "@/components/CloneDialog";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RebaseDialog } from "@/components/RebaseDialog";
 import { BackupsDialog, BranchHistoryDialog } from "@/components/RecoverDialogs";
 import { ScreenDialogsProvider } from "@/context/ScreenDialogs";
@@ -161,7 +162,7 @@ function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }:
         {tabBar}
         <Toolbar onOpenPalette={() => setPaletteOpen(true)} onOpenSettings={onOpenSettings} />
         <OperationBanner />
-        {view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}
+        <ErrorBoundary resetKey={view}>{view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}</ErrorBoundary>
       </main>
       {isPaletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenRepo={onOpenRepo} />}
       {dialogs.node}
