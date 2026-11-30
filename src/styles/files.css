@@ -1,0 +1,127 @@
+/* ---------------------------------------------------------------
+   Files view: file tree in the sidebar; file header, editor, this file's history and blame in the content
+   --------------------------------------------------------------- */
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+
+/* Tree */
+.file-tree { position: relative; }
+.file-tree__file .icon { color: var(--text-3); }
+.file-tree__mark { flex: none; margin-left: auto; font-family: var(--mono); font-size: 11px; font-weight: 600; }
+.file-tree__dir { margin-left: 6px; color: var(--text-3); font-size: 11px; }
+.file-tree__dot { flex: none; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--st-modified); }
+.file-tree__file--special { opacity: 0.8; }
+
+/* Content */
+.filepane { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.filebar { flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--hair); font-size: 12px; }
+.filebar__path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); color: var(--text); }
+.filebar__dir { color: var(--text-3); }
+.filebar__state { flex: none; font-size: 11px; }
+.filebar__rev { flex: none; display: flex; gap: 8px; color: var(--text-2); }
+.filebar__dirty { flex: none; color: var(--st-modified); font-size: 11px; font-weight: 600; }
+.filebar__gap { flex: 1; }
+.filebar .btn--small .kbd { margin-left: 6px; }
+.filepane__body { flex: 1; display: flex; min-height: 0; min-width: 0; }
+.filepane__layer { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.filepane__layer[hidden] { display: none; }
+.filepane__strip { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-bottom: 1px solid var(--hair); background: var(--bg-deep); color: var(--text-2); font-size: 12px; }
+.filepane__strip--warn { background: color-mix(in srgb, var(--st-modified) 12%, var(--bg-app)); color: var(--text); }
+.filepane__strip--warn span { flex: 1; }
+.filepane__unreadable { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; color: var(--text-2); font-size: 13px; }
+.filepane__unreadable p { margin: 0; }
+.code-editor { flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+
+/* This file's history */
+.filehist { flex: 1; display: grid; grid-template-columns: var(--file-list-width, 340px) minmax(0, 1fr); min-height: 0; min-width: 0; }
+.filehist__list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--hair); }
+.filehist__head { flex: none; display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--hair); color: var(--text-2); font-size: 12px; }
+.filehist__rows { flex: 1; overflow: auto; }
+.filehist__row { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 12px; cursor: default; }
+.filehist__row:hover { background: var(--bg-hover); }
+.filehist__row--picked, .filehist__row--picked:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.filehist__subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.filehist__meta { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* blame: column beside the lines. Left bar strength = stronger the more recent */
+.cm-blame-gutter { min-width: 220px; }
+.cm-blame-gutter .cm-gutterElement { padding: 0 !important; }
+.cm-blame { box-sizing: border-box; display: flex; justify-content: space-between; gap: 8px; height: 100%; padding: 0 10px 0 8px; border-left: 3px solid transparent; font-family: var(--ui); font-size: 11px; color: var(--text-3); cursor: pointer; }
+.cm-blame--start { box-shadow: inset 0 1px 0 var(--hair); }
+.cm-blame__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.cm-blame__when { flex: none; font-variant-numeric: tabular-nums; }
+.filehist__list { position: relative; }
+
+/* Search results (sidebar): file names / file contents */
+.file-search__head { display: flex; justify-content: space-between; padding: 10px 12px 4px 16px; color: var(--text-3); font-size: 11px; font-weight: 600; }
+.file-search__head span { font-weight: 400; font-variant-numeric: tabular-nums; }
+.file-search__row { padding-left: 16px; }
+.file-search__file { display: flex; align-items: center; gap: 6px; padding: 6px 12px 2px 16px; color: var(--text); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.file-search__file .icon { color: var(--text-3); flex: none; }
+.file-search__hit { gap: 8px; padding-left: 26px; height: auto; min-height: 22px; font-family: var(--mono); font-size: 11px; }
+.file-search__no { flex: none; width: 32px; text-align: right; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.file-search__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.file-search mark { background: color-mix(in srgb, var(--st-modified) 35%, transparent); color: var(--text); border-radius: 2px; }
+
+/* History filter (⌘F) */
+/* Fixed width so the field doesn't jump when the count text changes */
+.cfilter { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 6px; width: 360px; height: 28px; margin-left: auto; padding: 0 4px 0 8px;
+  border: 1px solid var(--accent); border-radius: var(--radius); background: var(--bg-deep); color: var(--text-3); }
+.cfilter .icon { flex: none; }
+.cfilter__input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 12px; user-select: text; }
+.cfilter__count { flex: none; width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cfilter .chip__x { flex: none; }
+
+/* Find in Files dialog (⌘F): search field and options / scope and count / results / preview */
+.findall { width: min(980px, calc(100vw - 64px)); height: min(78vh, 760px); display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--hair-strong); border-radius: 12px; background: var(--solid-bg-panel); box-shadow: 0 24px 64px #00000099; }
+.findall__bar { flex: none; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--hair); color: var(--text-3); }
+.findall__input { flex: 1; min-width: 0; margin-left: 4px; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; user-select: text; }
+.findall__input::placeholder { color: var(--text-3); }
+.findall__opt { flex: none; min-width: 28px; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-3); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+.findall__opt:hover { color: var(--text); background: var(--bg-hover); }
+.findall__opt--on, .findall__opt--on:hover { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.findall__scope { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--hair); }
+.findall__scope .seg { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.findall__status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.findall__status--error { color: var(--st-deleted); }
+.findall__results { flex: 1 1 45%; min-height: 0; overflow: auto; padding: 4px 0; }
+.findall__results--empty { display: grid; place-items: center; color: var(--text-3); font-size: 12px; }
+.findall__row { display: flex; align-items: center; gap: 16px; height: 26px; padding: 0 14px; cursor: default; }
+.findall__row:hover { background: var(--bg-hover); }
+.findall__row--picked, .findall__row--picked:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.findall__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.findall__text--file { display: flex; align-items: center; gap: 6px; font-family: var(--ui); color: var(--text); }
+.findall__text--file .icon { flex: none; color: var(--text-3); }
+.findall__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.findall__dir { margin-left: 8px; color: var(--text-3); }
+.findall__where { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.findall mark { background: color-mix(in srgb, var(--st-modified) 40%, transparent); color: var(--text); border-radius: 2px; }
+.findall__preview { flex: 1 1 40%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--hair-strong); background: var(--solid-bg-app); }
+.findall__preview--empty { flex-basis: 40%; }
+.findall__previewhead { flex: none; display: flex; align-items: center; height: 30px; padding: 0 14px; border-bottom: 1px solid var(--hair); color: var(--text-3); font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.findall__previewhead b { color: var(--text); font-weight: 500; }
+
+/* Go to definition (⌘+click): the word hovered while holding ⌘ */
+.cm-defLink { color: var(--accent) !important; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cm-defLink * { color: inherit !important; }
+.filepane__layer { position: relative; }
+.filepane__finding { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 3px 10px; border: 1px solid var(--hair-strong); border-radius: 999px; background: var(--solid-bg-panel); color: var(--text-2); font-size: 12px; pointer-events: none; }
+.findall__title { font-family: var(--mono); font-weight: 600; color: var(--text); }
+.findall__kind { flex: none; width: 64px; color: var(--text-3); font-size: 11px; }
+.findall:focus { outline: none; }
+.filebar__back { width: 24px; height: 24px; margin-left: -6px; }
+.filebar__back .icon { transform: rotate(180deg); }
+.filebar__ro { flex: none; padding: 1px 6px; border: 1px solid var(--hair-strong); border-radius: 4px; color: var(--text-3); font-size: 11px; }
+
+/* Find bar inside the editor (⌘F): one row above the editor */
+.cm-find { display: flex; align-items: center; gap: 4px; padding: 6px 10px; background: var(--solid-bg-panel); border-bottom: 1px solid var(--hair); font-family: var(--ui); font-size: 12px; }
+.cm-find__input { width: 280px; height: 26px; padding: 0 8px; border: 1px solid var(--hair-strong); border-radius: var(--radius); background: var(--bg-deep); color: var(--text); font-family: var(--mono); font-size: 12px; outline: none; user-select: text; }
+.cm-find__input:focus { border-color: var(--accent); }
+.cm-find__input--none, .cm-find__input--none:focus { border-color: var(--st-deleted); }
+.cm-find__count { width: 76px; padding: 0 4px; color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cm-find__opt, .cm-find__btn { min-width: 26px; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text-3); font-family: var(--mono); font-size: 12px; cursor: pointer; }
+.cm-find__opt:hover, .cm-find__btn:hover { color: var(--text); background: var(--bg-hover); }
+.cm-find__opt[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.cm-find__btn { font-family: var(--ui); font-size: 14px; }
+.cm-find__btn:last-child { margin-left: auto; }
