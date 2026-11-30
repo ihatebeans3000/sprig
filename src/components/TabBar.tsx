@@ -8,7 +8,7 @@ import { SidebarToggle, useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { api } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { shortParent, splitPath } from "@/lib/format";
-import { IS_MAC, keyLabel } from "@/lib/shortcuts";
+import { IS_MAC, keyLabel, tabKeyLabel } from "@/lib/shortcuts";
 
 interface TabBarProps {
   tabs: RepoTabs;
@@ -67,8 +67,8 @@ export function TabBar(props: TabBarProps) {
   return (
     <div className={isCollapsed ? "tabbar tabbar--lead" : "tabbar"} role="tablist" aria-label="Open repositories" data-tauri-drag-region>
       {isCollapsed && <SidebarToggle />}
-      {tabs.tabs.map((path) => (
-        <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} isActive={path === tabs.active}
+      {tabs.tabs.map((path, i) => (
+        <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} keys={i < 9 ? tabKeyLabel(i + 1) : ""} isActive={path === tabs.active}
           onSelect={() => path !== tabs.active && void tabs.open(path)} onClose={() => tabs.close([path])} onMenu={(e) => openMenu(e, tabItems(path, props))} />
       ))}
       <button className="icon-btn tabbar__add" onClick={(e) => void openAdd(e)} title="Open another repository" aria-label="Open another repository"><Icon name="plus" size={14} /></button>
@@ -80,15 +80,17 @@ export function TabBar(props: TabBarProps) {
 interface RepoTabProps {
   path: string;
   hint: string;
+  /** Shortcut that jumps here (⌃1…), shown in the tooltip. */
+  keys: string;
   isActive: boolean;
   onSelect: () => void;
   onClose: () => void;
   onMenu: (e: React.MouseEvent) => void;
 }
 
-function RepoTab({ path, hint, isActive, onSelect, onClose, onMenu }: RepoTabProps) {
+function RepoTab({ path, hint, keys, isActive, onSelect, onClose, onMenu }: RepoTabProps) {
   return (
-    <div className={isActive ? "repo-tab repo-tab--active" : "repo-tab"} role="tab" aria-selected={isActive} tabIndex={0} title={path}
+    <div className={isActive ? "repo-tab repo-tab--active" : "repo-tab"} role="tab" aria-selected={isActive} tabIndex={0} title={keys ? `${path} (${keys})` : path}
       onClick={onSelect} onAuxClick={(e) => e.button === 1 && onClose()} onContextMenu={onMenu}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect()}>
       <span className="repo-tab__name">{splitPath(path).name}{hint && <span className="repo-tab__hint">{hint}</span>}</span>

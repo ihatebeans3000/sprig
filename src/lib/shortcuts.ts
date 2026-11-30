@@ -20,7 +20,7 @@ export const COMMANDS: CommandSpec[] = [
   { id: "search", label: "Search everywhere", group: "App", key: "t" },
   { id: "settings", label: "Settings", group: "App", key: "," },
   { id: "open_repo", label: "Open repository", group: "App", key: "o" },
-  { id: "clone_repo", label: "Clone repository", group: "App" },
+  { id: "clone_repo", label: "Clone repository", group: "App", key: "n" },
   { id: "close_repo", label: "Close tab", group: "App", key: "w" },
   { id: "next_tab", label: "Next tab", group: "App" },
   { id: "prev_tab", label: "Previous tab", group: "App" },
@@ -56,6 +56,18 @@ export function formatKeys(key: string, shift = false, alt = false): string {
   const k = key.length === 1 ? key.toUpperCase() : key;
   if (IS_MAC) return `${alt ? "⌥" : ""}${shift ? "⇧" : ""}⌘${k}`;
   return `Ctrl+${alt ? "Alt+" : ""}${shift ? "Shift+" : ""}${k}`;
+}
+
+/** Jump to the nth tab: ⌃1–⌃9 on macOS, Alt+1–9 on Windows (where Ctrl+digit already switches views). */
+export function tabKeyLabel(n: number): string {
+  return IS_MAC ? `⌃${n}` : `Alt+${n}`;
+}
+
+/** Whether this key press asks for a tab by position. Returns the 0-based index, or null. */
+export function matchTabNumber(e: KeyboardEvent): number | null {
+  const mod = IS_MAC ? e.ctrlKey && !e.altKey : e.altKey && !e.ctrlKey;
+  if (!mod || e.metaKey || e.shiftKey || !/^Digit[1-9]$/.test(e.code)) return null;
+  return Number(e.code.slice(5)) - 1;
 }
 
 export function keyLabel(id: string): string {

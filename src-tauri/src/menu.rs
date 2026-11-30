@@ -32,7 +32,7 @@ fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
 fn file_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
     SubmenuBuilder::new(app, "File")
         .item(&item(app, "open_repo", "Open Repository…", "CmdOrCtrl+O")?)
-        .item(&plain(app, "clone_repo", "Clone Repository…")?)
+        .item(&item(app, "clone_repo", "Clone Repository…", "CmdOrCtrl+N")?)
         .item(&item(app, "close_repo", "Close Tab", "CmdOrCtrl+W")?)
         .separator()
         .item(&item(app, "open_file", "Open Selected File", "CmdOrCtrl+Shift+O")?)

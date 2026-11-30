@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/context/SettingsContext";
 import { api } from "@/lib/api";
+import { matchTabNumber } from "@/lib/shortcuts";
 import { confirmLeave } from "@/lib/unsavedGuard";
 import type { RepoInfo } from "@/lib/types";
 
@@ -109,12 +110,32 @@ function useCtrlTab(cycle: (step: number) => void) {
   }, []);
 }
 
+/** ⌃1–⌃9 (Windows: Alt+1–9) opens the tab at that position. */
+function useNumberTabs(goTo: (index: number) => void) {
+  const latest = useRef(goTo);
+  useEffect(() => { latest.current = goTo; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const index = matchTabNumber(e);
+      if (index === null) return;
+      e.preventDefault();
+      latest.current(index);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+
 export function useRepoTabs(showError: (text: string) => void) {
   const store = useTabStore();
   const opener = useOpener(store, showError);
   const isBooting = useStartup(store, opener.open);
   const { active, close, cycle } = useTabActions(store, opener);
   useCtrlTab(cycle);
+  useNumberTabs((index) => {
+    const target = store.current.current[index];
+    if (target && target !== active) void opener.open(target);
+  });
   const pick = async () => {
     const res = await api.pickFolder();
     if (!res.success) return showError(res.error);
