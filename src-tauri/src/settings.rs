@@ -20,6 +20,8 @@ pub struct Settings {
     pub auto_fetch_minutes: u32,
     pub font_size: u32,
     pub confirm_discard: bool,
+    /// Ask before fetch, pull, push, applying a stash, cherry-pick and prune (automatic fetch never asks).
+    pub confirm_git_actions: bool,
     pub tree_view: bool,
     /// Command for opening files (e.g. code, cursor, idea). Empty means the OS default app.
     pub editor_command: String,
@@ -82,6 +84,7 @@ impl Default for Settings {
             auto_fetch_minutes: 10,
             font_size: 13,
             confirm_discard: true,
+            confirm_git_actions: true,
             tree_view: false,
             editor_command: String::new(),
             chrome_opacity: 55,
@@ -148,4 +151,34 @@ pub fn load_accounts(dir: &PathBuf) -> Vec<Account> {
 
 pub fn save_accounts(dir: &PathBuf, accounts: &[Account]) -> Result<(), GitError> {
     write_json(dir, "accounts.json", &accounts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Settings;
+
+    /// Keys of DEFAULT_SETTINGS in the frontend (one `key: value,` per line).
+    fn frontend_keys() -> Vec<String> {
+        let src = include_str!("../../src/lib/apiApp.ts");
+        let block = src.split("export const DEFAULT_SETTINGS").nth(1).expect("DEFAULT_SETTINGS").split("\n};").next().unwrap_or("");
+        block.lines().skip(1).filter_map(|l| l.trim().split_once(':').map(|(k, _)| k.trim().to_string())).collect()
+    }
+
+    /// A setting missing here is dropped on save (serde ignores unknown keys), so switching it off wouldn't stick.
+    #[test]
+    fn keeps_every_frontend_setting() {
+        let value = serde_json::to_value(Settings::default()).unwrap();
+        let stored = value.as_object().unwrap();
+        let missing: Vec<String> = frontend_keys().into_iter().filter(|k| !stored.contains_key(k)).collect();
+        assert!(frontend_keys().len() > 20, "parsed too few keys");
+        assert!(missing.is_empty(), "not kept by Settings: {missing:?}");
+    }
+
+    #[test]
+    fn turning_off_git_confirms_survives_a_round_trip() {
+        let s: Settings = serde_json::from_str(r#"{"confirmGitActions": false}"#).unwrap();
+        assert!(!s.confirm_git_actions);
+        assert!(Settings::default().confirm_git_actions);
+        assert_eq!(serde_json::to_value(&s).unwrap()["confirmGitActions"], false);
+    }
 }
