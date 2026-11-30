@@ -32,18 +32,25 @@ function quickActions(kind: GroupKind, a: FileActions): { label: string; run: (f
   return [{ label: "Stage", run: a.stage }];
 }
 
+/** The group's bulk button: "Stage 3 selected" when two or more of its files are selected, else "Stage all".
+ *  A single selected file is just the one being looked at, so the button keeps acting on the whole list. */
+function bulkOf(kind: GroupKind, files: FileChange[], sel: ChangeSelection): { label: string; files: FileChange[] } | null {
+  if (kind === "conflicts" || files.length === 0) return null;
+  const picked = files.filter((f) => sel.isSelected({ file: f, source: sourceOf(f, kind) }));
+  const verb = kind === "staged" ? "Unstage" : "Stage";
+  return picked.length >= 2 ? { label: `${verb} ${picked.length} selected`, files: picked } : { label: `${verb} all`, files };
+}
+
 export function FileGroup(props: FileGroupProps) {
-  const { kind, title, files, emptyText, actions } = props;
+  const { kind, title, files, emptyText, actions, sel } = props;
   if (files.length === 0 && !emptyText) return null;
-  const bulk = kind === "unstaged" ? "Stage all" : kind === "staged" ? "Unstage all" : null;
+  const bulk = bulkOf(kind, files, sel);
   return (
     <section className="group">
       <div className="group__head">
         <span className="group__title">{title}</span>
         <span className="group__count">{files.length}</span>
-        {bulk && files.length > 0 && (
-          <button className="btn btn--ghost btn--small" onClick={() => (kind === "staged" ? actions.unstage : actions.stage)(files)}>{bulk}</button>
-        )}
+        {bulk && <button className="btn btn--ghost btn--small" onClick={() => (kind === "staged" ? actions.unstage : actions.stage)(bulk.files)}>{bulk.label}</button>}
       </div>
       {files.length === 0 ? <div className="group__empty">{emptyText}</div> : <FileRows {...props} />}
     </section>
