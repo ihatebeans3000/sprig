@@ -35,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoFetchMinutes: 10,
   fontSize: 13,
   confirmDiscard: true,
+  confirmGitActions: true,
   treeView: false,
   editorCommand: "",
   chromeOpacity: 55,

@@ -50,7 +50,10 @@ async function deleteBranch(ctx: CommandContext, branch: Branch) {
 }
 
 async function mergeBranch(ctx: CommandContext, branch: Branch, current: string) {
-  const ok = await ctx.confirm({ title: `Merge ${branch.name} into ${current}?`, confirmLabel: "Merge" });
+  const ok = await ctx.confirm({
+    title: `Merge ${branch.name} into ${current}?`, confirmLabel: "Merge",
+    message: `Brings the commits of ${branch.name} into ${current}. If both changed the same lines, it stops at a conflict for you to resolve (or Abort).`,
+  });
   return ok && ctx.runTask("Merging", () => write.mergeBranch(ctx.root, branch.name), () => `Merged ${branch.name}.`);
 }
 

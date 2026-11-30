@@ -1,10 +1,11 @@
-import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { useRestore } from "@/hooks/useRecover";
 import type { DoneMessage } from "@/context/RepoContext";
 import type { Backup } from "@/lib/recoverTypes";
 import { listChangePaths } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { write } from "@/lib/apiWrite";
+import { stashRequest } from "@/lib/gitConfirm";
 import { discardLocally, stageLocally } from "@/lib/statusGuess";
 import type { FileChange, StashEntry } from "@/lib/types";
 
@@ -44,7 +45,8 @@ async function stashFiles(ctx: CommandContext, files: FileChange[]) {
   return !!answer && ctx.runTask("Stashing", () => write.saveStash(ctx.root, answer.value, hasNew, files.flatMap(listChangePaths)), () => `Stashed ${names}.`);
 }
 
-function applyStash(ctx: CommandContext, entry: StashEntry, pop: boolean) {
+async function applyStash(ctx: CommandContext, entry: StashEntry, pop: boolean) {
+  if (!(await askFirst(ctx, stashRequest(entry, pop)))) return false;
   const done = pop ? "Popped the stash." : "Applied the stash.";
   return ctx.runTask(pop ? "Popping stash" : "Applying stash", () => write.applyStash(ctx.root, entry.index, pop), () => done);
 }

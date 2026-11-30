@@ -37,6 +37,9 @@ function BehaviorRows({ settings, patch }: Patch) {
       <Row label="Ask before discarding changes">
         <Toggle checked={settings.confirmDiscard} label="Ask before discarding changes" onChange={(confirmDiscard) => void patch({ confirmDiscard })} />
       </Row>
+      <Row label="Ask before fetch, pull and push" help="Also before applying or popping a stash, cherry-pick and prune. Automatic fetch never asks.">
+        <Toggle checked={settings.confirmGitActions} label="Ask before fetch, pull and push" onChange={(confirmGitActions) => void patch({ confirmGitActions })} />
+      </Row>
       <Row label="Issue links" help="Turns #123 in commit messages into links. Use {id} for the number, for example https://redmine.example.com/issues/{id}. Empty: GitHub remotes only.">
         <TextSetting value={settings.issueUrl} placeholder="https://tracker/issues/{id}" label="Issue link" onSave={(issueUrl) => void patch({ issueUrl })} />
       </Row>

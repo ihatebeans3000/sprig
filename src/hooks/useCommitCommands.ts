@@ -1,6 +1,7 @@
-import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { write } from "@/lib/apiWrite";
 import { shortenOid } from "@/lib/format";
+import { cherryPickRequest } from "@/lib/gitConfirm";
 import { toErrorMessage } from "@/lib/result";
 import type { Commit } from "@/lib/types";
 
@@ -21,7 +22,8 @@ async function checkoutCommit(ctx: CommandContext, commit: Commit) {
   return ok && ctx.runTask("Checking out", () => write.checkoutCommit(ctx.root, commit.oid), () => `At ${shortenOid(commit.oid)}.`);
 }
 
-function cherryPick(ctx: CommandContext, commit: Commit) {
+async function cherryPick(ctx: CommandContext, commit: Commit) {
+  if (!(await askFirst(ctx, cherryPickRequest([commit.subject], ctx.repoValue.data.status?.head.branch)))) return false;
   return ctx.runTask("Cherry-picking", () => write.cherryPick(ctx.root, commit.oid), () => `Applied ${shortenOid(commit.oid)}.`);
 }
 
@@ -81,8 +83,10 @@ function checkoutHere(ctx: CommandContext, commit: Commit) {
 }
 
 /** Multiple commits: cherry-pick oldest first (the list is newest first, so reverse it). */
-function cherryPickMany(ctx: CommandContext, newestFirst: Commit[]) {
-  const oids = [...newestFirst].reverse().map((c) => c.oid);
+async function cherryPickMany(ctx: CommandContext, newestFirst: Commit[]) {
+  const oldestFirst = [...newestFirst].reverse();
+  if (!(await askFirst(ctx, cherryPickRequest(oldestFirst.map((c) => c.subject), ctx.repoValue.data.status?.head.branch)))) return false;
+  const oids = oldestFirst.map((c) => c.oid);
   return ctx.runTask(`Cherry-picking ${oids.length} commits`, () => write.cherryPickMany(ctx.root, oids), () => `Applied ${oids.length} commits.`);
 }
 

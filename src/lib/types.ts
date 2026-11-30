@@ -204,6 +204,8 @@ export interface Settings {
   autoFetchMinutes: number;
   fontSize: number;
   confirmDiscard: boolean;
+  /** Ask before fetch, pull, push, applying a stash, cherry-pick and prune. */
+  confirmGitActions: boolean;
   treeView: boolean;
   editorCommand: string;
   /** macOS window opacity (%): sidebar, toolbar, welcome screen. */

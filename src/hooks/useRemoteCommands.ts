@@ -1,15 +1,20 @@
-import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { write } from "@/lib/apiWrite";
+import { fetchRequest, pruneRequest, pullRequest, pushRequest } from "@/lib/gitConfirm";
 import type { Remote } from "@/lib/types";
 
 const FORCE_PUSH_MESSAGE =
   "The remote has commits you don't have. Force push only if you rewrote history on purpose. It still fails if someone else pushed meanwhile (force-with-lease).";
 
-function fetchAll(ctx: CommandContext) {
+const headOf = (ctx: CommandContext) => ctx.repoValue.data.status?.head;
+
+async function fetchAll(ctx: CommandContext) {
+  if (!(await askFirst(ctx, fetchRequest(ctx.repoValue.data.remotes)))) return false;
   return ctx.runTask("Fetching", () => write.fetchRemotes(ctx.root), (msg) => `Fetched. ${msg}`);
 }
 
-function pull(ctx: CommandContext) {
+async function pull(ctx: CommandContext) {
+  if (!(await askFirst(ctx, pullRequest(headOf(ctx), ctx.settings.pullRebase)))) return false;
   return ctx.runTask("Pulling", () => write.pullBranch(ctx.root, ctx.settings.pullRebase), (msg) => msg);
 }
 
@@ -20,6 +25,7 @@ function isNonFastForward(error: string): boolean {
 
 /** If rejected as non-fast-forward, asks whether to push again with force-with-lease. */
 async function push(ctx: CommandContext) {
+  if (!(await askFirst(ctx, pushRequest(headOf(ctx), ctx.repoValue.data.remotes)))) return false;
   let isRejected = false;
   const ok = await ctx.runTask("Pushing", async () => {
     const res = await write.pushBranch(ctx.root, false);
@@ -85,7 +91,8 @@ async function clearLeftovers(ctx: CommandContext, remote: string, count: number
   return ok && ctx.runTask("Cleaning up", () => write.deleteAllRemoteTracking(ctx.root, remote), (n) => `Deleted ${n} leftover ${n === 1 ? "branch" : "branches"}.`);
 }
 
-function prune(ctx: CommandContext, remote: string) {
+async function prune(ctx: CommandContext, remote: string) {
+  if (!(await askFirst(ctx, pruneRequest(remote)))) return false;
   return ctx.runTask("Pruning", () => write.pruneRemote(ctx.root, remote), (msg) => msg);
 }
 

@@ -13,6 +13,11 @@ export interface CommandContext {
   repoValue: RepoValue;
 }
 
+/** Asks before a git action (fetch, pull, push, stash apply…), unless that is turned off in Settings. */
+export function askFirst(ctx: CommandContext, request: ConfirmRequest): Promise<boolean> {
+  return ctx.settings.confirmGitActions ? ctx.confirm(request) : Promise.resolve(true);
+}
+
 export function useCommandContext(): CommandContext {
   const repoValue = useRepo();
   const { confirm, prompt } = useDialogs();
