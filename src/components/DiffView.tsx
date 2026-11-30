@@ -34,11 +34,11 @@ interface DiffViewProps {
   scrollKey?: string;
   /** Line picking (changes view only). Rows become selectable instead of text-selectable. */
   lines?: LineSelection;
-  /** Bar under the diff (the selected-lines actions). */
-  footer?: ReactNode;
+  /** Floats over the diff (the picked-lines actions place themselves next to the picked rows). */
+  floating?: ReactNode;
 }
 
-export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, lines, footer }: DiffViewProps) {
+export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, lines, floating }: DiffViewProps) {
   const body = useRef<HTMLDivElement>(null);
   const key = scrollKey ?? (state.phase === "ready" ? state.diff.path : state.phase);
   useLayoutEffect(() => { if (body.current) body.current.scrollTop = 0; }, [key]);
@@ -49,7 +49,7 @@ export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, 
         {state.phase === "failed" && <p className="diff__notice">{state.error}</p>}
         {state.phase === "ready" && <DiffBody diff={state.diff} painted={state.painted} hunkButtons={hunkButtons} onHunkAction={onHunkAction} lines={lines} />}
       </div>
-      {footer}
+      {floating}
     </div>
   );
 }
@@ -70,7 +70,7 @@ function useHighlight(diff: FileDiff, painted: Painted | undefined): LineTokens[
   return late && late.diff === diff && late.kind === kind ? late.tokens : null;
 }
 
-type DiffBodyProps = Omit<DiffViewProps, "header" | "state" | "scrollKey" | "footer"> & { diff: FileDiff; painted?: Painted };
+type DiffBodyProps = Omit<DiffViewProps, "header" | "state" | "scrollKey" | "floating"> & { diff: FileDiff; painted?: Painted };
 
 function DiffBody({ diff, painted, hunkButtons, onHunkAction, lines }: DiffBodyProps) {
   const tokens = useHighlight(diff, painted);

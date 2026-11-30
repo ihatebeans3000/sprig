@@ -2,6 +2,7 @@
 // With lines picked: S stages, U unstages, ⌘⌫ discards, ⌘C copies, Esc clears.
 import { useEffect } from "react";
 import { DiffView, type HunkButton } from "@/components/DiffView";
+import { PickedLinesBar } from "@/components/PickedLinesBar";
 import { useDialogs } from "@/context/DialogContext";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -12,7 +13,7 @@ import { api } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
 import { labelOfKind } from "@/lib/format";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
-import { DELETE_KEYS, IS_MAC } from "@/lib/shortcuts";
+import { IS_MAC } from "@/lib/shortcuts";
 import type { FileDiff, FileSelection, HunkAction } from "@/lib/types";
 
 const SOURCE_LABEL = { unstaged: "Working tree", staged: "Staged", untracked: "New file" } as const;
@@ -48,7 +49,7 @@ export function DiffPanel({ selection }: { selection: FileSelection | null }) {
   return (
     <DiffView
       header={<DiffHeader path={shown.file.origPath ? `${shown.file.origPath} → ${shown.file.path}` : shown.file.path} meta={`${labelOfKind(shown.file.kind)} · ${SOURCE_LABEL[shown.source]}`} />}
-      state={state} lines={picking.lines} footer={picking.bar} hunkButtons={hunkButtonsOf(shown)}
+      state={state} lines={picking.lines} floating={picking.bar} hunkButtons={hunkButtonsOf(shown)}
       onHunkAction={diffOptions.ignoreWhitespace ? undefined : onHunkAction}
     />
   );
@@ -63,7 +64,8 @@ function useLinePicking(shown: FileSelection | null, diff: FileDiff | null, igno
   const lines = useLineSelection(mode ? diff : null, shown ? `${shown.source}:${shown.file.path}` : "");
   const act = useLineActions(shown, diff, lines);
   useLineKeys(mode, lines, act);
-  return { lines: mode ? lines : undefined, bar: mode && lines.count > 0 ? <LineBar mode={mode} lines={lines} act={act} /> : null };
+  const bar = mode && lines.count > 0 ? <PickedLinesBar mode={mode} count={lines.count} pickKey={[...lines.keys].join(",")} act={act} /> : null;
+  return { lines: mode ? lines : undefined, bar };
 }
 
 export function DiffHeader({ path, meta }: { path: string; meta: string }) {
@@ -130,16 +132,4 @@ function useLineKeys(mode: LineMode | null, lines: LineSelection, act: LineActs)
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [isActive, mode, lines, act]);
-}
-
-function LineBar({ mode, lines, act }: { mode: LineMode; lines: LineSelection; act: LineActs }) {
-  return (
-    <div className="linebar" role="toolbar" aria-label="Selected lines">
-      <span className="linebar__count">{lines.count} {lines.count === 1 ? "line" : "lines"} selected · Esc to clear</span>
-      {mode === "unstaged" && <button className="btn btn--small btn--danger-ghost" onClick={act.discard} data-keys={DELETE_KEYS}>Discard lines <kbd className="kbd kbd--on-primary">{DELETE_KEYS}</kbd></button>}
-      {mode === "unstaged"
-        ? <button className="btn btn--small btn--primary" onClick={act.stage} data-keys="S">Stage lines <kbd className="kbd kbd--on-primary">S</kbd></button>
-        : <button className="btn btn--small btn--primary" onClick={act.unstage} data-keys="U">Unstage lines <kbd className="kbd kbd--on-primary">U</kbd></button>}
-    </div>
-  );
 }
