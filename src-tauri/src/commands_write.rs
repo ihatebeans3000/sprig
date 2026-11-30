@@ -169,22 +169,17 @@ pub async fn revert_commit(repo: String, oid: String, is_merge: bool) -> GitResu
     blocking(move || git::history::revert(Path::new(&repo), &oid, is_merge)).await
 }
 
-/// The conflicted file's parts for the conflict screen; None when it has no readable markers.
+/// Saves the conflict editor's text (line endings and BOM kept, refused if the file changed on disk or markers remain)
+/// and stages it. Keeps a backup of the file first.
 #[tauri::command]
-pub async fn read_conflict(repo: String, path: String) -> GitResult<Option<Vec<git::conflict::ShownPart>>> {
-    blocking(move || git::conflict::read(Path::new(&repo), &path)).await
-}
-
-/// Writes the file with every conflict resolved and stages it. Keeps a backup of the file first.
-#[tauri::command]
-pub async fn resolve_conflict_parts<R: Runtime>(
-    app: tauri::AppHandle<R>, repo: String, path: String, resolutions: Vec<git::conflict::Resolution>,
+pub async fn resolve_conflict_text<R: Runtime>(
+    app: tauri::AppHandle<R>, repo: String, path: String, text: String, expected_hash: String, line_ending: String, bom: bool,
 ) -> GitResult<Backup> {
     let base = config_dir(&app)?;
     blocking(move || {
         let r = Path::new(&repo);
         let kept = backup::save(&base, r, &[path.clone()], "Resolve conflict")?;
-        git::conflict::resolve(r, &path, &resolutions).map(|_| kept)
+        git::conflict::resolve_text(r, &path, &text, &expected_hash, &line_ending, bom).map(|_| kept)
     })
     .await
 }

@@ -28,6 +28,8 @@ export interface EditorHandle {
   /** Reverts to the last saved (or opened) content. */
   revert: () => void;
   focus: () => void;
+  /** Runs something against the editor view (e.g. jump to the next conflict). */
+  withView: (run: (view: EditorView) => void) => void;
 }
 
 interface CodeEditorProps {
@@ -111,6 +113,7 @@ function handleOf(v: EditorView, mark: { saved: Text | null }, onDirty: (isDirty
     revert: () => { if (mark.saved) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: mark.saved } }); },
     openFind: () => { openSearchPanel(v); },
     focus: () => v.focus(),
+    withView: (run) => run(v),
   };
 }
 

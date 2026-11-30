@@ -8,15 +8,21 @@ export function withMockConflict(st: Status): Status {
   return { ...st, operation: "merge", conflicted: [{ path: "lib/sync/sync_service.dart", origPath: null, kind: "conflicted", conflict: "both modified" }] };
 }
 
-const CONFLICT_PARTS = [
-  { kind: "text", text: "class SyncService {\n  SyncService(this._queue);\n\n" },
-  { kind: "conflict", oursLabel: "HEAD", theirsLabel: "feature/retry-policy", base: null,
-    ours: "  final Duration timeout = const Duration(seconds: 10);\n", theirs: "  final Duration timeout = const Duration(seconds: 30);\n  final int maxRetries = 5;\n" },
-  { kind: "text", text: "\n  Future<void> run() async {\n    final jobs = await _queue.pending();\n" },
-  { kind: "conflict", oursLabel: "HEAD", theirsLabel: "feature/retry-policy", base: null,
-    ours: "    for (final job in jobs) await _send(job);\n", theirs: "    for (final job in jobs) await _sendWithRetry(job);\n" },
-  { kind: "text", text: "  }\n}\n" },
-];
+const CONFLICT_PATH = "lib/sync/sync_service.dart";
+const CONFLICT_TEXT = [
+  "class SyncService {", "  SyncService(this._queue);", "",
+  "<<<<<<< HEAD", "  final Duration timeout = const Duration(seconds: 10);", "=======",
+  "  final Duration timeout = const Duration(seconds: 30);", "  final int maxRetries = 5;", ">>>>>>> feature/retry-policy", "",
+  "  Future<void> run() async {", "    final jobs = await _queue.pending();",
+  "<<<<<<< HEAD", "    for (final job in jobs) await _send(job);", "=======", "    for (final job in jobs) await _sendWithRetry(job);", ">>>>>>> feature/retry-policy",
+  "  }", "}", "",
+].join("\n");
+
+/** read_file for the conflicted demo file while window.__mockConflict is on (else undefined: the normal mock answers). */
+export function conflictFileFor(args: Args): unknown {
+  if (!(window as unknown as { __mockConflict?: boolean }).__mockConflict || args.path !== CONFLICT_PATH || args.rev) return undefined;
+  return { text: CONFLICT_TEXT, reason: null, size: CONFLICT_TEXT.length, hash: "conflict", lineEnding: "lf", bom: false, isEditable: true, linkTarget: null };
+}
 
 type Args = Record<string, unknown>;
 const now = () => Math.floor(Date.now() / 1000);
@@ -48,8 +54,7 @@ export const recoverHandlers: Record<string, (args: Args) => unknown> = {
     ],
   }),
   restore_branch: () => null,
-  read_conflict: () => CONFLICT_PARTS,
-  resolve_conflict_parts: (a) => backupOf(pathsOf(a), "Resolve conflict"),
+  resolve_conflict_text: (a) => backupOf(pathsOf(a), "Resolve conflict"),
   restart_conflict: (a) => backupOf(pathsOf(a), "Start conflict over"),
   rebase_plan: () => ({
     base: "0".repeat(40), isPushed: true,
