@@ -1,5 +1,6 @@
-// Floating actions for the picked diff lines, pinned just under the last picked line (above the first one when there is
-// no room below). It follows scrolling and stays inside the visible diff when the picked lines scroll out of view.
+// Floating actions for the picked diff lines, pinned to the top-right corner of the picked block (centred on the first
+// picked row, where code lines usually leave the right end empty). It follows scrolling and stays inside the visible
+// diff when the picked lines scroll out of view.
 import { useLayoutEffect, useRef, useState } from "react";
 import { DELETE_KEYS } from "@/lib/shortcuts";
 
@@ -19,19 +20,17 @@ interface Props {
 
 const GAP = 6;
 
-/** Top offset (inside .diff) for the bar: under the last picked row, else above the first, clamped to the visible body. */
+/** Top offset (inside .diff) for the bar: centred on the first picked row, clamped to the visible body. */
 function placeBar(bar: HTMLElement): number | null {
   const diff = bar.closest(".diff");
   const body = diff?.querySelector(".diff__body");
-  const picked = body?.querySelectorAll(".line--picked");
-  if (!diff || !body || !picked?.length) return null;
-  const base = diff.getBoundingClientRect().top;
+  const first = body?.querySelector(".line--picked");
+  if (!diff || !body || !first) return null;
   const area = body.getBoundingClientRect();
+  const row = first.getBoundingClientRect();
   const h = bar.offsetHeight;
-  const below = picked[picked.length - 1].getBoundingClientRect().bottom + GAP;
-  const above = picked[0].getBoundingClientRect().top - GAP - h;
-  const top = below + h <= area.bottom - GAP ? below : above >= area.top + GAP ? above : area.bottom - GAP - h;
-  return Math.min(Math.max(top, area.top + GAP), area.bottom - GAP - h) - base;
+  const top = row.top + (row.height - h) / 2;
+  return Math.min(Math.max(top, area.top + GAP), area.bottom - GAP - h) - diff.getBoundingClientRect().top;
 }
 
 function usePlacement(pickKey: string) {
