@@ -111,6 +111,18 @@ pub fn git(repo: &Path, args: &[&str], access: Access) -> GitResult<GitOutput> {
     run(repo, args, access, None, &[0])
 }
 
+/// A writing call with extra environment variables (e.g. the editors a rebase must not open).
+pub fn run_env(repo: &Path, args: &[&str], env: &[(&str, String)]) -> GitResult<GitOutput> {
+    let mut cmd = base_command(repo);
+    cmd.args(args).envs(env.iter().map(|(k, v)| (*k, v.as_str()))).stdin(Stdio::null());
+    let out = cmd.output().map_err(|e| GitError::new(format!("Could not run git: {e}")))?;
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    if out.status.success() {
+        return Ok(GitOutput { stdout: out.stdout, stderr, code: out.status.code() });
+    }
+    Err(GitError { message: failure_message(args, &out.stdout, stderr, out.status.code()), code: out.status.code() })
+}
+
 /// Call with stdin and allowed exit codes.
 pub fn run(
     repo: &Path,

@@ -7,7 +7,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChangesView } from "@/components/ChangesView";
 import { FilesView } from "@/components/files/FilesView";
 import { CloneDialog } from "@/components/CloneDialog";
+import { RebaseDialog } from "@/components/RebaseDialog";
 import { BackupsDialog, BranchHistoryDialog } from "@/components/RecoverDialogs";
+import { ScreenDialogsProvider } from "@/context/ScreenDialogs";
 import { HistoryView } from "@/components/HistoryView";
 import { OperationBanner } from "@/components/OperationBanner";
 import { Palette } from "@/components/Palette";
@@ -126,12 +128,16 @@ interface RepoScreenProps {
   tabBar: ReactNode;
 }
 
-/** The recovery dialogs, opened by their commands (menu, palette, the changes list). */
-function useRecoverDialogs() {
-  const [open, setOpen] = useState<"backups" | "branch" | null>(null);
-  useCommandHandlers({ restore_discarded: () => setOpen("backups"), branch_history: () => setOpen("branch") });
+type ScreenDialog = { kind: "backups" } | { kind: "branch" } | { kind: "rebase"; from: string } | null;
+
+/** Dialogs of the repository screen: recovery (menu, palette, the changes list) and "Edit history" (a commit's menu). */
+function useScreenDialogState() {
+  const [open, setOpen] = useState<ScreenDialog>(null);
+  useCommandHandlers({ restore_discarded: () => setOpen({ kind: "backups" }), branch_history: () => setOpen({ kind: "branch" }) });
   const close = () => setOpen(null);
-  return open === "backups" ? <BackupsDialog onClose={close} /> : open === "branch" ? <BranchHistoryDialog onClose={close} /> : null;
+  const node = open?.kind === "backups" ? <BackupsDialog onClose={close} /> : open?.kind === "branch" ? <BranchHistoryDialog onClose={close} />
+    : open?.kind === "rebase" ? <RebaseDialog from={open.from} onClose={close} /> : null;
+  return { node, value: { openRebase: (from: string) => setOpen({ kind: "rebase", from }) } };
 }
 
 /** Sidebar state, repo syncing and the screen's command handlers. */
@@ -146,10 +152,10 @@ function useScreenSetup(onClose: () => void, togglePalette: () => void) {
 function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }: RepoScreenProps) {
   const { view } = useRepo();
   const [isPaletteOpen, setPaletteOpen] = useState(false);
-  const recover = useRecoverDialogs();
+  const dialogs = useScreenDialogState();
   const sidebar = useScreenSetup(onClose, () => setPaletteOpen((open) => !open));
   return (
-    <div className={sidebar.isCollapsed ? "shell shell--collapsed" : "shell"}>
+    <ScreenDialogsProvider value={dialogs.value}><div className={sidebar.isCollapsed ? "shell shell--collapsed" : "shell"}>
       {!sidebar.isCollapsed && <Sidebar onClose={onClose} onOpenRepo={onOpenRepo} onPickRepo={onPickRepo} />}
       <main className="main">
         {tabBar}
@@ -158,7 +164,7 @@ function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }:
         {view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}
       </main>
       {isPaletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenRepo={onOpenRepo} />}
-      {recover}
-    </div>
+      {dialogs.node}
+    </div></ScreenDialogsProvider>
   );
 }

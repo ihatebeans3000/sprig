@@ -1,6 +1,7 @@
 // Calls for commands that modify the repo. Callers show any confirm dialog.
 import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
+import type { RebaseOutcome, RebasePlan, RebaseStep } from "@/lib/rebaseTypes";
 import type { Backup } from "@/lib/recoverTypes";
 import type { HunkAction, Identity } from "@/lib/types";
 
@@ -18,6 +19,10 @@ export const write = {
   applyLines: (repo: string, path: string, picks: LinePick[], action: HunkAction, context: number) =>
     call<Backup | null>("apply_lines", { repo, path, picks, action, context }),
   resolveConflict: (repo: string, path: string, side: "ours" | "theirs") => call<Backup>("resolve_conflict", { repo, path, side }),
+  /** The commits from `from` up to HEAD, for "Edit history". */
+  rebasePlan: (repo: string, from: string) => call<RebasePlan>("rebase_plan", { repo, from }),
+  rebaseRewrite: (repo: string, plan: RebasePlan, steps: RebaseStep[]) => call<RebaseOutcome>("rebase_rewrite", { repo, plan, steps }),
+  rebaseOnto: (repo: string, upstream: string) => call<RebaseOutcome>("rebase_onto", { repo, upstream }),
   abortOperation: (repo: string) => call<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => call<void>("continue_operation", { repo }),
   fetchRemotes: (repo: string) => call<string>("fetch", { repo }),

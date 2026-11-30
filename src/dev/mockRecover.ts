@@ -31,6 +31,16 @@ export const recoverHandlers: Record<string, (args: Args) => unknown> = {
     ],
   }),
   restore_branch: () => null,
+  rebase_plan: () => ({
+    base: "0".repeat(40), isPushed: true,
+    commits: [
+      { oid: "c".repeat(40), subject: "Store sync jobs in SQLite instead of memory", message: "Store sync jobs in SQLite instead of memory", author: "Daniel Cho" },
+      { oid: "b".repeat(40), subject: "Fix typo in queue store", message: "Fix typo in queue store", author: "Minji Park" },
+      { oid: "a".repeat(40), subject: "Retry failed uploads with exponential backoff", message: "Retry failed uploads with exponential backoff\n\nCaps at five attempts.", author: "Sora Kim" },
+    ],
+  }),
+  rebase_rewrite: () => "done",
+  rebase_onto: () => "done",
   set_unsaved: () => null,
   quit_app: () => null,
 };

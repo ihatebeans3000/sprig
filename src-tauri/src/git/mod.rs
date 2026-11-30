@@ -9,6 +9,7 @@ pub mod history;
 pub mod lines;
 pub mod log;
 pub mod range;
+pub mod rebase;
 pub mod ops;
 pub mod refs;
 pub mod remote;
@@ -31,5 +32,7 @@ mod tests_clone;
 mod tests_lines;
 #[cfg(test)]
 mod tests_undo;
+#[cfg(test)]
+mod tests_rebase;
 
 pub use runner::{GitError, GitResult};

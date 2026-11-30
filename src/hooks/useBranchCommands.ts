@@ -1,4 +1,5 @@
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { recoverApi } from "@/lib/apiRecover";
 import { write } from "@/lib/apiWrite";
 import type { Branch } from "@/lib/types";
 
@@ -53,6 +54,19 @@ async function mergeBranch(ctx: CommandContext, branch: Branch, current: string)
   return ok && ctx.runTask("Merging", () => write.mergeBranch(ctx.root, branch.name), () => `Merged ${branch.name}.`);
 }
 
+/** Replays the current branch onto another. The toast offers Undo (moves the branch back to where it was). */
+async function rebaseOnto(ctx: CommandContext, branch: Branch, current: string) {
+  const ok = await ctx.confirm({
+    title: `Rebase ${current} onto ${branch.name}?`, confirmLabel: "Rebase",
+    message: `Your commits on ${current} are replayed on top of ${branch.name}. If they were already pushed, you'll need to force-push.`,
+  });
+  const head = ctx.repoValue.data.status?.head.oid;
+  const undo = () => head && void ctx.runTask("Moving branch back", () => recoverApi.restoreBranch(ctx.root, head), () => `${current} is back where it was.`);
+  return ok && ctx.runTask("Rebasing", () => write.rebaseOnto(ctx.root, branch.name), (outcome) => (outcome === "stopped"
+    ? "Stopped at a conflict. Resolve it, then Continue (or Abort to go back)."
+    : { text: `Rebased ${current} onto ${branch.name}.`, action: { label: "Undo", run: undo } }));
+}
+
 async function createTag(ctx: CommandContext, oid: string) {
   const answer = await ctx.prompt({ title: "New tag", label: "Tag name", placeholder: "v1.2.0", confirmLabel: "Create tag" });
   return !!answer && ctx.runTask("Creating tag", () => write.createTag(ctx.root, answer.value, oid, null), () => `Tagged ${answer.value}.`);
@@ -72,6 +86,7 @@ export function useBranchCommands() {
     renameBranch: (b: Branch) => renameBranch(ctx, b),
     deleteBranch: (b: Branch) => deleteBranch(ctx, b),
     mergeBranch: (b: Branch, current: string) => mergeBranch(ctx, b, current),
+    rebaseOnto: (b: Branch, current: string) => rebaseOnto(ctx, b, current),
     createTag: (oid: string) => createTag(ctx, oid),
     deleteTag: (name: string) => deleteTag(ctx, name),
   };

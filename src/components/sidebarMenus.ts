@@ -67,6 +67,7 @@ function branchItems(d: MenuDeps, b: Branch): MenuEntry[] {
     { label: "Show only this branch's history", run: () => d.show(b.name) },
     "separator",
     { label: `Merge ${b.name} into ${target}`, run: () => void d.cmds.mergeBranch(b, target), disabled: b.current || !d.current },
+    { label: `Rebase ${target} onto ${b.name}…`, run: () => void d.cmds.rebaseOnto(b, target), disabled: b.current || !d.current },
     { label: `New branch from ${b.name}…`, run: () => void d.cmds.newBranch(b.name, b.name) },
     { label: "New tag here…", run: () => void d.cmds.createTag(b.oid) },
     ...(b.remote ? remoteOnlyItems(d, b) : localOnlyItems(d, b)),

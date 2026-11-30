@@ -2,6 +2,7 @@
 import { useContextMenu, type MenuEntry } from "@/context/MenuContext";
 import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
+import { useScreenDialogs } from "@/context/ScreenDialogs";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { shortenOid } from "@/lib/format";
@@ -26,6 +27,7 @@ export function useCommitMenuItems() {
   const branches = useBranchCommands();
   const files = useFiles();
   const { data, setView } = useRepo();
+  const rebase = useScreenDialogs();
   const branch = data.status?.head.branch ?? "HEAD";
   const browse = (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files"));
   return (commit: Commit): MenuEntry[] => [
@@ -35,6 +37,13 @@ export function useCommitMenuItems() {
     { label: `Cherry-pick onto ${branch}`, run: () => void commits.cherryPick(commit) },
     { label: "Revert commit…", run: () => void commits.revert(commit) },
     "separator",
+    { label: "Edit history from here…", run: () => rebase.openRebase(commit.oid), disabled: !data.status?.head.branch },
+    ...resetItems(commits, branch, commit),
+  ];
+}
+
+function resetItems(commits: CommitCommands, branch: string, commit: Commit): MenuEntry[] {
+  return [
     { label: `Reset ${branch} here (soft)…`, run: () => void commits.reset(commit, "soft") },
     { label: `Reset ${branch} here (mixed)…`, run: () => void commits.reset(commit, "mixed") },
     { label: `Reset ${branch} here (hard)…`, run: () => void commits.reset(commit, "hard"), danger: true },

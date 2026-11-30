@@ -169,6 +169,22 @@ pub async fn revert_commit(repo: String, oid: String, is_merge: bool) -> GitResu
     blocking(move || git::history::revert(Path::new(&repo), &oid, is_merge)).await
 }
 
+/// The commits from `from` up to HEAD that "Edit history" can rewrite.
+#[tauri::command]
+pub async fn rebase_plan(repo: String, from: String) -> GitResult<git::rebase::Plan> {
+    blocking(move || git::rebase::plan(Path::new(&repo), &from)).await
+}
+
+#[tauri::command]
+pub async fn rebase_rewrite(repo: String, plan: git::rebase::Plan, steps: Vec<git::rebase::Step>) -> GitResult<git::rebase::Outcome> {
+    blocking(move || git::rebase::rewrite(Path::new(&repo), &plan, &steps)).await
+}
+
+#[tauri::command]
+pub async fn rebase_onto(repo: String, upstream: String) -> GitResult<git::rebase::Outcome> {
+    blocking(move || git::rebase::onto(Path::new(&repo), &upstream)).await
+}
+
 #[tauri::command]
 pub async fn reset_to(repo: String, oid: String, mode: ResetMode) -> GitResult<()> {
     blocking(move || git::history::reset(Path::new(&repo), &oid, mode)).await
