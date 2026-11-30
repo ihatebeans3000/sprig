@@ -1,0 +1,38 @@
+/* ---------------------------------------------------------------
+   Welcome screen
+   --------------------------------------------------------------- */
+.welcome {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: var(--bg-app);
+}
+.welcome__inner { width: min(520px, calc(100% - 48px)); }
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.wordmark__name { font-size: 28px; font-weight: 640; letter-spacing: -0.02em; }
+.welcome__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.welcome__label { color: var(--text-3); font-size: 12px; }
+.welcome__actions { display: flex; gap: 8px; }
+.recent { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hair); }
+.recent__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--hair);
+  cursor: pointer;
+}
+.recent__item:hover { background: var(--bg-hover); }
+.recent__item > .icon { color: var(--text-3); }
+.recent__text { min-width: 0; }
+.recent__name { font-weight: 560; }
+.recent__path { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent__forget { visibility: hidden; }
+.recent__item:hover .recent__forget { visibility: visible; }
+.welcome__empty { padding: 24px 8px; color: var(--text-3); border-bottom: 1px solid var(--hair); }

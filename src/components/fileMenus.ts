@@ -1,0 +1,71 @@
+// Actions and right-click menu for the changed-file list.
+import type { MenuEntry } from "@/context/MenuContext";
+import { useRepo } from "@/context/RepoContext";
+import { useCommitCommands } from "@/hooks/useCommitCommands";
+import { useOperationCommands } from "@/hooks/useOperationCommands";
+import { useWorkCommands } from "@/hooks/useWorkCommands";
+import { listChangePaths } from "@/lib/api";
+import { write } from "@/lib/apiWrite";
+import { IS_MAC } from "@/lib/shortcuts";
+import type { FileChange } from "@/lib/types";
+
+export interface FileActions {
+  stage: (files: FileChange[]) => void;
+  unstage: (files: FileChange[]) => void;
+  discard: (files: FileChange[]) => void;
+  useOurs: (files: FileChange[]) => void;
+  useTheirs: (files: FileChange[]) => void;
+}
+
+/** Moves or reverts files. Clears the selection afterwards (the file moved to another group). */
+export function useFileActions(clearSelection: () => void): FileActions {
+  const { repo, runTask } = useRepo();
+  const work = useWorkCommands();
+  const ops = useOperationCommands();
+  const paths = (files: FileChange[]) => files.flatMap(listChangePaths);
+  const resolveAll = async (files: FileChange[], side: "ours" | "theirs") => {
+    for (const f of files) if (!(await ops.resolve(f.path, side))) return;
+  };
+  return {
+    stage: (files) => void runTask("Staging", () => write.stagePaths(repo.root, paths(files))).then(clearSelection),
+    unstage: (files) => void runTask("Unstaging", () => write.unstagePaths(repo.root, paths(files))).then(clearSelection),
+    discard: (files) => void work.discard(files).then((ok) => ok && clearSelection()),
+    useOurs: (files) => void resolveAll(files, "ours"),
+    useTheirs: (files) => void resolveAll(files, "theirs"),
+  };
+}
+
+export type GroupKind = "conflicts" | "unstaged" | "staged";
+
+function primaryItems(kind: GroupKind, a: FileActions, files: FileChange[]): MenuEntry[] {
+  if (kind === "conflicts") {
+    return [
+      { label: "Use our version", run: () => a.useOurs(files) },
+      { label: "Use their version", run: () => a.useTheirs(files) },
+      { label: "Mark as resolved (stage)", run: () => a.stage(files) },
+    ];
+  }
+  if (kind === "staged") return [{ label: "Unstage", run: () => a.unstage(files) }];
+  return [
+    { label: "Stage", run: () => a.stage(files) },
+    { label: "Discard changes…", run: () => a.discard(files), danger: true },
+  ];
+}
+
+/** Right-click menu for file and folder rows. Adds open and history items only for a single file. */
+export function useFileMenuItems(actions: FileActions) {
+  const work = useWorkCommands();
+  const { copyText } = useCommitCommands();
+  const { setHistoryTarget, setView } = useRepo();
+  const single = (path: string): MenuEntry[] => [
+    "separator",
+    { label: "Open in editor", run: () => void work.openFile(path) },
+    { label: IS_MAC ? "Reveal in Finder" : "Show in Explorer", run: () => void work.revealFile(path) },
+    { label: "File history", run: () => { setHistoryTarget({ all: false, rev: null, path }); setView("history"); } },
+    { label: "Copy path", run: () => void copyText(path, "the path") },
+  ];
+  return (kind: GroupKind, files: FileChange[], isSingle: boolean): MenuEntry[] => [
+    ...primaryItems(kind, actions, files),
+    ...(isSingle && files[0] ? single(files[0].path) : []),
+  ];
+}

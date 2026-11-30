@@ -1,0 +1,138 @@
+// One "Conflicts" / "Unstaged" / "Staged" group. Shown as a list or a folder tree.
+import { useState } from "react";
+import { Icon } from "@/components/Icon";
+import { useFileMenuItems, type FileActions, type GroupKind } from "@/components/fileMenus";
+import { useContextMenu } from "@/context/MenuContext";
+import { buildFileRows } from "@/lib/fileTree";
+import { labelOfKind, markOfKind, splitPath } from "@/lib/format";
+import type { DiffSource, FileChange, FileSelection } from "@/lib/types";
+
+export interface FileGroupProps {
+  kind: GroupKind;
+  title: string;
+  files: FileChange[];
+  selection: FileSelection | null;
+  asTree: boolean;
+  actions: FileActions;
+  emptyText?: string;
+  onSelect: (selection: FileSelection) => void;
+}
+
+const SOURCE: Record<GroupKind, DiffSource> = { conflicts: "unstaged", unstaged: "unstaged", staged: "staged" };
+
+/** New untracked files get their own diff. */
+function sourceOf(file: FileChange, kind: GroupKind): DiffSource {
+  return file.kind === "untracked" ? "untracked" : SOURCE[kind];
+}
+
+/** Inline row buttons: ours/theirs for conflicts, stage/unstage otherwise. */
+function quickActions(kind: GroupKind, a: FileActions): { label: string; run: (files: FileChange[]) => void }[] {
+  if (kind === "conflicts") return [{ label: "Ours", run: a.useOurs }, { label: "Theirs", run: a.useTheirs }];
+  if (kind === "staged") return [{ label: "Unstage", run: a.unstage }];
+  return [{ label: "Stage", run: a.stage }];
+}
+
+export function FileGroup(props: FileGroupProps) {
+  const { kind, title, files, emptyText, actions } = props;
+  if (files.length === 0 && !emptyText) return null;
+  const bulk = kind === "unstaged" ? "Stage all" : kind === "staged" ? "Unstage all" : null;
+  return (
+    <section className="group">
+      <div className="group__head">
+        <span className="group__title">{title}</span>
+        <span className="group__count">{files.length}</span>
+        {bulk && files.length > 0 && (
+          <button className="btn btn--ghost btn--small" onClick={() => (kind === "staged" ? actions.unstage : actions.stage)(files)}>{bulk}</button>
+        )}
+      </div>
+      {files.length === 0 ? <div className="group__empty">{emptyText}</div> : <FileRows {...props} />}
+    </section>
+  );
+}
+
+function useCollapsedDirs() {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const toggle = (path: string) => setCollapsed((prev) => {
+    const next = new Set(prev);
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+    return next;
+  });
+  return { collapsed, toggle };
+}
+
+function FileRows({ kind, files, asTree, selection, actions, onSelect }: FileGroupProps) {
+  const { collapsed, toggle } = useCollapsedDirs();
+  const { openMenu } = useContextMenu();
+  const menuItems = useFileMenuItems(actions);
+  const quick = quickActions(kind, actions);
+  const rows = buildFileRows(files, asTree && kind !== "conflicts", collapsed);
+  return (
+    <div role="tree">
+      {rows.map((row) => row.type === "dir"
+        ? <DirRow key={`d:${row.path}`} name={row.name} depth={row.depth} isOpen={!collapsed.has(row.path)} quick={quick}
+            onToggle={() => toggle(row.path)} onQuick={(run) => run(row.files)} onMenu={(e) => openMenu(e, menuItems(kind, row.files, false))} />
+        : <FileRow key={`f:${row.file.origPath ?? ""}→${row.file.path}`} file={row.file} depth={row.depth} showDir={!asTree || kind === "conflicts"}
+            isSelected={selection?.source === sourceOf(row.file, kind) && selection.file.path === row.file.path} quick={quick}
+            onSelect={() => onSelect({ file: row.file, source: sourceOf(row.file, kind) })}
+            onQuick={(run) => run([row.file])} onMenu={(e) => openMenu(e, menuItems(kind, [row.file], true))} />)}
+    </div>
+  );
+}
+
+type Quick = { label: string; run: (files: FileChange[]) => void }[];
+
+function QuickButtons({ quick, onQuick }: { quick: Quick; onQuick: (run: (files: FileChange[]) => void) => void }) {
+  return (
+    <span className="row-actions">
+      {quick.map((q) => (
+        <button key={q.label} className="btn btn--ghost btn--small" onClick={(e) => { e.stopPropagation(); onQuick(q.run); }}>{q.label}</button>
+      ))}
+    </span>
+  );
+}
+
+interface DirRowProps {
+  name: string;
+  depth: number;
+  isOpen: boolean;
+  quick: Quick;
+  onToggle: () => void;
+  onQuick: (run: (files: FileChange[]) => void) => void;
+  onMenu: (e: React.MouseEvent) => void;
+}
+
+function DirRow({ name, depth, isOpen, quick, onToggle, onQuick, onMenu }: DirRowProps) {
+  return (
+    <div className="file file--dir" style={{ paddingLeft: 12 + depth * 14 }} onClick={onToggle} onContextMenu={onMenu} role="treeitem" aria-expanded={isOpen}>
+      <span className={isOpen ? "twist twist--open" : "twist"}><Icon name="chevron" size={12} /></span>
+      <span className="file__path">{name}</span>
+      <QuickButtons quick={quick} onQuick={onQuick} />
+    </div>
+  );
+}
+
+interface FileRowProps {
+  file: FileChange;
+  depth: number;
+  showDir: boolean;
+  isSelected: boolean;
+  quick: Quick;
+  onSelect: () => void;
+  onQuick: (run: (files: FileChange[]) => void) => void;
+  onMenu: (e: React.MouseEvent) => void;
+}
+
+function FileRow({ file, depth, showDir, isSelected, quick, onSelect, onQuick, onMenu }: FileRowProps) {
+  const { dir, name } = splitPath(file.path);
+  return (
+    <div className={isSelected ? "file file--selected" : "file"} style={{ paddingLeft: 12 + depth * 14 + (showDir ? 0 : 16) }}
+      onClick={onSelect} onDoubleClick={() => quick.length === 1 && onQuick(quick[0].run)} onContextMenu={onMenu} role="treeitem" aria-selected={isSelected}>
+      <span className={`file__mark k-${file.kind}`} title={labelOfKind(file.kind)}>{markOfKind(file.kind)}</span>
+      <span className="file__path" title={file.origPath ? `${file.origPath} → ${file.path}` : file.path}>
+        {name} {showDir && <span className="file__dir">{dir}</span>}
+      </span>
+      <QuickButtons quick={quick} onQuick={onQuick} />
+    </div>
+  );
+}

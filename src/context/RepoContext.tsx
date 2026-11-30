@@ -1,0 +1,137 @@
+// Data for one open repo, plus state shared across screens (view, history target, busy indicator).
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { api } from "@/lib/api";
+import type { Result } from "@/lib/result";
+import { appApi } from "@/lib/apiApp";
+import { confirmLeave } from "@/lib/unsavedGuard";
+import type { Account, Branch, HistoryTarget, Remote, RepoInfo, StashEntry, Status, Tag, Worktree } from "@/lib/types";
+
+export type View = "changes" | "history" | "files";
+
+export interface RepoData {
+  status: Status | null;
+  branches: Branch[];
+  tags: Tag[];
+  stashes: StashEntry[];
+  remotes: Remote[];
+  worktrees: Worktree[];
+  /** Used to tell a remote URL's hosting type (when the URL alone can't, e.g. self-hosted GitLab). */
+  accounts: Account[];
+}
+
+const EMPTY: RepoData = { status: null, branches: [], tags: [], stashes: [], remotes: [], worktrees: [], accounts: [] };
+
+export interface RepoValue {
+  repo: RepoInfo;
+  data: RepoData;
+  /** Bumped on every reload, whatever the reason (reloads diffs). */
+  reloadKey: number;
+  /** Bumped only when branches, tags or HEAD change (reloads history). */
+  historyKey: number;
+  reloadAll: (forceHistory?: boolean) => Promise<void>;
+  busy: string | null;
+  runTask: <T>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => string) => Promise<boolean>;
+  view: View;
+  setView: (view: View) => void;
+  historyTarget: HistoryTarget;
+  setHistoryTarget: (target: HistoryTarget) => void;
+  notifyError: (text: string) => void;
+  notifyDone: (text: string) => void;
+  /** Request to jump to and select this commit in history (sidebar, palette). label marks which sidebar row was clicked. */
+  focus: { oid: string; label: string; seq: number } | null;
+  requestFocus: (oid: string, label: string) => void;
+  /** Switches to another repo (or worktree). */
+  openRepo: (path: string) => void;
+  pickRepo: () => void;
+}
+
+const RepoContext = createContext<RepoValue | null>(null);
+
+async function loadRepoData(root: string): Promise<{ data: RepoData; error: string | null }> {
+  const [st, br, tg, ss, rm, wt, ac] = await Promise.all([
+    api.fetchStatus(root), api.fetchBranches(root), api.fetchTags(root), api.fetchStashes(root), api.fetchRemotes(root),
+    api.fetchWorktrees(root), appApi.fetchAccounts(),
+  ]);
+  const or = <T,>(r: Result<T[]>): T[] => (r.success ? r.data : []);
+  const data: RepoData = {
+    status: st.success ? st.data : null,
+    branches: or(br), tags: or(tg), stashes: or(ss), remotes: or(rm), worktrees: or(wt), accounts: or(ac),
+  };
+  return { data, error: st.success ? null : st.error };
+}
+
+function refsSignature(d: RepoData): string {
+  const head = `${d.status?.head.oid ?? ""}@${d.status?.head.branch ?? ""}`;
+  return [head, ...d.branches.map((b) => `${b.name}=${b.oid}`), ...d.tags.map((t) => `${t.name}=${t.oid}`), ...d.stashes.map((s) => s.oid)].join("|");
+}
+
+/** Reloads all data. On overlapping calls only the last result is used. History isn't reloaded if refs are unchanged. */
+function useRepoLoader(root: string, notifyError: (text: string) => void) {
+  const [data, setData] = useState<RepoData>(EMPTY);
+  const [keys, setKeys] = useState({ reloadKey: 0, historyKey: 0 });
+  const seq = useRef(0);
+  const lastRefs = useRef("");
+  const reloadAll = useCallback(async (forceHistory = false) => {
+    const mine = ++seq.current;
+    const res = await loadRepoData(root);
+    if (mine !== seq.current) return;
+    const refs = refsSignature(res.data);
+    const bumpHistory = forceHistory || refs !== lastRefs.current;
+    lastRefs.current = refs;
+    setData(res.data);
+    setKeys((k) => ({ reloadKey: k.reloadKey + 1, historyKey: k.historyKey + (bumpHistory ? 1 : 0) }));
+    if (res.error) notifyError(res.error);
+  }, [root, notifyError]);
+  useEffect(() => void reloadAll(), [reloadAll]);
+  return { data, ...keys, reloadAll };
+}
+
+/** One task at a time. When done, shows a toast and reloads everything. */
+function useTaskRunner(reloadAll: () => Promise<void>, notifyError: (t: string) => void, notifyDone: (t: string) => void) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const runTask = useCallback(async <T,>(label: string, task: () => Promise<Result<T>>, done?: (data: T) => string) => {
+    setBusy(label);
+    const res = await task();
+    setBusy(null);
+    const message = res.success && done ? done(res.data) : "";
+    if (message) notifyDone(message);
+    if (!res.success) notifyError(res.error);
+    await reloadAll();
+    return res.success;
+  }, [reloadAll, notifyError, notifyDone]);
+  return { busy, runTask };
+}
+
+interface RepoProviderProps {
+  repo: RepoInfo;
+  initialScope: "current" | "all";
+  notifyError: (text: string) => void;
+  notifyDone: (text: string) => void;
+  openRepo: (path: string) => void;
+  pickRepo: () => void;
+  children: ReactNode;
+}
+
+export function RepoProvider({ repo, initialScope, notifyError, notifyDone, openRepo, pickRepo, children }: RepoProviderProps) {
+  const { data, reloadKey, historyKey, reloadAll } = useRepoLoader(repo.root, notifyError);
+  const { busy, runTask } = useTaskRunner(reloadAll, notifyError, notifyDone);
+  const [view, setViewNow] = useState<View>("history");
+  /** Asks first if the file editor has unsaved edits. */
+  const setView = useCallback((next: View) => {
+    if (next !== view) void confirmLeave().then((ok) => ok && setViewNow(next));
+  }, [view]);
+  const [historyTarget, setHistoryTarget] = useState<HistoryTarget>({ all: initialScope === "all", rev: null, path: null });
+  const [focus, setFocus] = useState<RepoValue["focus"]>(null);
+  const requestFocus = useCallback((oid: string, label: string) => setFocus((f) => ({ oid, label, seq: (f?.seq ?? 0) + 1 })), []);
+  const value: RepoValue = {
+    repo, data, reloadKey, historyKey, reloadAll, busy, runTask, view, setView, historyTarget, setHistoryTarget, notifyError, notifyDone,
+    openRepo, pickRepo, focus, requestFocus,
+  };
+  return <RepoContext.Provider value={value}>{children}</RepoContext.Provider>;
+}
+
+export function useRepo(): RepoValue {
+  const value = useContext(RepoContext);
+  if (!value) throw new Error("useRepo needs RepoProvider");
+  return value;
+}

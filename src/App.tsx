@@ -1,0 +1,131 @@
+// App shell: wraps settings, shortcuts, dialogs and menus around the open repository view (welcome screen if none). Repository tabs sit at the very top of the content (above the toolbar).
+import { useState, type ReactNode } from "react";
+import { ChangesView } from "@/components/ChangesView";
+import { FilesView } from "@/components/files/FilesView";
+import { CloneDialog } from "@/components/CloneDialog";
+import { HistoryView } from "@/components/HistoryView";
+import { OperationBanner } from "@/components/OperationBanner";
+import { Palette } from "@/components/Palette";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { Sidebar } from "@/components/Sidebar";
+import { TabBar } from "@/components/TabBar";
+import { Toast } from "@/components/Toast";
+import { Toolbar } from "@/components/Toolbar";
+import { Welcome } from "@/components/Welcome";
+import { DialogProvider } from "@/context/DialogContext";
+import { FilesProvider, useFiles } from "@/context/FilesContext";
+import { MenuProvider } from "@/context/MenuContext";
+import { RepoProvider, useRepo } from "@/context/RepoContext";
+import { SettingsProvider, useSettings } from "@/context/SettingsContext";
+import { ShortcutProvider, useCommandHandlers } from "@/context/ShortcutContext";
+import { useRepoCommandHandlers } from "@/hooks/useRepoCommandHandlers";
+import type { CloneRequest } from "@/hooks/useCloneJob";
+import { useRepoTabs, type RepoTabs } from "@/hooks/useRepoTabs";
+import { useSidebarToggle } from "@/hooks/useSidebarToggle";
+import { useRepoSync } from "@/hooks/useRepoSync";
+import { useToast } from "@/hooks/useToast";
+
+export default function App() {
+  return (
+    <SettingsProvider>
+      <ShortcutProvider>
+        <DialogProvider>
+          <MenuProvider>
+            <AppBody />
+          </MenuProvider>
+        </DialogProvider>
+      </ShortcutProvider>
+    </SettingsProvider>
+  );
+}
+
+/** Clone dialog. When done, remembers the destination folder and opens it in a new tab. */
+function useCloneWindow(tabs: RepoTabs, showDone: (text: string) => void) {
+  const { patchSettings } = useSettings();
+  const [isOpen, setOpen] = useState(false);
+  const onCloned = (path: string, request: CloneRequest) => {
+    setOpen(false);
+    void patchSettings({ cloneFolder: request.parent.trim() });
+    void tabs.open(path).then(() => showDone(`Cloned ${request.name.trim()}.`));
+  };
+  return { isOpen, open: () => setOpen(true), close: () => setOpen(false), onCloned };
+}
+
+function AppBody() {
+  const { toast, showError, showDone, dismissToast } = useToast();
+  const tabs = useRepoTabs(showError);
+  const clone = useCloneWindow(tabs, showDone);
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => setSettingsOpen(true);
+  useCommandHandlers({ settings: openSettings, open_repo: () => void tabs.pick(), clone_repo: clone.open, next_tab: () => tabs.cycle(1), prev_tab: () => tabs.cycle(-1) });
+  return (
+    <div className="app-frame">
+      <RepoArea tabs={tabs} showError={showError} showDone={showDone} onOpenSettings={openSettings} />
+      {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
+      {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
+      <Toast toast={toast} onDismiss={dismissToast} />
+    </div>
+  );
+}
+
+interface RepoAreaProps {
+  tabs: RepoTabs;
+  showError: (text: string) => void;
+  showDone: (text: string) => void;
+  onOpenSettings: () => void;
+}
+
+/** Open repository view. Welcome screen if none; blank background while opening (startup, tab switch) so the welcome screen doesn't flash. */
+function RepoArea({ tabs, showError, showDone, onOpenSettings }: RepoAreaProps) {
+  const { settings } = useSettings();
+  const { repo } = tabs;
+  const open = (p: string) => void tabs.open(p);
+  const pick = () => void tabs.pick();
+  const closeActive = () => tabs.active && tabs.close([tabs.active]);
+  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} />;
+  return (
+    <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} openRepo={open} pickRepo={pick}>
+      <FilesProvider>
+        <RepoScreen onClose={closeActive} onOpenRepo={open} onPickRepo={pick} onOpenSettings={onOpenSettings}
+          tabBar={<TabBar tabs={tabs} showDone={showDone} showError={showError} />} />
+      </FilesProvider>
+    </RepoProvider>
+  );
+}
+
+/** ⌘S collapses the sidebar; ⌘⇧F from any view goes to the Files view and opens the Find in Files dialog with Project scope (inside the Files view, that screen handles it itself). */
+function useScreenCommands(toggleSidebar: () => void) {
+  const { setView } = useRepo();
+  const files = useFiles();
+  useCommandHandlers({ toggle_sidebar: toggleSidebar, find: () => { files.requestFind("project"); setView("files"); } });
+}
+
+interface RepoScreenProps {
+  onClose: () => void;
+  onOpenRepo: (path: string) => void;
+  onPickRepo: () => void;
+  onOpenSettings: () => void;
+  /** Repository tab bar at the very top of the content. */
+  tabBar: ReactNode;
+}
+
+function RepoScreen({ onClose, onOpenRepo, onPickRepo, onOpenSettings, tabBar }: RepoScreenProps) {
+  const { view } = useRepo();
+  const [isPaletteOpen, setPaletteOpen] = useState(false);
+  const sidebar = useSidebarToggle();
+  useRepoSync();
+  useRepoCommandHandlers(onClose, () => setPaletteOpen((open) => !open));
+  useScreenCommands(sidebar.toggle);
+  return (
+    <div className={sidebar.isCollapsed ? "shell shell--collapsed" : "shell"}>
+      {!sidebar.isCollapsed && <Sidebar onClose={onClose} onOpenRepo={onOpenRepo} onPickRepo={onPickRepo} />}
+      <main className="main">
+        {tabBar}
+        <Toolbar onOpenPalette={() => setPaletteOpen(true)} onOpenSettings={onOpenSettings} />
+        <OperationBanner />
+        {view === "changes" ? <ChangesView /> : view === "files" ? <FilesView /> : <HistoryView />}
+      </main>
+      {isPaletteOpen && <Palette onClose={() => setPaletteOpen(false)} onOpenRepo={onOpenRepo} />}
+    </div>
+  );
+}

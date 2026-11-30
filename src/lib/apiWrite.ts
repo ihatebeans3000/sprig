@@ -1,0 +1,48 @@
+// Calls for commands that modify the repo. Callers show any confirm dialog.
+import { invoke } from "@tauri-apps/api/core";
+import { runSafely } from "@/lib/result";
+import type { HunkAction, Identity } from "@/lib/types";
+
+const call = <T>(cmd: string, args: Record<string, unknown>) => runSafely(() => invoke<T>(cmd, args));
+
+export const write = {
+  stagePaths: (repo: string, paths: string[]) => call<void>("stage", { repo, paths }),
+  unstagePaths: (repo: string, paths: string[]) => call<void>("unstage", { repo, paths }),
+  commitChanges: (repo: string, message: string, amend: boolean) => call<string>("commit", { repo, message, amend }),
+  discardChanges: (repo: string, tracked: string[], untracked: string[]) => call<void>("discard", { repo, tracked, untracked }),
+  applyHunk: (repo: string, path: string, hunkIndex: number, action: HunkAction, context: number) =>
+    call<void>("apply_hunk", { repo, path, hunkIndex, action, context }),
+  resolveConflict: (repo: string, path: string, side: "ours" | "theirs") => call<void>("resolve_conflict", { repo, path, side }),
+  abortOperation: (repo: string) => call<void>("abort_operation", { repo }),
+  continueOperation: (repo: string) => call<void>("continue_operation", { repo }),
+  fetchRemotes: (repo: string) => call<string>("fetch", { repo }),
+  pullBranch: (repo: string, rebase: boolean) => call<string>("pull", { repo, rebase }),
+  pushBranch: (repo: string, forceWithLease: boolean) => call<string>("push", { repo, forceWithLease }),
+  checkoutBranch: (repo: string, name: string, remote: boolean) => call<void>("checkout_branch", { repo, name, remote }),
+  checkoutCommit: (repo: string, oid: string) => call<void>("checkout_commit", { repo, oid }),
+  createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
+    call<void>("create_branch", { repo, name, start, checkout }),
+  deleteBranch: (repo: string, name: string, force: boolean) => call<void>("delete_branch", { repo, name, force }),
+  renameBranch: (repo: string, from: string, to: string) => call<void>("rename_branch", { repo, from, to }),
+  mergeBranch: (repo: string, name: string) => call<void>("merge_branch", { repo, name }),
+  createTag: (repo: string, name: string, oid: string, message: string | null) => call<void>("create_tag", { repo, name, oid, message }),
+  deleteTag: (repo: string, name: string) => call<void>("delete_tag", { repo, name }),
+  saveStash: (repo: string, message: string, includeUntracked: boolean) =>
+    call<void>("stash_save", { repo, message, includeUntracked }),
+  applyStash: (repo: string, index: number, pop: boolean) => call<void>("stash_apply", { repo, index, pop }),
+  dropStash: (repo: string, index: number) => call<void>("stash_drop", { repo, index }),
+  addRemote: (repo: string, name: string, url: string) => call<void>("add_remote", { repo, name, url }),
+  editRemote: (repo: string, name: string, newName: string, url: string) => call<void>("edit_remote", { repo, name, newName, url }),
+  removeRemote: (repo: string, name: string) => call<void>("remove_remote", { repo, name }),
+  deleteRemoteTracking: (repo: string, name: string) => call<void>("delete_remote_tracking", { repo, name }),
+  deleteAllRemoteTracking: (repo: string, remote: string) => call<number>("delete_all_remote_tracking", { repo, remote }),
+  deleteRemoteBranch: (repo: string, remote: string, branch: string) => call<string>("delete_remote_branch", { repo, remote, branch }),
+  pruneRemote: (repo: string, remote: string) => call<string>("prune_remote", { repo, remote }),
+  cherryPickMany: (repo: string, oids: string[]) => call<void>("cherry_pick_many", { repo, oids }),
+  revertMany: (repo: string, oids: string[]) => call<void>("revert_many", { repo, oids }),
+  cherryPick: (repo: string, oid: string) => call<void>("cherry_pick", { repo, oid }),
+  revertCommit: (repo: string, oid: string, isMerge: boolean) => call<void>("revert_commit", { repo, oid, isMerge }),
+  resetTo: (repo: string, oid: string, mode: "soft" | "mixed" | "hard") => call<void>("reset_to", { repo, oid, mode }),
+  setIdentity: (repo: string | null, scope: "global" | "local", identity: Identity) =>
+    call<void>("set_identity", { repo, scope, identity }),
+};

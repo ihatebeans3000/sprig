@@ -1,0 +1,67 @@
+/* ---------------------------------------------------------------
+   Repository tab bar: very top of the content (above the toolbar), 40px tall. Tabs, +, the collapse button and the traffic-light buttons all sit on one 20px-tall row.
+   The selected tab gets a neutral fill + thin border; no accent color.
+   --------------------------------------------------------------- */
+.app-frame { height: 100%; display: flex; flex-direction: column; }
+.app-frame > .shell, .app-frame > .welcome, .app-frame__blank { flex: 1; min-height: 0; height: auto; }
+.app-frame__blank { background: var(--bg-app); }
+
+.tabbar {
+  flex: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+/* The bottom line is not part of the height (so the content's vertical center lands on the same 20px as the traffic-light buttons) */
+.tabbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--hair); }
+.tabbar__drag { flex: 1; align-self: stretch; min-width: 24px; }
+.tabbar__add { width: 24px; height: 24px; margin-left: 2px; }
+.tabbar .sidebar-toggle { margin-right: 6px; }
+
+/* The first tab's left edge and text line up vertically with the first toolbar button below (Fetch) (12px + 10px) */
+.repo-tab {
+  flex: 0 1 184px;
+  min-width: 64px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--text-3);
+  font-size: 12px;
+  cursor: default;
+  outline: none;
+}
+/* Tab hover only brightens the text (a background would look like the selected tab) */
+.repo-tab:hover { color: var(--text); }
+.repo-tab:focus-visible { border-color: var(--accent); }
+.repo-tab--active, .repo-tab--active:hover {
+  background: var(--bg-raised);
+  border-color: var(--hair);
+  color: var(--text);
+  font-weight: 500;
+}
+.repo-tab__name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.repo-tab__hint { margin-left: 6px; color: var(--text-3); font-weight: 400; }
+.repo-tab__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  visibility: hidden;
+}
+.repo-tab:hover .repo-tab__close, .repo-tab--active .repo-tab__close { visibility: visible; }
+.repo-tab__close:hover { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }

@@ -1,0 +1,25 @@
+/* ---------------------------------------------------------------
+   macOS window: the title bar overlays the content (traffic-light button space) and the window background is left empty.
+   theme.ts sets the alpha of surface colors (--bg-* uses the content opacity, --chrome-bg-* the sidebar/toolbar one).
+   --------------------------------------------------------------- */
+.titlebar-drag { display: none; }
+/* The traffic-light buttons sit at the left of the window's top 40px row (the sidebar's top row, or the tab bar when collapsed); keep in sync with trafficLightPosition in tauri.macos.conf.json.
+   The welcome screen is moved by dragging its top area. */
+.is-mac-app .sidebar__top, .is-mac-app .tabbar--lead { padding-left: 86px; }
+.is-mac-app .titlebar-drag { display: block; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 1; }
+
+.is-translucent, .is-translucent body, .is-translucent #root { background: transparent; }
+.is-translucent .sidebar, .is-translucent .toolbar, .is-translucent .welcome, .is-translucent .tabbar {
+  --bg-deep: var(--chrome-bg-deep);
+  --bg-app: var(--chrome-bg-app);
+  /* Hover and selection on translucent surfaces add a light wash of the text color instead of a fill (so they show in light themes too) */
+  --bg-panel: color-mix(in srgb, var(--text) 6%, transparent);
+  --bg-raised: color-mix(in srgb, var(--text) 11%, transparent);
+}
+.is-translucent .main, .is-translucent .app-frame { background: transparent; }
+.is-translucent .toolbar { background: var(--bg-app); }
+.is-translucent .main > :not(.toolbar):not(.opbanner):not(.tabbar) { background: var(--bg-app); }
+
+.range { display: flex; align-items: center; gap: 10px; }
+.range input { width: 160px; accent-color: var(--accent); }
+.range__value { width: 44px; text-align: right; font-family: var(--mono); font-size: 12px; color: var(--text-2); }

@@ -1,0 +1,100 @@
+import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { write } from "@/lib/apiWrite";
+import type { Remote } from "@/lib/types";
+
+const FORCE_PUSH_MESSAGE =
+  "The remote has commits you don't have. Force push only if you rewrote history on purpose. It still fails if someone else pushed meanwhile (force-with-lease).";
+
+function fetchAll(ctx: CommandContext) {
+  return ctx.runTask("Fetching", () => write.fetchRemotes(ctx.root), (msg) => `Fetched. ${msg}`);
+}
+
+function pull(ctx: CommandContext) {
+  return ctx.runTask("Pulling", () => write.pullBranch(ctx.root, ctx.settings.pullRebase), (msg) => msg);
+}
+
+/** Only rejections because the remote has commits we lack (not auth or network errors). git output is LANG=C. */
+function isNonFastForward(error: string): boolean {
+  return /\[rejected\]|non-fast-forward|fetch first|stale info/i.test(error);
+}
+
+/** If rejected as non-fast-forward, asks whether to push again with force-with-lease. */
+async function push(ctx: CommandContext) {
+  let isRejected = false;
+  const ok = await ctx.runTask("Pushing", async () => {
+    const res = await write.pushBranch(ctx.root, false);
+    isRejected = !res.success && isNonFastForward(res.error);
+    return res;
+  }, (msg) => msg);
+  if (ok || !isRejected) return ok;
+  const force = await ctx.confirm({ title: "Push was rejected", message: FORCE_PUSH_MESSAGE, confirmLabel: "Force push", danger: true });
+  return force && ctx.runTask("Force pushing", () => write.pushBranch(ctx.root, true), (msg) => msg);
+}
+
+async function addRemote(ctx: CommandContext) {
+  const hasOrigin = ctx.repoValue.data.remotes.some((r) => r.name === "origin");
+  const a = await ctx.prompt({
+    title: "Add remote", label: "Name", initial: hasOrigin ? "" : "origin", placeholder: "upstream", confirmLabel: "Add remote",
+    extra: { label: "URL", placeholder: "https://gitlab.example.com/group/repo.git" },
+  });
+  return !!a && ctx.runTask("Adding remote", () => write.addRemote(ctx.root, a.value, a.extra), () => `Added ${a.value}. Fetch to see its branches.`);
+}
+
+async function editRemote(ctx: CommandContext, remote: Remote) {
+  const a = await ctx.prompt({
+    title: `Edit ${remote.name}`, label: "Name", initial: remote.name, confirmLabel: "Save",
+    extra: { label: "URL", initial: remote.url },
+  });
+  if (!a || (a.value === remote.name && a.extra === remote.url)) return false;
+  return ctx.runTask("Saving remote", () => write.editRemote(ctx.root, remote.name, a.value, a.extra), () => `Saved ${a.value}.`);
+}
+
+async function removeRemote(ctx: CommandContext, name: string) {
+  const ok = await ctx.confirm({
+    title: `Remove remote ${name}?`, confirmLabel: "Remove", danger: true,
+    message: "Its remote-tracking branches are removed from this repository. Nothing changes on the server.",
+  });
+  return ok && ctx.runTask("Removing remote", () => write.removeRemote(ctx.root, name), () => `Removed ${name}.`);
+}
+
+/** "origin/feature/x" → ["origin", "feature/x"] */
+function splitRemoteBranch(name: string): [string, string] {
+  const at = name.indexOf("/");
+  return [name.slice(0, at), name.slice(at + 1)];
+}
+
+async function deleteOnServer(ctx: CommandContext, remoteBranch: string) {
+  const [remote, branch] = splitRemoteBranch(remoteBranch);
+  const ok = await ctx.confirm({
+    title: `Delete ${branch} from ${remote}?`, confirmLabel: "Delete from Server", danger: true,
+    message: `The branch is removed on the server for everyone (git push ${remote} --delete ${branch}). Local branches are not touched.`,
+  });
+  return ok && ctx.runTask("Deleting on server", () => write.deleteRemoteBranch(ctx.root, remote, branch), (msg) => msg);
+}
+
+async function deleteLocalCopy(ctx: CommandContext, remoteBranch: string) {
+  const ok = await ctx.confirm({ title: `Delete ${remoteBranch}?`, message: "Only the copy in this repository is removed. Its remote no longer exists, so it won't come back.", confirmLabel: "Delete", danger: true });
+  return ok && ctx.runTask("Deleting", () => write.deleteRemoteTracking(ctx.root, remoteBranch), () => `Deleted ${remoteBranch}.`);
+}
+
+async function clearLeftovers(ctx: CommandContext, remote: string, count: number) {
+  const ok = await ctx.confirm({
+    title: `Delete ${count} leftover ${count === 1 ? "branch" : "branches"} of ${remote}?`, confirmLabel: "Delete", danger: true,
+    message: `The remote ${remote} was removed, but copies of its branches are still in this repository. Only these copies are deleted.`,
+  });
+  return ok && ctx.runTask("Cleaning up", () => write.deleteAllRemoteTracking(ctx.root, remote), (n) => `Deleted ${n} leftover ${n === 1 ? "branch" : "branches"}.`);
+}
+
+function prune(ctx: CommandContext, remote: string) {
+  return ctx.runTask("Pruning", () => write.pruneRemote(ctx.root, remote), (msg) => msg);
+}
+
+export function useRemoteCommands() {
+  const ctx = useCommandContext();
+  return {
+    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx),
+    addRemote: () => addRemote(ctx), editRemote: (r: Remote) => editRemote(ctx, r), removeRemote: (name: string) => removeRemote(ctx, name),
+    deleteOnServer: (name: string) => deleteOnServer(ctx, name), deleteLocalCopy: (name: string) => deleteLocalCopy(ctx, name),
+    clearLeftovers: (remote: string, count: number) => clearLeftovers(ctx, remote, count), prune: (remote: string) => prune(ctx, remote),
+  };
+}

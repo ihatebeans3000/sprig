@@ -1,0 +1,139 @@
+// Mock backend for the browser dev server only. Not attached inside Tauri.
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { DEMO_COMMITS, DEMO_TAGS, makeDemoBranches } from "@/dev/demoHistory";
+import { fileHandlers } from "@/dev/mockFiles";
+import { signInHandlers } from "@/dev/mockSignIn";
+import {
+  demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
+} from "@/dev/fixtures";
+import type { Commit } from "@/lib/types";
+
+type Args = Record<string, unknown>;
+
+/** For measuring: set window.__mockDetached = true in the console to simulate a detached HEAD (5th commit). */
+const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** With rev, start from that commit; with path, fake it by picking only a few. */
+function demoLog(a: Args): Commit[] {
+  const rev = typeof a.rev === "string" ? a.rev : null;
+  let list = DEMO_COMMITS;
+  if (rev) {
+    const at = list.findIndex((c) => c.oid === rev || c.refs.some((r) => r.name === rev));
+    list = at >= 0 ? list.slice(at) : [];
+  }
+  if (typeof a.path === "string") list = list.filter((_, i) => i % 9 === 0);
+  return list.slice(Number(a.skip), Number(a.skip) + Number(a.limit));
+}
+
+function demoSearch(a: Args): Commit[] {
+  const q = String(a.query ?? "").toLowerCase();
+  return DEMO_COMMITS.filter((c) => c.subject.toLowerCase().includes(q) || c.oid.startsWith(q) || c.authorName.toLowerCase().includes(q)).slice(0, 30);
+}
+
+let isCloneCancelled = false;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Fake clone: emits percentage events for each phase, fails sign-in if the URL contains "private", stops when cancelled. */
+async function fakeClone(a: Args): Promise<string> {
+  isCloneCancelled = false;
+  for (const phase of ["Counting objects", "Compressing objects", "Receiving objects", "Resolving deltas"]) {
+    for (let percent = 0; percent <= 100; percent += 20) {
+      if (isCloneCancelled) throw new Error("Clone cancelled.");
+      if (String(a.url).includes("private") && phase === "Receiving objects") throw new Error("Couldn't sign in to this server. Add an account for it in Settings > Accounts, or use an SSH address.");
+      await emit("clone-progress", { phase, percent, line: `${phase}: ${percent}%` });
+      await wait(60);
+    }
+  }
+  return `${String(a.parent)}/${String(a.name)}`;
+}
+
+const readHandlers: Record<string, (args: Args) => unknown> = {
+  recent_repos: () => demoRecent,
+  forget_repo: () => demoRecent.slice(1),
+  open_repo: (a) => ({ ...demoRepo, root: String(a.path ?? demoRepo.root), name: String(a.path ?? demoRepo.root).split("/").pop() ?? demoRepo.name }),
+  status: () => (isDetached() ? { ...demoStatus, head: { ...demoStatus.head, branch: null, detached: true, oid: DEMO_COMMITS[4].oid, upstream: null, ahead: 0, behind: 0 } } : demoStatus),
+  branches: () => makeDemoBranches(),
+  tags: () => DEMO_TAGS,
+  stashes: () => demoStashes,
+  remotes: () => [{ name: "origin", url: "git@github.com:demo/field-notes.git" }, { name: "company", url: "https://git.example.co/mobile/apps/field-notes.git" }],
+  worktrees: () => [
+    { path: demoRepo.root, branch: "feature/offline-sync", head: "", isMain: true, isLocked: false, isPrunable: false },
+    { path: "/Users/demo/dev/field-notes-worktrees/search-filter", branch: "feature/search-filter", head: makeDemoBranches().find((b) => b.name === "feature/search-filter")?.oid ?? "", isMain: false, isLocked: false, isPrunable: false },
+  ],
+  discover_repos: () => ["/Users/demo/dev/billing-service", "/Users/demo/dev/design-tokens", "/Users/demo/dev/field-notes"],
+  email_hash: (a) => sha256Hex(String(a.email ?? "").trim().toLowerCase()),
+  diff_file: () => demoDiff,
+  log: (a) => demoLog(a).map((c) => (isDetached() && c.oid === DEMO_COMMITS[4].oid ? { ...c, refs: [{ name: "HEAD", kind: "detached" as const }, ...c.refs] } : c)),
+  commit_files: () => demoCommitFiles,
+  range_files: () => demoCommitFiles,
+  range_stats: () => [{ path: "lib/sync/queue_store.dart", additions: 40, deletions: 12 }, { path: "lib/sync/retry_policy.dart", additions: 64, deletions: 0 }, { path: "test/sync/queue_store_test.dart", additions: 9, deletions: 3 }],
+  range_diff: () => demoDiff,
+  commit_details: (a) => ({
+    committerName: "GitHub", committerEmail: "noreply@github.com", committerTime: Math.floor(Date.now() / 1000) - 3000,
+    message: `${DEMO_COMMITS.find((c) => c.oid === a.oid)?.subject ?? ""}\n\nThe queue keeps one job per document so a slow network\ndoes not replay stale edits. Fixes #43472, see\nhttps://example.com/design/offline-sync for the plan.\n\n- Replace jobs for the same document\n  instead of appending them\n- Clear only finished jobs\n\n    await queue.push(job);`,
+    stats: [
+      { path: "lib/sync/queue_store.dart", additions: 18, deletions: 6 },
+      { path: "lib/sync/retry_policy.dart", additions: 64, deletions: 0 },
+      { path: "test/sync/queue_store_test.dart", additions: 3, deletions: 2 },
+    ],
+  }),
+  commit_diff: () => demoDiff,
+  commit_message: (a) => `${DEMO_COMMITS.find((c) => c.oid === a.oid)?.subject ?? ""}\n\nThe queue keeps one job per document so a slow network\ndoes not replay stale edits.`,
+  tracked_files: () => demoTracked,
+  search_commits: demoSearch,
+  identity: (a) => (a.scope === "global" ? { name: "Minji Park", email: "minji@example.com" } : { name: "", email: "" }),
+  credential_helper: () => "osxkeychain",
+  get_settings: () => demoSettings,
+  git_version: () => "git version 2.50.1",
+  list_accounts: () => demoAccounts,
+  list_account_repos: async () => {
+    await wait(300);
+    const names = ["field-notes", "field-notes-site", "billing-service", "design-tokens", "sprig-docs", "android-sdk", "ios-sdk", "webrtc-bridge", "release-tools", "dotfiles"];
+    return names.map((n, i) => ({
+      fullName: `${i % 3 === 0 ? "minji-park" : "demo-org"}/${n}`, description: i % 2 ? null : `Demo repository ${n.replace(/-/g, " ")}`,
+      isPrivate: i % 4 === 1, httpsUrl: `https://github.com/demo-org/${n}.git`, sshUrl: `git@github.com:demo-org/${n}.git`,
+      updatedAt: new Date(Date.now() - i * 36e5 * 7).toISOString(),
+    }));
+  },
+  "plugin:dialog|open": () => demoRepo.root,
+};
+
+const writeHandlers: Record<string, (args: Args) => unknown> = {
+  save_settings: (a) => a.settings,
+  clone_repo: fakeClone,
+  cancel_clone: () => { isCloneCancelled = true; return true; },
+  add_account: (a) => [...demoAccounts, a.account],
+  remove_account: () => [],
+  verify_account: (a) => ({ username: String((a.account as { username?: string })?.username || "minji-park"), name: "Minji Park", avatar: null }),
+  commit: () => "f".repeat(40),
+  fetch: () => "Already up to date.",
+  pull: () => "Already up to date.",
+  push: () => "Everything up-to-date",
+};
+
+const SILENT = ["stage", "unstage", "discard", "apply_hunk", "resolve_conflict", "abort_operation", "continue_operation",
+  "checkout_branch", "checkout_commit", "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
+  "delete_tag", "stash_save", "stash_apply", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
+  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote"];
+
+/** For measuring: set e.g. window.__mockLatency = { commit_diff: 60 } in the console to delay replies to just that command. */
+function delayed(cmd: string, answer: () => unknown): unknown {
+  const ms = (window as unknown as { __mockLatency?: Record<string, number> }).__mockLatency?.[cmd] ?? 0;
+  return ms > 0 ? new Promise((resolve) => setTimeout(() => resolve(answer()), ms)) : answer();
+}
+
+export function installMockBackend() {
+  mockIPC((cmd, payload) => {
+    const args = (payload ?? {}) as Args;
+    const handle = readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
+    if (handle) return delayed(cmd, () => handle(args));
+    if (SILENT.includes(cmd)) return null;
+    throw new Error(`mock: unknown command ${cmd}`);
+  }, { shouldMockEvents: true });
+}

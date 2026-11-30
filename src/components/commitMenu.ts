@@ -1,0 +1,63 @@
+// Commit right-click menu. Shared by the list and search.
+import { useContextMenu, type MenuEntry } from "@/context/MenuContext";
+import { useFiles } from "@/context/FilesContext";
+import { useRepo } from "@/context/RepoContext";
+import { useBranchCommands } from "@/hooks/useBranchCommands";
+import { useCommitCommands } from "@/hooks/useCommitCommands";
+import { shortenOid } from "@/lib/format";
+import type { Commit } from "@/lib/types";
+
+type CommitCommands = ReturnType<typeof useCommitCommands>;
+type BranchCommands = ReturnType<typeof useBranchCommands>;
+
+function refItems(commits: CommitCommands, branches: BranchCommands, commit: Commit): MenuEntry[] {
+  return [
+    { label: "Copy commit hash", run: () => void commits.copyText(commit.oid, "the commit hash") },
+    { label: "Copy message", run: () => void commits.copyText(commit.subject, "the message") },
+    "separator",
+    { label: "New branch here…", run: () => void branches.newBranch(commit.oid, shortenOid(commit.oid)) },
+    { label: "New tag here…", run: () => void branches.createTag(commit.oid) },
+    { label: "Check out this commit…", run: () => void commits.checkoutCommit(commit) },
+  ];
+}
+
+export function useCommitMenuItems() {
+  const commits = useCommitCommands();
+  const branches = useBranchCommands();
+  const files = useFiles();
+  const { data, setView } = useRepo();
+  const branch = data.status?.head.branch ?? "HEAD";
+  const browse = (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files"));
+  return (commit: Commit): MenuEntry[] => [
+    ...refItems(commits, branches, commit),
+    { label: "Browse files at this commit", run: () => browse(commit) },
+    "separator",
+    { label: `Cherry-pick onto ${branch}`, run: () => void commits.cherryPick(commit) },
+    { label: "Revert commit…", run: () => void commits.revert(commit) },
+    "separator",
+    { label: `Reset ${branch} here (soft)…`, run: () => void commits.reset(commit, "soft") },
+    { label: `Reset ${branch} here (mixed)…`, run: () => void commits.reset(commit, "mixed") },
+    { label: `Reset ${branch} here (hard)…`, run: () => void commits.reset(commit, "hard"), danger: true },
+  ];
+}
+
+export function useCommitMenu() {
+  const { openMenu } = useContextMenu();
+  const itemsFor = useCommitMenuItems();
+  return (event: React.MouseEvent, commit: Commit) => openMenu(event, itemsFor(commit));
+}
+
+/** Right-click menu with several commits selected. */
+export function useMultiCommitMenu() {
+  const { openMenu } = useContextMenu();
+  const commits = useCommitCommands();
+  const { data } = useRepo();
+  const branch = data.status?.head.branch ?? "HEAD";
+  return (event: React.MouseEvent, picked: Commit[]) => openMenu(event, [
+    { label: `Cherry-pick ${picked.length} commits onto ${branch}`, run: () => void commits.cherryPickMany(picked) },
+    { label: `Revert ${picked.length} commits…`, run: () => void commits.revertMany(picked) },
+    "separator",
+    { label: `Copy ${picked.length} commit hashes`, run: () => void commits.copyText(picked.map((c) => c.oid).join("\n"), "the commit hashes") },
+    { label: "Copy subjects", run: () => void commits.copyText(picked.map((c) => `${c.oid.slice(0, 8)} ${c.subject}`).join("\n"), "the subjects") },
+  ]);
+}

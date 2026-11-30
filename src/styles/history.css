@@ -1,0 +1,222 @@
+/* ---------------------------------------------------------------
+   History view: graph list + commit details
+   --------------------------------------------------------------- */
+.historyview { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.historybar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hair);
+}
+.segs { display: flex; padding: 2px; gap: 2px; border-radius: 8px; background: var(--bg-deep); border: 1px solid var(--hair); }
+.seg {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+.seg:hover { color: var(--text); }
+.seg--active, .seg--active:hover { background: var(--bg-raised); color: var(--text); }
+.segs--icons .seg { display: grid; place-items: center; width: 28px; padding: 0; }
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px 0 10px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.chip .icon { flex: none; }
+.chip__text { overflow: hidden; text-overflow: ellipsis; }
+.chip__x { flex: none; border: 0; background: transparent; color: inherit; cursor: pointer; width: 18px; height: 18px; border-radius: 9px; }
+.chip__x:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+
+.historyview__split { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+
+.commitlist { overflow: auto; min-height: 0; outline: none; --graph-bg: var(--bg-app); }
+.commit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  align-items: center;
+  column-gap: 12px;
+  padding-right: 16px;
+  cursor: default;
+  --graph-bg: var(--bg-app);
+}
+.commit:hover { background: var(--bg-hover); --graph-bg: var(--graph-hover-bg); }
+.commit--selected, .commit--selected:hover { background: var(--bg-raised); --graph-bg: var(--bg-raised); }
+.graph { display: block; overflow: visible; filter: var(--graph-filter, none); }
+.commit__subject { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; min-width: 0; }
+.commit__text { overflow: hidden; text-overflow: ellipsis; }
+.commit__author, .commit__date { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.commit__author { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.commit__author-name { overflow: hidden; text-overflow: ellipsis; }
+.avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #0d1117;
+  font-family: var(--ui);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+}
+.meta__author { display: flex; align-items: center; gap: 8px; }
+.commit__oid { font-family: var(--mono); font-size: 11px; color: var(--text-3); text-align: right; }
+
+/* Branch and tag labels: current branch (check), local, remote (hosting logo slot), tag */
+.ref {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  height: 20px;
+  max-width: 260px;
+  border: 1px solid var(--chip-line);
+  border-radius: 5px;
+  background: var(--chip-fill);
+  color: var(--text);
+  font-size: 11px;
+  overflow: hidden;
+  /* Color is the graph lane color of the commit (--row-lane on the row). In light themes it is darkened like the graph so it stays visible on white */
+  --lane: var(--row-lane, var(--accent));
+  --chip-ink: var(--lane);
+  --chip-fill: color-mix(in srgb, var(--chip-ink) 8%, transparent);
+  --chip-line: color-mix(in srgb, var(--chip-ink) 42%, transparent);
+  --chip-cell: color-mix(in srgb, var(--chip-ink) 16%, transparent);
+}
+.is-light .ref { --chip-ink: color-mix(in srgb, var(--lane) 64%, #000); }
+.ref__logo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  background: var(--chip-cell);
+  border-right: 1px solid var(--chip-line);
+  color: var(--chip-ink);
+}
+.ref__logo .provider, .ref__logo .icon { display: block; margin: 0; }
+.ref__logo .icon { stroke-width: 2.1; }
+.ref__name { display: block; min-width: 0; padding: 0 7px 0 6px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Checked-out ref (current branch or detached HEAD): stronger border in the same lane color, filled check slot, bold name */
+.ref--head, .ref--detached { --chip-fill: color-mix(in srgb, var(--chip-ink) 14%, transparent); --chip-line: var(--chip-ink); font-weight: 600; }
+.ref--head .ref__logo, .ref--detached .ref__logo { background: var(--chip-ink); border-right-color: var(--chip-ink); color: var(--solid-bg-deep); }
+.ref--head .icon, .ref--detached .icon { stroke-width: 2.8; }
+/* A detached HEAD uses the warning (modified) color regardless of lane */
+.ref--detached { --lane: var(--st-modified); }
+/* Remotes: only the icon slot is neutral so the hosting logo shows in its own colors */
+.ref--remote { --chip-cell: color-mix(in srgb, var(--text) 14%, var(--solid-bg-deep, #0a110d)); }
+/* Tags are neutral regardless of lane */
+.ref--tag { --lane: var(--text-3); }
+
+/* Commit details */
+.detail { display: grid; grid-template-columns: 340px minmax(0, 1fr); border-top: 1px solid var(--hair-strong); min-height: 0; }
+.detail__side { display: flex; flex-direction: column; border-right: 1px solid var(--hair); min-height: 0; }
+.detail__files { flex: 1; overflow: auto; padding: 4px 0; }
+.meta { padding: 12px 16px; border-bottom: 1px solid var(--hair); display: flex; flex-direction: column; gap: 4px; max-height: 50%; overflow: auto; }
+.meta__top { display: flex; align-items: flex-start; gap: 8px; }
+.meta__subject { flex: 1; font-weight: 600; line-height: 1.4; user-select: text; }
+.meta__body { margin: 4px 0; font-family: var(--ui); white-space: pre-wrap; color: var(--text-2); font-size: 12px; user-select: text; }
+.meta__line { font-size: 12px; color: var(--text-2); user-select: text; }
+.avatar { position: relative; overflow: hidden; }
+.avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+/* Commit details (info strip + files/diff) */
+/* Info strip | divider handle (zero height) | files/diff. Info strip height is the dragged value (--detail-info-height), otherwise fits the content up to 260px */
+.cdetail { display: grid; grid-template-rows: auto 0 minmax(0, 1fr); border-top: 1px solid var(--hair-strong); min-height: 0; }
+.info { position: relative; display: grid; grid-template-columns: 300px minmax(0, 1fr); align-content: start; gap: 24px; height: var(--detail-info-height, auto); max-height: var(--detail-info-height, 260px); overflow: auto; padding: 14px 48px 14px 16px; border-bottom: 1px solid var(--hair); background: var(--bg-deep); }
+.info__close { position: absolute; top: 10px; right: 10px; }
+.info__people { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.person { display: flex; gap: 10px; min-width: 0; }
+.person__text { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
+.person__name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person__role { margin-left: 4px; font-weight: 400; font-size: 11px; color: var(--text-3); }
+.person__time { font-variant-numeric: tabular-nums; }
+.person__email, .person__time { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.ids { display: grid; gap: 4px; padding-top: 2px; }
+.ids__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; font-size: 12px; }
+.ids__label { color: var(--text-3); }
+.ids__value { display: flex; flex-wrap: wrap; gap: 6px; }
+.oid-link, .oid-copy { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border: 1px solid var(--hair-strong); border-radius: 4px; background: transparent; color: var(--accent); font-family: var(--mono); font-size: 11px; cursor: pointer; }
+.oid-copy { color: var(--text-2); justify-self: start; }
+.oid-link:hover, .oid-copy:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.info__message { min-width: 0; user-select: text; }
+.info__subject { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text); }
+.info__para { margin: 0 0 8px; color: var(--text-2); line-height: 1.6; max-width: 88ch; }
+.info__list { margin: 0 0 8px; padding-left: 18px; color: var(--text-2); line-height: 1.6; max-width: 88ch; }
+.info__pre { margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); color: var(--text-2); font-family: var(--mono); font-size: var(--code-size, 12px); white-space: pre-wrap; }
+.info__message a { color: var(--accent); text-decoration: none; }
+.info__message a:hover { text-decoration: underline; }
+.cdetail__body { display: grid; grid-template-columns: var(--file-list-width, 340px) minmax(0, 1fr); min-height: 0; }
+.cfiles { position: relative; display: flex; flex-direction: column; border-right: 1px solid var(--hair); min-height: 0; }
+.cfiles__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--hair); font-size: 12px; color: var(--text-2); }
+.cfiles__totals .plus, .cbar .plus { color: var(--st-added); }
+.cfiles__totals .minus, .cbar .minus { color: var(--st-deleted); }
+.cfiles__list { flex: 1; overflow: auto; padding: 4px 0; outline: none; }
+.cfiles__list:focus-visible .file--selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.cbar { flex: none; display: inline-flex; align-items: center; gap: 2px; font-family: var(--mono); font-size: 10px; }
+.cbar__num { margin-right: 6px; }
+.cbar__cell { width: 6px; height: 6px; border-radius: 1px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.cbar__cell.plus-bg { background: var(--st-added); }
+.cbar__cell.minus-bg { background: var(--st-deleted); }
+.cbar__bin { flex: none; font-size: 10px; color: var(--text-3); }
+
+/* Commit list | details divider (drag to resize) */
+.historyview__split--open { grid-template-rows: minmax(80px, var(--history-split, 40%)) 0 minmax(0, 1fr); }
+.hsplit { position: relative; z-index: 4; }
+.hsplit__grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: row-resize; touch-action: none; }
+.hsplit__grip::after { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 2px; background: transparent; transition: background 120ms; }
+.hsplit__grip:hover::after, .is-resizing-rows .hsplit__grip::after { background: var(--accent); }
+.is-resizing-rows, .is-resizing-rows * { cursor: row-resize !important; user-select: none !important; }
+
+/* Multiple commit selection */
+.multi__head { min-width: 0; }
+.multi__note { margin: 0 0 8px; color: var(--st-modified); font-size: 12px; }
+.multi__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.multi__list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.multi__row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; height: 24px; font-size: 12px; }
+.multi__subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.multi__meta { color: var(--text-3); font-family: var(--mono); font-size: 11px; }
+
+/* Selected rows get an accent background to stand out (same look when several are selected) */
+.commit--selected, .commit--selected:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-app));
+  --graph-bg: color-mix(in srgb, var(--accent) 24%, var(--bg-app));
+}
+.commit--selected .commit__text { color: var(--text); }
+.commit--selected .commit__author, .commit--selected .commit__date, .commit--selected .commit__oid { color: color-mix(in srgb, var(--text) 82%, var(--accent)); }
+
+/* History list + back-to-top button */
+.commitlist-wrap { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.to-top {
+  position: absolute; right: 18px; bottom: 16px; z-index: 3;
+  display: grid; place-items: center; width: 36px; height: 36px;
+  border: 1px solid var(--hair-strong); border-radius: 50%;
+  background: var(--solid-bg-raised, var(--bg-raised)); color: var(--text-2);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); cursor: pointer;
+}
+.to-top:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .to-top { animation: to-top-in 140ms ease-out; }
+  @keyframes to-top-in { from { opacity: 0; transform: translateY(6px); } }
+}
+
+/* Right-align the date so it sits against the fixed-width hash */
+.commit__date { text-align: right; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.commit__oid { text-align: right; }

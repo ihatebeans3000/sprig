@@ -1,0 +1,79 @@
+// Command ids and shortcuts. ids match the macOS menu (src-tauri/src/menu.rs).
+export type CommandId =
+  | "settings" | "open_repo" | "close_repo" | "open_file"
+  | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
+  | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
+  | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back";
+
+export interface CommandSpec {
+  id: CommandId;
+  label: string;
+  group: "App" | "View" | "Repository";
+  /** Key pressed with the modifier (⌘/Ctrl). Without one, runs only from the palette. */
+  key?: string;
+  shift?: boolean;
+  /** Also with ⌥ (Windows: Alt). */
+  alt?: boolean;
+}
+
+export const COMMANDS: CommandSpec[] = [
+  { id: "search", label: "Search everywhere", group: "App", key: "t" },
+  { id: "settings", label: "Settings", group: "App", key: "," },
+  { id: "open_repo", label: "Open repository", group: "App", key: "o" },
+  { id: "clone_repo", label: "Clone repository", group: "App" },
+  { id: "close_repo", label: "Close tab", group: "App", key: "w" },
+  { id: "next_tab", label: "Next tab", group: "App" },
+  { id: "prev_tab", label: "Previous tab", group: "App" },
+  { id: "view_changes", label: "Show changes", group: "View", key: "1" },
+  { id: "view_history", label: "Show history", group: "View", key: "2" },
+  { id: "view_files", label: "Show files", group: "View", key: "3" },
+  { id: "toggle_sidebar", label: "Show or hide sidebar", group: "View", key: "s" },
+  { id: "find", label: "Find in files", group: "View", key: "f", shift: true },
+  { id: "find_in_file", label: "Find in this file / filter commits", group: "View", key: "f" },
+  { id: "go_back", label: "Go back (after jumping to a definition)", group: "View", key: "[" },
+  { id: "history_current", label: "History of the current branch", group: "View" },
+  { id: "history_all", label: "History of all branches", group: "View" },
+  { id: "toggle_tree", label: "Show files as tree or list", group: "View", key: "t", shift: true },
+  { id: "refresh", label: "Refresh", group: "View", key: "r" },
+  { id: "open_file", label: "Open selected file in editor", group: "View", key: "o", shift: true },
+  { id: "fetch", label: "Fetch", group: "Repository", key: "f", alt: true },
+  { id: "pull", label: "Pull", group: "Repository", key: "l", shift: true },
+  { id: "push", label: "Push", group: "Repository", key: "p", shift: true },
+  { id: "stage_all", label: "Stage all", group: "Repository", key: "a", shift: true },
+  { id: "stash", label: "Stash changes", group: "Repository", key: "s", shift: true },
+  { id: "new_branch", label: "New branch", group: "Repository", key: "b", shift: true },
+];
+
+export const IS_MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
+
+/** Whether running inside the Tauri app (false for the dev server's fake backend, which attaches after this module loads). */
+export const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+/** In the macOS app the menu bar receives shortcuts and sends them as "menu" events. Elsewhere, key input is watched directly. */
+export const HAS_NATIVE_MENU = IS_MAC && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export function formatKeys(key: string, shift = false, alt = false): string {
+  const k = key.length === 1 ? key.toUpperCase() : key;
+  if (IS_MAC) return `${alt ? "⌥" : ""}${shift ? "⇧" : ""}⌘${k}`;
+  return `Ctrl+${alt ? "Alt+" : ""}${shift ? "Shift+" : ""}${k}`;
+}
+
+export function keyLabel(id: string): string {
+  const spec = COMMANDS.find((c) => c.id === id);
+  return spec?.key ? formatKeys(spec.key, spec.shift, spec.alt) : "";
+}
+
+/** Pressed key. With ⌥, e.key becomes another character (ƒ etc.), so letter and digit keys are read by position (e.code). */
+function pressedKey(e: KeyboardEvent): string {
+  if (e.code.startsWith("Key")) return e.code.slice(3).toLowerCase();
+  if (e.code.startsWith("Digit")) return e.code.slice(5);
+  return e.key.toLowerCase();
+}
+
+export function matchShortcut(e: KeyboardEvent): CommandId | null {
+  const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+  if (!mod) return null;
+  const key = pressedKey(e);
+  const hit = COMMANDS.find((c) => c.key === key && !!c.shift === e.shiftKey && !!c.alt === e.altKey);
+  return hit?.id ?? null;
+}

@@ -1,0 +1,13 @@
+@import "pretendard/dist/web/variable/pretendardvariable.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./tokens.css";
+@import "./welcome.css";
+@import "./shell.css";
+@import "./tabs.css";
+@import "./changes.css";
+@import "./diff.css";
+@import "./history.css";
+@import "./files.css";
+@import "./overlays.css";
+@import "./settings.css";
+@import "./window.css";

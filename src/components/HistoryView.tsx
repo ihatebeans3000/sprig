@@ -1,0 +1,199 @@
+// Commit history: list with the graph on top, commit detail below when selected.
+import { useEffect, useMemo, useRef } from "react";
+import { SelectionDetail } from "@/components/commit/CommitDetail";
+import { CommitFilterBar, useCommitFilter } from "@/components/CommitFilter";
+import { CommitList, type RowActions } from "@/components/CommitList";
+import { useCommitMenu, useMultiCommitMenu } from "@/components/commitMenu";
+import { Icon, type IconName } from "@/components/Icon";
+import { useRepo } from "@/context/RepoContext";
+import { useSettings } from "@/context/SettingsContext";
+import { splitPath } from "@/lib/format";
+import { useHistory } from "@/hooks/useHistory";
+import { useCommitSelection } from "@/hooks/useCommitSelection";
+import { useHistorySplit } from "@/hooks/useHistorySplit";
+import { useHiddenRefs } from "@/hooks/useHiddenRefs";
+import { layoutGraph } from "@/lib/graph";
+import type { Commit, HistoryTarget } from "@/lib/types";
+
+/** History (page loading), graph, selected commit, parent/child navigation. */
+function useHistoryState() {
+  const { repo, historyKey, historyTarget, setHistoryTarget, notifyError } = useRepo();
+  const hidden = useHiddenRefs();
+  const { commits, isDone, loadNextPage } = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list);
+  const graph = useMemo(() => layoutGraph(commits), [commits]);
+  const filter = useCommitFilter(commits, graph, isDone, loadNextPage);
+  // While filtering, Shift ranges stay within visible commits (so hidden commits never become cherry-pick/revert targets)
+  const selection = useCommitSelection(filter.commits);
+  useSelectionReset(historyTarget, commits, selection.select);
+  useFocusRequest({ commits, isDone, loadNextPage, select: selection.select, setTarget: setHistoryTarget });
+  const jumpTo = makeJump(commits, selection.select, setHistoryTarget);
+  return { historyTarget, setHistoryTarget, commits, isDone, loadNextPage, selection, jumpTo, filter };
+}
+
+type SelectionState = ReturnType<typeof useCommitSelection>;
+
+/** Row click (several with ⌘/Shift) and right-click: right-clicking one of several selected opens the multi-commit menu, otherwise selects that commit and opens its menu. */
+function useRowActions(selection: SelectionState): RowActions {
+  const openCommitMenu = useCommitMenu();
+  const openMultiMenu = useMultiCommitMenu();
+  return {
+    click: selection.click,
+    menu: (e, c) => {
+      if (selection.picked.length > 1 && selection.oids.has(c.oid)) return openMultiMenu(e, selection.picked);
+      selection.select(c);
+      openCommitMenu(e, c);
+    },
+  };
+}
+
+/** One or many, the same detail view renders (so no blank view flashes in between). */
+function DetailPane({ selection, commits, onJump }: { selection: SelectionState; commits: Commit[]; onJump: (oid: string) => void }) {
+  const picked = selection.picked.length > 1 ? selection.picked : selection.primary ? [selection.primary] : [];
+  if (picked.length === 0) return null;
+  return <SelectionDetail picked={picked} childOidsOf={(oid) => childrenOf(commits, oid)} onJump={onJump} onClose={() => selection.select(null)} />;
+}
+
+export function HistoryView() {
+  const { historyTarget, setHistoryTarget, commits, isDone, loadNextPage, selection, jumpTo, filter } = useHistoryState();
+  const rowActions = useRowActions(selection);
+  const splitBox = useRef<HTMLDivElement>(null);
+  const split = useHistorySplit(splitBox);
+  const isOpen = !!selection.primary || selection.picked.length > 1;
+  return (
+    <div className="historyview">
+      <HistoryBar target={historyTarget} onChange={setHistoryTarget}><CommitFilterBar filter={filter} /></HistoryBar>
+      <div ref={splitBox} className={isOpen ? "historyview__split historyview__split--open" : "historyview__split"}
+        style={{ "--history-split": `${split.split}%` } as React.CSSProperties}>
+        <CommitList commits={filter.commits} graph={filter.graph} isDone={isDone && !filter.isScanning} selected={selection.primary} selectedOids={selection.oids}
+          onSelect={selection.select} rowActions={rowActions} onLoadMore={loadNextPage} />
+        {isOpen && <SplitGrip onDrag={split.startDrag} onReset={split.reset} />}
+        {isOpen && <DetailPane selection={selection} commits={commits} onJump={jumpTo} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Clears the selection when the target changes. If the target is a single commit (a hash picked in search or stashes),
+ * selects it once when it shows up as the first row.
+ */
+function useSelectionReset(target: HistoryTarget, commits: Commit[], setSelected: (c: Commit | null) => void) {
+  const pendingOid = useRef<string | null>(null);
+  useEffect(() => {
+    setSelected(null);
+    pendingOid.current = target.rev && /^[0-9a-f]{40}$/.test(target.rev) ? target.rev : null;
+  }, [target, setSelected]);
+  useEffect(() => {
+    if (!pendingOid.current || commits[0]?.oid !== pendingOid.current) return;
+    setSelected(commits[0]);
+    pendingOid.current = null;
+  }, [commits, setSelected]);
+}
+
+const isOid = (rev: string) => /^[0-9a-f]{40}$/.test(rev);
+
+/** Filter chip text and icon: file history, from a commit, a single branch or tag. */
+function filterLabel(target: HistoryTarget, tags: string[]): { icon: IconName; text: string; title: string } {
+  if (target.path) return { icon: "file", text: splitPath(target.path).name, title: `History of ${target.path}` };
+  const rev = target.rev ?? "";
+  if (isOid(rev)) return { icon: "commit", text: `From ${rev.slice(0, 8)}`, title: `Commits reachable from ${rev}` };
+  const isTag = tags.includes(rev);
+  return { icon: isTag ? "tag" : "branch", text: `Only ${rev}`, title: `Only commits reachable from ${isTag ? "tag" : "branch"} ${rev}` };
+}
+
+function FilterChip({ target, onClear }: { target: HistoryTarget; onClear: () => void }) {
+  const { data } = useRepo();
+  const { settings } = useSettings();
+  const label = filterLabel(target, data.tags.map((t) => t.name));
+  const back = settings.historyScope === "all" ? "all branches" : "the current branch";
+  return (
+    <span className="chip" title={label.title}>
+      <Icon name={label.icon} size={12} />
+      <span className="chip__text">{label.text}</span>
+      <button className="chip__x" aria-label={`Show ${back}`} title={`Show ${back}`} onClick={onClear}>×</button>
+    </span>
+  );
+}
+
+function SplitGrip({ onDrag, onReset }: { onDrag: (e: React.PointerEvent<HTMLDivElement>) => void; onReset: () => void }) {
+  return (
+    <div className="hsplit">
+      <div className="hsplit__grip" role="separator" aria-orientation="horizontal" aria-label="Resize commit details"
+        title="Drag to resize. Double-click to reset." onPointerDown={onDrag} onDoubleClick={onReset} />
+    </div>
+  );
+}
+
+const MAX_EXTRA_PAGES = 10;
+
+interface FocusArgs {
+  commits: Commit[];
+  isDone: boolean;
+  loadNextPage: () => void;
+  select: (c: Commit) => void;
+  setTarget: (t: HistoryTarget) => void;
+}
+
+/**
+ * "Go to this commit" request from the sidebar or search. Selects it if already loaded, else loads more pages to find it.
+ * If still missing (a very old commit), opens history from that commit.
+ */
+function useFocusRequest({ commits, isDone, loadNextPage, select, setTarget }: FocusArgs) {
+  const { focus } = useRepo();
+  const handled = useRef(0);
+  const extraPages = useRef(0);
+  useEffect(() => {
+    if (!focus || focus.seq === handled.current || (commits.length === 0 && !isDone)) return;
+    const hit = commits.find((c) => c.oid === focus.oid);
+    if (!hit && !isDone && extraPages.current < MAX_EXTRA_PAGES) { extraPages.current += 1; loadNextPage(); return; }
+    handled.current = focus.seq;
+    extraPages.current = 0;
+    if (hit) select(hit);
+    else setTarget({ all: false, rev: focus.oid, path: null });
+  }, [focus, commits, isDone, loadNextPage, select, setTarget]);
+}
+
+/** Jump to a parent/child commit: selects it if already loaded, else opens history from that commit. */
+function makeJump(commits: Commit[], select: (c: Commit) => void, setTarget: (t: HistoryTarget) => void) {
+  return (oid: string) => {
+    const hit = commits.find((c) => c.oid === oid);
+    if (hit) select(hit);
+    else setTarget({ all: false, rev: oid, path: null });
+  };
+}
+
+/** Loaded commits that have this commit as a parent (its children). */
+function childrenOf(commits: Commit[], oid: string): string[] {
+  return commits.filter((c) => c.parents.includes(oid)).map((c) => c.oid);
+}
+
+/** Notes hidden branches, if any; clicking shows them all again. */
+function HiddenNote() {
+  const { list, showAll } = useHiddenRefs();
+  if (list.length === 0) return null;
+  return (
+    <button className="hidden-note" onClick={showAll} title={`Hidden from history:\n${list.join("\n")}\n\nClick to show all`}>
+      <Icon name="eyeOff" size={13} /> {list.length} hidden <span className="hidden-note__show">Show all</span>
+    </button>
+  );
+}
+
+function HistoryBar({ target, onChange, children }: { target: HistoryTarget; onChange: (t: HistoryTarget) => void; children?: React.ReactNode }) {
+  const { settings } = useSettings();
+  const scope = (all: boolean) => (
+    <button className={!target.rev && !target.path && target.all === all ? "seg seg--active" : "seg"}
+      onClick={() => onChange({ all, rev: null, path: null })}>
+      {all ? "All branches" : "Current branch"}
+    </button>
+  );
+  return (
+    <div className="historybar">
+      <div className="segs">{scope(true)}{scope(false)}</div>
+      {target.all && !target.rev && !target.path && <HiddenNote />}
+      {(target.rev || target.path) && (
+        <FilterChip target={target} onClear={() => onChange({ all: settings.historyScope === "all", rev: null, path: null })} />
+      )}
+      {children}
+    </div>
+  );
+}
