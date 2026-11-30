@@ -1,0 +1,145 @@
+//! App-level commands: settings, accounts, file watch, opening files.
+
+use crate::commands::{blocking, config_dir, home_dir};
+use crate::git::{self, GitError, GitResult};
+use crate::settings::{self, Account, Settings};
+use crate::watcher::{self, WatchState};
+use std::path::{Path, PathBuf};
+use tauri::{Runtime, State};
+use tauri_plugin_opener::OpenerExt;
+
+#[tauri::command]
+pub async fn get_settings<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Settings> {
+    Ok(settings::load(&config_dir(&app)?))
+}
+
+/// Saves and applies right away (git path).
+#[tauri::command]
+pub async fn save_settings<R: Runtime>(app: tauri::AppHandle<R>, settings: Settings) -> GitResult<Settings> {
+    settings::save(&config_dir(&app)?, &settings)?;
+    git::runner::set_git_program(&settings.git_path);
+    Ok(settings)
+}
+
+/// Applies the saved git path and window blur at startup.
+pub fn apply_saved_settings<R: Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    if let Ok(dir) = config_dir(app) {
+        let saved = settings::load(&dir);
+        git::runner::set_git_program(&saved.git_path);
+        if let Some(window) = app.get_webview_window("main") {
+            crate::blur::apply(&window, saved.blur_radius);
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn git_version() -> GitResult<String> {
+    blocking(|| {
+        let out = git::runner::git(&home_dir(), &["--version"], git::runner::Access::Read)?;
+        Ok(out.text().trim().to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn list_accounts<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Vec<Account>> {
+    Ok(settings::load_accounts(&config_dir(&app)?))
+}
+
+/// Stores the token in the git credential helper; the app keeps only host and username.
+#[tauri::command]
+pub async fn add_account<R: Runtime>(app: tauri::AppHandle<R>, account: Account, token: String) -> GitResult<Vec<Account>> {
+    let host = normalize_host(&account.host)?;
+    let (h, u) = (host.clone(), account.username.trim().to_string());
+    if u.is_empty() {
+        return Err(GitError::new("Enter a username."));
+    }
+    // An empty token keeps using the token git already uses for this host (keychain).
+    blocking(move || match token.trim() {
+        "" if git::config::stored_token(&home_dir(), &h).is_some() => Ok(()),
+        "" => Err(GitError::new("Git has no token for this host yet. Enter a token.")),
+        t => git::config::save_credential(&home_dir(), &h, &u, t),
+    })
+    .await?;
+    let dir = config_dir(&app)?;
+    let mut list = settings::load_accounts(&dir);
+    list.retain(|a| !(a.host == host && a.username == account.username.trim()));
+    list.push(Account { provider: account.provider, host, username: account.username.trim().to_string() });
+    settings::save_accounts(&dir, &list)?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub async fn remove_account<R: Runtime>(app: tauri::AppHandle<R>, host: String, username: String) -> GitResult<Vec<Account>> {
+    let (h, u) = (host.clone(), username.clone());
+    blocking(move || git::config::remove_credential(&home_dir(), &h, &u)).await?;
+    let dir = config_dir(&app)?;
+    let mut list = settings::load_accounts(&dir);
+    list.retain(|a| !(a.host == host && a.username == username));
+    settings::save_accounts(&dir, &list)?;
+    Ok(list)
+}
+
+/// "https://gitlab.example.com/" → "gitlab.example.com"
+fn normalize_host(input: &str) -> GitResult<String> {
+    let h = input.trim().trim_start_matches("https://").trim_start_matches("http://");
+    let h = h.split('/').next().unwrap_or("").to_string();
+    if h.is_empty() || h.contains(char::is_whitespace) {
+        return Err(GitError::new("Enter a host like github.com or gitlab.example.com."));
+    }
+    Ok(h)
+}
+
+#[tauri::command]
+pub fn watch_repo<R: Runtime>(app: tauri::AppHandle<R>, state: State<'_, WatchState>, repo: String) -> GitResult<()> {
+    watcher::watch(app, &state, PathBuf::from(repo)).map_err(GitError::new)
+}
+
+#[tauri::command]
+pub fn unwatch_repo(state: State<'_, WatchState>) {
+    watcher::stop(&state);
+}
+
+/// Opens a file in the repository. With the editor command from settings if set, otherwise the OS default app.
+#[tauri::command]
+pub async fn open_file<R: Runtime>(app: tauri::AppHandle<R>, repo: String, path: String, editor: String) -> GitResult<()> {
+    let full = Path::new(&repo).join(&path);
+    if !full.starts_with(&repo) || path.contains("..") {
+        return Err(GitError::new("That file is outside the repository."));
+    }
+    if editor.trim().is_empty() {
+        return app.opener().open_path(full.to_string_lossy(), None::<&str>).map_err(|e| GitError::new(e.to_string()));
+    }
+    std::process::Command::new(editor.trim())
+        .arg(&full)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| GitError::new(format!("Could not start {}: {e}", editor.trim())))
+}
+
+#[tauri::command]
+pub async fn reveal_file<R: Runtime>(app: tauri::AppHandle<R>, repo: String, path: String) -> GitResult<()> {
+    let full = Path::new(&repo).join(&path);
+    app.opener().reveal_item_in_dir(full).map_err(|e| GitError::new(e.to_string()))
+}
+
+/// Asks the service with the token (empty: the one git stored) to confirm username and avatar. Saves nothing.
+#[tauri::command]
+pub async fn verify_account(account: Account, token: String) -> GitResult<crate::accounts_api::Profile> {
+    let host = normalize_host(&account.host)?;
+    blocking(move || crate::accounts_api::verify(&home_dir(), &account.provider, &host, account.username.trim(), &token)).await
+}
+
+/// Repositories this account can clone (most recently updated first). Uses the token git stored.
+#[tauri::command]
+pub async fn list_account_repos(account: Account) -> GitResult<Vec<crate::account_repos::HostedRepo>> {
+    let host = normalize_host(&account.host)?;
+    blocking(move || crate::account_repos::list(&home_dir(), &account.provider, &host, account.username.trim())).await
+}
+
+/// Changes the blur radius behind the window (settings preview, after saving). false if this macOS can't change it.
+#[tauri::command]
+pub fn set_window_blur<R: Runtime>(window: tauri::WebviewWindow<R>, radius: u32) -> bool {
+    crate::blur::apply(&window, radius)
+}

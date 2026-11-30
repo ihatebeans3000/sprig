@@ -1,0 +1,184 @@
+//! Commands that change the repository. The frontend handles confirming risky actions.
+
+use crate::commands::{blocking, home_dir};
+use crate::git::{
+    self, config::Identity, history::ResetMode, worktree::{HunkAction, Side}, GitResult,
+};
+use std::path::{Path, PathBuf};
+
+#[tauri::command]
+pub async fn stage(repo: String, paths: Vec<String>) -> GitResult<()> {
+    blocking(move || git::ops::stage(Path::new(&repo), &paths)).await
+}
+
+#[tauri::command]
+pub async fn unstage(repo: String, paths: Vec<String>) -> GitResult<()> {
+    blocking(move || git::ops::unstage(Path::new(&repo), &paths)).await
+}
+
+#[tauri::command]
+pub async fn commit(repo: String, message: String, amend: bool) -> GitResult<String> {
+    blocking(move || git::ops::commit(Path::new(&repo), &message, amend)).await
+}
+
+#[tauri::command]
+pub async fn discard(repo: String, tracked: Vec<String>, untracked: Vec<String>) -> GitResult<()> {
+    blocking(move || git::worktree::discard(Path::new(&repo), &tracked, &untracked)).await
+}
+
+#[tauri::command]
+pub async fn apply_hunk(repo: String, path: String, hunk_index: usize, action: HunkAction, context: u32) -> GitResult<()> {
+    blocking(move || git::worktree::apply_hunk(Path::new(&repo), &path, hunk_index, action, context)).await
+}
+
+#[tauri::command]
+pub async fn resolve_conflict(repo: String, path: String, side: Side) -> GitResult<()> {
+    blocking(move || git::worktree::resolve_with(Path::new(&repo), &path, side)).await
+}
+
+#[tauri::command]
+pub async fn abort_operation(repo: String) -> GitResult<()> {
+    blocking(move || git::worktree::abort_operation(Path::new(&repo))).await
+}
+
+#[tauri::command]
+pub async fn continue_operation(repo: String) -> GitResult<()> {
+    blocking(move || git::worktree::continue_operation(Path::new(&repo))).await
+}
+
+#[tauri::command]
+pub async fn fetch(repo: String) -> GitResult<String> {
+    blocking(move || git::remote::fetch(Path::new(&repo))).await
+}
+
+#[tauri::command]
+pub async fn pull(repo: String, rebase: bool) -> GitResult<String> {
+    blocking(move || git::remote::pull(Path::new(&repo), rebase)).await
+}
+
+#[tauri::command]
+pub async fn push(repo: String, force_with_lease: bool) -> GitResult<String> {
+    blocking(move || git::remote::push(Path::new(&repo), force_with_lease)).await
+}
+
+#[tauri::command]
+pub async fn checkout_branch(repo: String, name: String, remote: bool) -> GitResult<()> {
+    blocking(move || git::refs::checkout(Path::new(&repo), &name, remote)).await
+}
+
+#[tauri::command]
+pub async fn checkout_commit(repo: String, oid: String) -> GitResult<()> {
+    blocking(move || git::refs::checkout_commit(Path::new(&repo), &oid)).await
+}
+
+#[tauri::command]
+pub async fn create_branch(repo: String, name: String, start: Option<String>, checkout: bool) -> GitResult<()> {
+    blocking(move || git::refs::create(Path::new(&repo), &name, start.as_deref(), checkout)).await
+}
+
+#[tauri::command]
+pub async fn delete_branch(repo: String, name: String, force: bool) -> GitResult<()> {
+    blocking(move || git::refs::delete(Path::new(&repo), &name, force)).await
+}
+
+#[tauri::command]
+pub async fn rename_branch(repo: String, from: String, to: String) -> GitResult<()> {
+    blocking(move || git::refs::rename(Path::new(&repo), &from, &to)).await
+}
+
+#[tauri::command]
+pub async fn merge_branch(repo: String, name: String) -> GitResult<()> {
+    blocking(move || git::refs::merge(Path::new(&repo), &name)).await
+}
+
+#[tauri::command]
+pub async fn create_tag(repo: String, name: String, oid: String, message: Option<String>) -> GitResult<()> {
+    blocking(move || git::refs::create_tag(Path::new(&repo), &name, &oid, message.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn delete_tag(repo: String, name: String) -> GitResult<()> {
+    blocking(move || git::refs::delete_tag(Path::new(&repo), &name)).await
+}
+
+#[tauri::command]
+pub async fn stash_save(repo: String, message: String, include_untracked: bool) -> GitResult<()> {
+    blocking(move || git::stash::save(Path::new(&repo), &message, include_untracked)).await
+}
+
+#[tauri::command]
+pub async fn stash_apply(repo: String, index: u32, pop: bool) -> GitResult<()> {
+    blocking(move || git::stash::apply(Path::new(&repo), index, pop)).await
+}
+
+#[tauri::command]
+pub async fn stash_drop(repo: String, index: u32) -> GitResult<()> {
+    blocking(move || git::stash::drop(Path::new(&repo), index)).await
+}
+
+#[tauri::command]
+pub async fn cherry_pick(repo: String, oid: String) -> GitResult<()> {
+    blocking(move || git::history::cherry_pick(Path::new(&repo), &oid)).await
+}
+
+#[tauri::command]
+pub async fn revert_commit(repo: String, oid: String, is_merge: bool) -> GitResult<()> {
+    blocking(move || git::history::revert(Path::new(&repo), &oid, is_merge)).await
+}
+
+#[tauri::command]
+pub async fn reset_to(repo: String, oid: String, mode: ResetMode) -> GitResult<()> {
+    blocking(move || git::history::reset(Path::new(&repo), &oid, mode)).await
+}
+
+#[tauri::command]
+pub async fn set_identity(repo: Option<String>, scope: String, identity: Identity) -> GitResult<()> {
+    let dir = repo.map(PathBuf::from).unwrap_or_else(home_dir);
+    let flag = if scope == "local" { "--local" } else { "--global" };
+    blocking(move || git::config::set_identity(&dir, flag, &identity)).await
+}
+
+#[tauri::command]
+pub async fn add_remote(repo: String, name: String, url: String) -> GitResult<()> {
+    blocking(move || git::remote::add(Path::new(&repo), name.trim(), &url)).await
+}
+
+#[tauri::command]
+pub async fn edit_remote(repo: String, name: String, new_name: String, url: String) -> GitResult<()> {
+    blocking(move || git::remote::edit(Path::new(&repo), &name, new_name.trim(), &url)).await
+}
+
+#[tauri::command]
+pub async fn remove_remote(repo: String, name: String) -> GitResult<()> {
+    blocking(move || git::remote::remove(Path::new(&repo), &name)).await
+}
+
+#[tauri::command]
+pub async fn delete_remote_tracking(repo: String, name: String) -> GitResult<()> {
+    blocking(move || git::remote::delete_tracking(Path::new(&repo), &name)).await
+}
+
+#[tauri::command]
+pub async fn delete_all_remote_tracking(repo: String, remote: String) -> GitResult<usize> {
+    blocking(move || git::remote::delete_all_tracking(Path::new(&repo), &remote)).await
+}
+
+#[tauri::command]
+pub async fn delete_remote_branch(repo: String, remote: String, branch: String) -> GitResult<String> {
+    blocking(move || git::remote::delete_on_remote(Path::new(&repo), &remote, &branch)).await
+}
+
+#[tauri::command]
+pub async fn prune_remote(repo: String, remote: String) -> GitResult<String> {
+    blocking(move || git::remote::prune(Path::new(&repo), &remote)).await
+}
+
+#[tauri::command]
+pub async fn cherry_pick_many(repo: String, oids: Vec<String>) -> GitResult<()> {
+    blocking(move || git::range::cherry_pick_many(Path::new(&repo), &oids)).await
+}
+
+#[tauri::command]
+pub async fn revert_many(repo: String, oids: Vec<String>) -> GitResult<()> {
+    blocking(move || git::range::revert_many(Path::new(&repo), &oids)).await
+}

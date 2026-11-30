@@ -1,0 +1,139 @@
+mod commands;
+mod commands_app;
+mod commands_clone;
+mod commands_files;
+mod commands_github;
+mod dart_packages;
+mod commands_write;
+mod account_repos;
+mod accounts_api;
+mod avatars;
+mod blur;
+mod discover;
+mod github_oauth;
+mod git;
+#[cfg(target_os = "macos")]
+mod menu;
+mod navigate;
+mod recent;
+mod settings;
+mod watcher;
+mod workfile;
+
+#[cfg(test)]
+mod ipc_tests;
+
+/// Registers the commands the frontend calls. Tests use the same list.
+pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        commands::open_repo,
+        commands::recent_repos,
+        commands::forget_repo,
+        commands::status,
+        commands::diff_file,
+        commands::log,
+        commands::branches,
+        commands::commit_files,
+        commands::commit_diff,
+        commands::commit_message,
+        commands::remotes,
+        commands::tags,
+        commands::stashes,
+        commands::tracked_files,
+        commands::search_commits,
+        commands::identity,
+        commands::credential_helper,
+        commands::worktrees,
+        commands::discover_repos,
+        commands::email_hash,
+        commands::author_avatar,
+        commands::commit_details,
+        commands::range_files,
+        commands::range_diff,
+        commands::range_stats,
+        commands_write::cherry_pick_many,
+        commands_write::revert_many,
+        commands_write::add_remote,
+        commands_write::edit_remote,
+        commands_write::remove_remote,
+        commands_write::delete_remote_tracking,
+        commands_write::delete_all_remote_tracking,
+        commands_write::delete_remote_branch,
+        commands_write::prune_remote,
+        commands_write::stage,
+        commands_write::unstage,
+        commands_write::commit,
+        commands_write::discard,
+        commands_write::apply_hunk,
+        commands_write::resolve_conflict,
+        commands_write::abort_operation,
+        commands_write::continue_operation,
+        commands_write::fetch,
+        commands_write::pull,
+        commands_write::push,
+        commands_write::checkout_branch,
+        commands_write::checkout_commit,
+        commands_write::create_branch,
+        commands_write::delete_branch,
+        commands_write::rename_branch,
+        commands_write::merge_branch,
+        commands_write::create_tag,
+        commands_write::delete_tag,
+        commands_write::stash_save,
+        commands_write::stash_apply,
+        commands_write::stash_drop,
+        commands_write::cherry_pick,
+        commands_write::revert_commit,
+        commands_write::reset_to,
+        commands_write::set_identity,
+        commands_app::get_settings,
+        commands_app::save_settings,
+        commands_app::git_version,
+        commands_app::list_accounts,
+        commands_app::add_account,
+        commands_github::github_sign_in_ready,
+        commands_github::github_sign_in_start,
+        commands_github::github_sign_in_poll,
+        commands_app::remove_account,
+        commands_app::verify_account,
+        commands_app::set_window_blur,
+        commands_clone::clone_repo,
+        commands_files::list_files,
+        commands_files::read_file,
+        commands_files::save_file,
+        commands_files::blame_file,
+        commands_files::grep_files,
+        commands_files::find_definitions,
+        commands_files::read_external_file,
+        commands_files::warm_definitions,
+        commands_app::list_account_repos,
+        commands_clone::cancel_clone,
+        commands_app::watch_repo,
+        commands_app::unwatch_repo,
+        commands_app::open_file,
+        commands_app::reveal_file,
+    ])
+}
+
+/// Context holding config and assets. generate_context! can expand only once per crate, so it lives here.
+pub(crate) fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(watcher::WatchState(Default::default()))
+        .manage(git::clone::CloneControl::default())
+        .setup(|app| {
+            commands_app::apply_saved_settings(app.handle());
+            #[cfg(target_os = "macos")]
+            menu::install(app.handle())?;
+            Ok(())
+        });
+    register_commands(builder)
+        .run(app_context())
+        .expect("error while running tauri application");
+}

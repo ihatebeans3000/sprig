@@ -1,0 +1,105 @@
+//! macOS menu bar. Choosing an item sends a "menu" event (item id) to the frontend.
+//! Shortcuts tie into the frontend key handling by the same id (Windows uses frontend key handling only).
+//! ⌘W closes the repository tab, not the window (no Close Window menu item; the window closes with the red button).
+
+use tauri::menu::{Menu, MenuItem, Submenu, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Runtime};
+
+fn item<R: Runtime>(app: &AppHandle<R>, id: &str, label: &str, accel: &str) -> tauri::Result<MenuItem<R>> {
+    MenuItem::with_id(app, id, label, true, Some(accel))
+}
+
+/// Item without a shortcut.
+fn plain<R: Runtime>(app: &AppHandle<R>, id: &str, label: &str) -> tauri::Result<MenuItem<R>> {
+    MenuItem::with_id(app, id, label, true, None::<&str>)
+}
+
+fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "Sprig")
+        .about(None)
+        .separator()
+        .item(&item(app, "settings", "Settings…", "CmdOrCtrl+,")?)
+        .separator()
+        .services()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()
+}
+
+fn file_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "File")
+        .item(&item(app, "open_repo", "Open Repository…", "CmdOrCtrl+O")?)
+        .item(&plain(app, "clone_repo", "Clone Repository…")?)
+        .item(&item(app, "close_repo", "Close Tab", "CmdOrCtrl+W")?)
+        .separator()
+        .item(&item(app, "open_file", "Open Selected File", "CmdOrCtrl+Shift+O")?)
+        .build()
+}
+
+fn edit_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .separator()
+        .item(&item(app, "find_in_file", "Find in File…", "CmdOrCtrl+F")?)
+        .item(&item(app, "find", "Find in Files…", "CmdOrCtrl+Shift+F")?)
+        .item(&item(app, "go_back", "Go Back", "CmdOrCtrl+[")?)
+        .build()
+}
+
+fn view_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "View")
+        .item(&item(app, "view_changes", "Changes", "CmdOrCtrl+1")?)
+        .item(&item(app, "view_history", "History", "CmdOrCtrl+2")?)
+        .item(&item(app, "view_files", "Files", "CmdOrCtrl+3")?)
+        .item(&item(app, "toggle_sidebar", "Toggle Sidebar", "CmdOrCtrl+S")?)
+        .separator()
+        .item(&item(app, "search", "Search Everywhere…", "CmdOrCtrl+T")?)
+        .item(&item(app, "refresh", "Refresh", "CmdOrCtrl+R")?)
+        .item(&item(app, "toggle_tree", "Show Files as Tree", "CmdOrCtrl+Shift+T")?)
+        .separator()
+        .fullscreen()
+        .build()
+}
+
+fn repo_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "Repository")
+        .item(&item(app, "fetch", "Fetch", "Alt+CmdOrCtrl+F")?)
+        .item(&item(app, "pull", "Pull", "CmdOrCtrl+Shift+L")?)
+        .item(&item(app, "push", "Push", "CmdOrCtrl+Shift+P")?)
+        .separator()
+        .item(&item(app, "stage_all", "Stage All", "CmdOrCtrl+Shift+A")?)
+        .item(&item(app, "stash", "Stash Changes…", "CmdOrCtrl+Shift+S")?)
+        .item(&item(app, "new_branch", "New Branch…", "CmdOrCtrl+Shift+B")?)
+        .build()
+}
+
+fn window_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "Window")
+        .item(&item(app, "next_tab", "Show Next Tab", "CmdOrCtrl+Shift+]")?)
+        .item(&item(app, "prev_tab", "Show Previous Tab", "CmdOrCtrl+Shift+[")?)
+        .separator()
+        .minimize()
+        .maximize()
+        .build()
+}
+
+pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let menu = Menu::with_items(
+        app,
+        &[&app_menu(app)?, &file_menu(app)?, &edit_menu(app)?, &view_menu(app)?, &repo_menu(app)?, &window_menu(app)?],
+    )?;
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        let _ = app.emit("menu", event.id().0.clone());
+    });
+    Ok(())
+}
