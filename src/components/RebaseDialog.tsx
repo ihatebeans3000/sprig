@@ -106,9 +106,9 @@ function RowView({ row, i, rows, setRows }: { row: Row; i: number; rows: Row[]; 
         <code className="rebase__oid">{shortenOid(row.commit.oid)}</code>
         <span className="rebase__subject">{row.commit.subject}</span>
         <span className="rebase__author">{row.commit.author}</span>
+        {needsMessage(row.action) && <textarea className="input rebase__message" rows={3} value={row.message} aria-label="Commit message"
+          onChange={(e) => setRows(rows.map((r, k) => (k === i ? { ...r, message: e.target.value } : r)))} />}
       </div>
-      {needsMessage(row.action) && <textarea className="input rebase__message" rows={3} value={row.message} aria-label="Commit message"
-        onChange={(e) => setRows(rows.map((r, k) => (k === i ? { ...r, message: e.target.value } : r)))} />}
     </div>
   );
 }
