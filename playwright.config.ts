@@ -13,7 +13,8 @@ export default defineConfig({
   snapshotPathTemplate: `${env.SPRIG_GOLDEN ?? "e2e/golden"}/{platform}-{projectName}/{testFileName}/{arg}{ext}`,
   fullyParallel: true,
   reporter: [["list"], ["html", { outputFolder: env.SPRIG_REPORT ?? "e2e/report", open: "never" }]],
-  expect: { toHaveScreenshot: { maxDiffPixels: 0, animations: "disabled", caret: "hide", scale: "css" } },
+  // threshold 0: any colour change counts (the default 0.2 let a 7% background tint through). Rendering is deterministic.
+  expect: { toHaveScreenshot: { maxDiffPixels: 0, threshold: 0, animations: "disabled", caret: "hide", scale: "css" } },
   use: { baseURL: url, viewport: { width: 1280, height: 820 }, locale: "en-US", timezoneId: "Asia/Seoul", colorScheme: "dark" },
   projects: [{ name: "webkit", use: { browserName: "webkit" } }],
   webServer: env.SPRIG_URL ? undefined : { command: "pnpm dev", url, reuseExistingServer: true },

@@ -59,6 +59,8 @@
 }
 .commit:hover { background: var(--bg-hover); --graph-bg: var(--graph-hover-bg); }
 .commit--selected, .commit--selected:hover { background: var(--bg-raised); --graph-bg: var(--bg-raised); }
+/* The checked-out commit's row: a faint tint of its lane color (hover and selection still win) */
+.commit--head:not(.commit--selected):not(:hover) { --graph-bg: color-mix(in srgb, var(--row-lane) 7%, var(--bg-app)); background: var(--graph-bg); }
 .graph { display: block; overflow: visible; filter: var(--graph-filter, none); }
 .commit__subject { display: flex; align-items: baseline; gap: 6px; overflow: hidden; white-space: nowrap; min-width: 0; }
 /* The checked-out commit's message is bold */
