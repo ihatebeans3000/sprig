@@ -22,6 +22,8 @@
 .tabbar__drag { flex: 1; align-self: stretch; min-width: 24px; }
 .tabbar__add { width: 24px; height: 24px; margin-left: 2px; }
 .tabbar .sidebar-toggle { margin-right: 6px; }
+/* Sidebar collapsed: the toggle leads the tab bar at the same spot as in the sidebar's top row (8px in). macOS moves both past the traffic lights. */
+.tabbar--lead { padding-left: 8px; }
 
 /* The first tab's left edge and text line up vertically with the first toolbar button below (Fetch) (12px + 10px) */
 .repo-tab {

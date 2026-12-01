@@ -31,3 +31,10 @@ test("Esc with a menu open closes only the menu", async ({ app }) => {
   await expect(app.page.locator(".ctxmenu")).toHaveCount(0);
   await expect(detail(app)).toBeVisible();
 });
+
+test("the sidebar toggle stays put when the sidebar collapses", async ({ app }) => {
+  const before = await app.page.locator(".sidebar-toggle").first().boundingBox();
+  await app.page.locator(".sidebar-toggle").first().click();
+  await expect(app.page.locator(".sidebar")).toHaveCount(0);
+  expect(await app.page.locator(".sidebar-toggle").first().boundingBox()).toEqual(before);
+});
