@@ -84,7 +84,7 @@
 .meta__author { display: flex; align-items: center; gap: 8px; }
 .commit__oid { font-family: var(--mono); font-size: 11px; color: var(--text-3); text-align: right; }
 
-/* Branch and tag labels: [icon cell | name], names in bold so the small text reads. The icon cell is filled with the ref's color so labels stand out from the
+/* Branch and tag labels: [icon cell | name], names 12px and bold so they read. The icon cell is filled with the ref's color so labels stand out from the
    commit text: local branches and worktrees in the lane color, the checked-out one also outlined and bold; remotes keep a
    neutral cell (the hosting logo shows in its own colors) and a quieter name; tags are neutral. The name sits on the
    commit text's baseline (.commit__subject aligns by baseline). */
@@ -98,7 +98,7 @@
   border-radius: 5px;
   background: var(--chip-fill);
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   overflow: hidden;
   /* Color is the graph lane color of the commit (--row-lane on the row). In light themes it is darkened like the graph so it stays visible on white */
