@@ -8,7 +8,7 @@ import { switchHandlers } from "@/dev/mockSwitch";
 import { imageDiffFor, imageHandlers } from "@/dev/mockImages";
 import { signInHandlers } from "@/dev/mockSignIn";
 import {
-  demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
+  demoAccounts, demoCommitFiles, demoDiff, demoMainStash, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
 } from "@/dev/fixtures";
 import type { Commit } from "@/lib/types";
 
@@ -16,6 +16,8 @@ type Args = Record<string, unknown>;
 
 /** For measuring: set window.__mockDetached = true in the console to simulate a detached HEAD (5th commit). */
 const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
+/** window.__mockMainStash = true adds a second stash, further down main. */
+const hasMainStash = () => (window as unknown as { __mockMainStash?: boolean }).__mockMainStash === true;
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -63,7 +65,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   status: () => withMockConflict(isDetached() ? { ...demoStatus, head: { ...demoStatus.head, branch: null, detached: true, oid: DEMO_COMMITS[4].oid, upstream: null, ahead: 0, behind: 0 } } : demoStatus),
   branches: () => makeDemoBranches(),
   tags: () => DEMO_TAGS,
-  stashes: () => demoStashes,
+  stashes: () => (hasMainStash() ? [...demoStashes, demoMainStash] : demoStashes),
   remotes: () => [{ name: "origin", url: "git@github.com:demo/field-notes.git" }, { name: "company", url: "https://git.example.co/mobile/apps/field-notes.git" }],
   worktrees: () => [
     { path: demoRepo.root, branch: "feature/offline-sync", head: "", isMain: true, isLocked: false, isPrunable: false },

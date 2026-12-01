@@ -145,6 +145,13 @@ fn stash_save_list_apply_drop() {
     let list = stash::list(&d).unwrap();
     assert_eq!(list.len(), 1);
     assert!(list[0].message.contains("wip — café"));
+    let head = log::read(&d, 0, 1, false, None).unwrap()[0].oid.clone();
+    assert_eq!(list[0].parents.len(), 3, "made on HEAD, plus the index and the untracked files");
+    assert_eq!(list[0].parents[0], head);
+    assert!(!list[0].author_name.is_empty() && list[0].author_email.contains('@'));
+    let all = log::read(&d, 0, 50, true, None).unwrap();
+    assert_eq!(all.iter().map(|c| c.oid.as_str()).collect::<Vec<_>>(), vec![head.as_str()], "no stash commits in the log, the page draws them");
+    assert!(history::search_commits(&d, "wip", 10).unwrap().is_empty(), "nor in search");
     let oid = list[0].oid.clone();
     stash::apply(&d, &oid, false).unwrap();
     assert_eq!(status::read(&d).unwrap().unstaged.len(), 2);

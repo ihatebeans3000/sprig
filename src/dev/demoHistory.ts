@@ -71,6 +71,8 @@ function buildDraft(total: number): HistoryDraft {
 
 export const HEAD_BRANCH = "feature/offline-sync";
 const draft = buildDraft(640);
+/** Commits for the mock stashes to sit on: the checked-out branch's tip and the commit before main's tip. */
+export const STASH_BASES = { head: draft.heads.get(HEAD_BRANCH) ?? "", main: draft.drafts.find((d) => d.oid === draft.heads.get("main"))?.parents[0] ?? "" };
 const parentOf = (oid: string) => draft.drafts.find((d) => d.oid === oid)?.parents[0] ?? oid;
 export const REMOTE_HEADS: Record<string, string> = {
   "origin/main": draft.heads.get("main") ?? "",

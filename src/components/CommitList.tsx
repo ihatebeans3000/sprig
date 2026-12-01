@@ -6,7 +6,6 @@ import { GraphCell, graphWidth } from "@/components/GraphCell";
 import { Icon, type IconName } from "@/components/Icon";
 import { ProviderIcon } from "@/components/ProviderIcon";
 import { useRepo } from "@/context/RepoContext";
-import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useSettings } from "@/context/SettingsContext";
 import { graphLookOf, laneColor } from "@/lib/graphLook";
 import { remoteInfo } from "@/lib/provider";
@@ -17,9 +16,10 @@ import type { Provider } from "@/lib/provider";
 import type { Commit, CommitRef, Worktree } from "@/lib/types";
 
 
-/** Row click (several with ⌘/Shift) and right-click. */
+/** Row click (several with ⌘/Shift), double-click and right-click. */
 export interface RowActions {
   click: (commit: Commit, e: React.MouseEvent) => void;
+  open: (commit: Commit) => void;
   menu: (e: React.MouseEvent, commit: Commit) => void;
 }
 
@@ -133,7 +133,6 @@ interface CommitRowProps {
 }
 
 function CommitRow({ commit, index, top, height, graph, isSelected, actions }: CommitRowProps) {
-  const { checkoutHere } = useCommitCommands();
   const look = graphLookOf(useSettings().settings);
   const graphW = graphWidth(laneCount(graph.rows[index]), look.laneGap);
   const { data } = useRepo();
@@ -142,7 +141,7 @@ function CommitRow({ commit, index, top, height, graph, isSelected, actions }: C
   return (
     <div className={["commit", isSelected && "commit--selected", isHead && "commit--head"].filter(Boolean).join(" ")}
       style={{ top, height, gridTemplateColumns: `${graphW}px minmax(0,1fr) 150px 124px 56px`, "--row-lane": lane } as React.CSSProperties}
-      onClick={(e) => actions.click(commit, e)} onDoubleClick={() => void checkoutHere(commit)} onContextMenu={(e) => actions.menu(e, commit)}>
+      onClick={(e) => actions.click(commit, e)} onDoubleClick={() => actions.open(commit)} onContextMenu={(e) => actions.menu(e, commit)}>
       <GraphCell row={graph.rows[index]} width={graphW} height={height} isHead={isHead} look={look} />
       <CommitSubject commit={commit} />
       <CommitAuthor commit={commit} size={Math.min(20, height - 8)} />
@@ -170,7 +169,7 @@ function CommitAuthor({ commit, size }: { commit: Commit; size: number }) {
   );
 }
 
-type ChipKind = "head" | "detached" | "worktree" | "branch" | "remote" | "tag";
+type ChipKind = "head" | "detached" | "worktree" | "branch" | "remote" | "tag" | "stash";
 
 /** Local branches checked out in another worktree are marked as worktrees. */
 function chipKind(ref: CommitRef, worktrees: Worktree[], root: string): ChipKind {
@@ -181,11 +180,11 @@ function chipKind(ref: CommitRef, worktrees: Worktree[], root: string): ChipKind
 function ChipIcon({ kind, provider }: { kind: ChipKind; provider: Provider }) {
   // Filled logos look bigger at the same size, so one step smaller than line icons (12px).
   if (kind === "remote") return <ProviderIcon provider={provider} size={11} />;
-  const icon: Record<Exclude<ChipKind, "remote">, IconName> = { head: "check", detached: "check", worktree: "worktree", branch: "branch", tag: "tag" };
+  const icon: Record<Exclude<ChipKind, "remote">, IconName> = { head: "check", detached: "check", worktree: "worktree", branch: "branch", tag: "tag", stash: "stash" };
   return <Icon name={icon[kind]} size={12} />;
 }
 
-/** Every chip is [icon slot | name]: current branch (check), HEAD checked out without a branch (check, warning color), worktree (stacked squares), local, remote (hosting logo), tag.
+/** Every chip is [icon slot | name]: current branch (check), HEAD checked out without a branch (check, warning color), worktree (stacked squares), local, remote (hosting logo), tag, stash (box, gray like its line).
  *  Color follows the graph lane color the commit sits on (the row's --row-lane). Tags are neutral. */
 function RefChip({ gitRef }: { gitRef: CommitRef }) {
   const { data, repo } = useRepo();

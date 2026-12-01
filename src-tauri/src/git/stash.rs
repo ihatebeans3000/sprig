@@ -14,24 +14,30 @@ pub struct StashEntry {
     pub oid: String,
     pub created_at: i64,
     pub message: String,
+    /// The commit it was made on, then git's own commits holding the index and (with -u) the untracked files.
+    /// The history graph draws a stash as a line off the first one and leaves the others out.
+    pub parents: Vec<String>,
+    pub author_name: String,
+    pub author_email: String,
 }
 
 pub fn list(repo: &Path) -> GitResult<Vec<StashEntry>> {
-    let out = git(repo, &["stash", "list", "--format=%gd%x00%H%x00%ct%x00%gs"], Access::Read)?;
-    Ok(out
-        .text()
-        .lines()
-        .filter_map(|l| {
-            let f: Vec<&str> = l.splitn(4, '\0').collect();
-            let index = f.first()?.trim_start_matches("stash@{").trim_end_matches('}').parse().ok()?;
-            Some(StashEntry {
-                index,
-                oid: f.get(1)?.to_string(),
-                created_at: f.get(2)?.parse().unwrap_or(0),
-                message: f.get(3).unwrap_or(&"").to_string(),
-            })
-        })
-        .collect())
+    let out = git(repo, &["stash", "list", "--format=%gd%x00%H%x00%ct%x00%P%x00%aN%x00%aE%x00%gs"], Access::Read)?;
+    Ok(out.text().lines().filter_map(parse_entry).collect())
+}
+
+fn parse_entry(line: &str) -> Option<StashEntry> {
+    let f: Vec<&str> = line.splitn(7, '\0').collect();
+    let index = f.first()?.trim_start_matches("stash@{").trim_end_matches('}').parse().ok()?;
+    Some(StashEntry {
+        index,
+        oid: f.get(1)?.to_string(),
+        created_at: f.get(2)?.parse().unwrap_or(0),
+        parents: f.get(3)?.split(' ').filter(|p| !p.is_empty()).map(str::to_string).collect(),
+        author_name: f.get(4)?.to_string(),
+        author_email: f.get(5)?.to_string(),
+        message: f.get(6).unwrap_or(&"").to_string(),
+    })
 }
 
 /// Includes untracked files (-u). The message may be empty. With paths, only those files are stashed.

@@ -68,7 +68,7 @@ pub fn search_commits(repo: &Path, query: &str, limit: u32) -> GitResult<Vec<Com
     let grep = format!("--grep={q}");
     let author = format!("--author={q}");
     for filter in [&grep, &author] {
-        let mut hits = log::read_filtered(repo, &["--all", "-i", "--fixed-strings", filter], limit)?;
+        let mut hits = log::read_filtered(repo, &["--exclude=refs/stash", "--all", "-i", "--fixed-strings", filter], limit)?;
         found.append(&mut hits);
     }
     found.dedup_by(|a, b| a.oid == b.oid);

@@ -4,6 +4,7 @@ import { SelectionDetail } from "@/components/commit/CommitDetail";
 import { CommitFilterBar, useCommitFilter } from "@/components/CommitFilter";
 import { CommitList, type RowActions } from "@/components/CommitList";
 import { useCommitMenu, useMultiCommitMenu } from "@/components/commitMenu";
+import { useStashMenu } from "@/components/sidebarMenus";
 import { Icon, type IconName } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -12,16 +13,28 @@ import { useHistory } from "@/hooks/useHistory";
 import { useCommitSelection } from "@/hooks/useCommitSelection";
 import { useHistorySplit } from "@/hooks/useHistorySplit";
 import { useHiddenRefs } from "@/hooks/useHiddenRefs";
+import { useCommitCommands } from "@/hooks/useCommitCommands";
+import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { layoutGraph } from "@/lib/graph";
+import { isStashRow, withStashRows } from "@/lib/stashRows";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
-import type { Commit, HistoryTarget } from "@/lib/types";
+import type { Commit, HistoryTarget, StashEntry } from "@/lib/types";
+
+/** Loaded history plus the stashes (not in a file's history: a stash may not touch that file). Paging still counts the backend's rows. */
+function useHistoryWithStashes() {
+  const { repo, historyKey, historyTarget, notifyError, data } = useRepo();
+  const hidden = useHiddenRefs();
+  const isTopo = useSettings().settings.graphOrder === "topo";
+  const loaded = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list, isTopo);
+  const hasStashes = !historyTarget.path;
+  const commits = useMemo(() => (hasStashes ? withStashRows(loaded.commits, data.stashes) : loaded.commits), [hasStashes, loaded.commits, data.stashes]);
+  return { commits, isDone: loaded.isDone, loadNextPage: loaded.loadNextPage };
+}
 
 /** History (page loading), graph, selected commit, parent/child navigation. */
 function useHistoryState() {
-  const { repo, historyKey, historyTarget, setHistoryTarget, notifyError } = useRepo();
-  const hidden = useHiddenRefs();
-  const isTopo = useSettings().settings.graphOrder === "topo";
-  const { commits, isDone, loadNextPage } = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list, isTopo);
+  const { historyTarget, setHistoryTarget } = useRepo();
+  const { commits, isDone, loadNextPage } = useHistoryWithStashes();
   const graph = useMemo(() => layoutGraph(commits), [commits]);
   const filter = useCommitFilter(commits, graph, isDone, loadNextPage);
   // While filtering, Shift ranges stay within visible commits (so hidden commits never become cherry-pick/revert targets)
@@ -34,16 +47,33 @@ function useHistoryState() {
 
 type SelectionState = ReturnType<typeof useCommitSelection>;
 
-/** Row click (several with ⌘/Shift) and right-click: right-clicking one of several selected opens the multi-commit menu, otherwise selects that commit and opens its menu. */
+/** The stash a stash row stands for. */
+function useStashOfRow(): (commit: Commit) => StashEntry | undefined {
+  const { data } = useRepo();
+  return (commit) => (isStashRow(commit) ? data.stashes.find((s) => s.oid === commit.oid) : undefined);
+}
+
+/**
+ * Row click (several with ⌘/Shift), double-click (check out; a stash row applies the stash) and right-click: on one of
+ * several selected commits the multi-commit menu (stash rows left out), otherwise that row's own menu (a stash's for a stash row).
+ */
 function useRowActions(selection: SelectionState): RowActions {
   const openCommitMenu = useCommitMenu();
   const openMultiMenu = useMultiCommitMenu();
+  const openStashMenu = useStashMenu();
+  const { checkoutHere } = useCommitCommands();
+  const { applyStash } = useWorkCommands();
+  const stashOf = useStashOfRow();
   return {
     click: selection.click,
+    open: (c) => { const stash = stashOf(c); void (stash ? applyStash(stash, false) : checkoutHere(c)); },
     menu: (e, c) => {
-      if (selection.picked.length > 1 && selection.oids.has(c.oid)) return openMultiMenu(e, selection.picked);
+      const commits = selection.picked.filter((p) => !isStashRow(p));
+      if (commits.length > 1 && selection.oids.has(c.oid) && !isStashRow(c)) return openMultiMenu(e, commits);
       selection.select(c);
-      openCommitMenu(e, c);
+      const stash = stashOf(c);
+      if (stash) openStashMenu(e, stash);
+      else if (!isStashRow(c)) openCommitMenu(e, c);
     },
   };
 }

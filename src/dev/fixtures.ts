@@ -1,5 +1,5 @@
 // Mock data for checking the UI on the dev server. Not included in the real app.
-import { DEMO_COMMITS, HEAD_BRANCH } from "@/dev/demoHistory";
+import { DEMO_COMMITS, HEAD_BRANCH, STASH_BASES } from "@/dev/demoHistory";
 import { DEFAULT_SETTINGS } from "@/lib/apiApp";
 import type { Account, FileChange, FileDiff, RepoInfo, Settings, StashEntry, Status } from "@/lib/types";
 
@@ -63,9 +63,14 @@ export const demoDiff: FileDiff = {
   ],
 };
 
+/** On the checked-out branch's tip, made with -u (so with index and untracked commits). */
 export const demoStashes: StashEntry[] = [
-  { index: 0, oid: "5a5b".padEnd(40, "0"), createdAt: Math.floor(Date.now() / 1000) - 7200, message: "WIP on feature/offline-sync: notification settings experiment" },
+  { index: 0, oid: "5a5b".padEnd(40, "0"), createdAt: Math.floor(Date.now() / 1000) - 7200, message: "WIP on feature/offline-sync: notification settings experiment",
+    parents: [STASH_BASES.head, "5a5c".padEnd(40, "0"), "5a5d".padEnd(40, "0")], authorName: "Minji Park", authorEmail: "minji@example.com" },
 ];
+/** A second stash further down main, for the stash tests (answered in place of the list above). */
+export const demoMainStash: StashEntry = { index: 1, oid: "5b5b".padEnd(40, "0"), createdAt: Math.floor(Date.now() / 1000) - 90000,
+  message: "On main: lighter toolbar try", parents: [STASH_BASES.main, "5b5c".padEnd(40, "0")], authorName: "Daniel Cho", authorEmail: "daniel@example.com" };
 
 export const demoCommitFiles: FileChange[] = [
   { path: "lib/sync/queue_store.dart", origPath: null, kind: "modified", conflict: null },

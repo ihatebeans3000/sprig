@@ -68,7 +68,8 @@ export interface FileDiff {
 /** Which side's diff to show. Set by the file list group. */
 export type DiffSource = "unstaged" | "staged" | "untracked";
 
-export type RefKind = "head" | "detached" | "branch" | "remote" | "tag";
+/** stash: added by the page (stash@{n}) on a stash's own row, not by the backend's log. */
+export type RefKind = "head" | "detached" | "branch" | "remote" | "tag" | "stash";
 
 export interface CommitRef {
   name: string;
@@ -118,6 +119,10 @@ export interface StashEntry {
   oid: string;
   createdAt: number;
   message: string;
+  /** The commit it was made on, then git's own commits holding the index and (with -u) the untracked files. */
+  parents: string[];
+  authorName: string;
+  authorEmail: string;
 }
 
 export interface Identity {
@@ -145,36 +150,7 @@ export interface FileContent {
   linkTarget: string | null;
 }
 
-/** One line of a file content search result. line is 1-based. */
-export interface GrepHit {
-  path: string;
-  line: number;
-  text: string;
-}
-
-/** One go to definition (⌘+click) candidate. line is 1-based. kind: class, function, method, field … */
-export interface Definition {
-  /** Relative path for repo files, absolute for outside (package, SDK) files. */
-  path: string;
-  line: number;
-  kind: string;
-  text: string;
-  isExternal: boolean;
-  /** Display name: path for repo files, package:flutter/src/… or dart:core/… for outside files. */
-  label: string;
-}
-
-/** A blame hunk (consecutive lines from the same commit). start is 1-based. */
-export interface BlameGroup {
-  oid: string;
-  author: string;
-  authorEmail: string;
-  authorTime: number;
-  summary: string;
-  start: number;
-  count: number;
-  isUncommitted: boolean;
-}
+export type { BlameGroup, Definition, GrepHit } from "@/lib/fileTypes";
 
 /** One repo fetched from an account (clone dialog list). */
 export interface HostedRepo {

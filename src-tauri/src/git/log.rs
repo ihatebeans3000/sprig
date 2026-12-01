@@ -84,7 +84,8 @@ pub fn read_hiding(
         args.extend(["--end-of-options", r]);
     } else if all {
         args.extend(excludes.iter().map(String::as_str));
-        args.push("--all");
+        // Stashes are added by the page as lines off the commit they were made on (git's view of one is 2-3 commits).
+        args.extend(["--exclude=refs/stash", "--all"]);
     } else {
         // A repository with no commits has empty history.
         if git(repo, &["rev-parse", "--verify", "--quiet", "HEAD"], Access::Read).is_err() {

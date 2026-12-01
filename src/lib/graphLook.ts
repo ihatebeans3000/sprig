@@ -1,4 +1,5 @@
 // Commit graph look: lane color palette, line shape, thickness. Picked in settings under Theme > Commit graph.
+import { STASH_COLOR } from "@/lib/graph";
 import type { Settings } from "@/lib/types";
 
 export type GraphStyle = "curved" | "angular" | "metro";
@@ -44,8 +45,11 @@ export function graphLookOf(s: GraphSettings): GraphLook {
   return { colors: palette.colors, style: s.graphStyle, ...size, laneGap: Math.min(LANE_GAP.max, Math.max(LANE_GAP.min, gap)) };
 }
 
+/** Stash dots and lines, the same in every palette. */
+const STASH_GRAY = "#8792a0";
+
 export function laneColor(look: GraphLook, index: number): string {
-  return look.colors[index % look.colors.length];
+  return index === STASH_COLOR ? STASH_GRAY : look.colors[index % look.colors.length];
 }
 
 /** One line from top (y1) to bottom (y2). Straight within the same lane. */
