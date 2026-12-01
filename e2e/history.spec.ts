@@ -38,3 +38,10 @@ test("the sidebar toggle stays put when the sidebar collapses", async ({ app }) 
   await expect(app.page.locator(".sidebar")).toHaveCount(0);
   expect(await app.page.locator(".sidebar-toggle").first().boundingBox()).toEqual(before);
 });
+
+test("the commit filter's x sits in the middle of the field", async ({ app }) => {
+  await app.page.keyboard.press("Meta+F");
+  await app.page.locator(".cfilter__input").fill("3583");
+  const mid = (sel: string) => app.page.locator(sel).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round((r.top + r.height / 2) * 2) / 2; });
+  expect(await mid(".cfilter .chip__x svg")).toBe(await mid(".cfilter"));
+});

@@ -58,7 +58,7 @@ export function CommitFilterBar({ filter }: { filter: CommitFilterState }) {
       <input ref={input} className="cfilter__input" value={filter.query} placeholder="Filter commits: message, author, hash, branch" spellCheck={false}
         onChange={(e) => filter.setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && filter.close()} aria-label="Filter commits" />
       <span className="cfilter__count" title={filter.isFiltering ? `${filter.commits.length} matching of ${filter.total} commits read so far` : undefined}>{count}</span>
-      <button className="chip__x" onClick={filter.close} aria-label="Stop filtering" title="Stop filtering (Esc)">×</button>
+      <button className="chip__x" onClick={filter.close} aria-label="Stop filtering" title="Stop filtering (Esc)"><Icon name="close" size={12} /></button>
     </div>
   );
 }

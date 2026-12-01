@@ -128,7 +128,7 @@ function FilterChip({ target, onClear }: { target: HistoryTarget; onClear: () =>
     <span className="chip" title={label.title}>
       <Icon name={label.icon} size={12} />
       <span className="chip__text">{label.text}</span>
-      <button className="chip__x" aria-label={`Show ${back}`} title={`Show ${back}`} onClick={onClear}>×</button>
+      <button className="chip__x" aria-label={`Show ${back}`} title={`Show ${back}`} onClick={onClear}><Icon name="close" size={12} /></button>
     </span>
   );
 }

@@ -40,7 +40,8 @@
 }
 .chip .icon { flex: none; }
 .chip__text { overflow: hidden; text-overflow: ellipsis; }
-.chip__x { flex: none; border: 0; background: transparent; color: inherit; cursor: pointer; width: 18px; height: 18px; border-radius: 9px; }
+/* The icon sits in the exact middle (a "×" glyph rode low: button padding and line height overflowed the 18px box). */
+.chip__x { flex: none; display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; width: 18px; height: 18px; border-radius: 9px; }
 .chip__x:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 
 .historyview__split { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
