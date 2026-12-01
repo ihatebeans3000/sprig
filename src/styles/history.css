@@ -150,6 +150,8 @@
 .meta__line { font-size: 12px; color: var(--text-2); user-select: text; }
 .avatar { position: relative; overflow: hidden; }
 .avatar__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+/* Blank while the picture is looked up and loading, so initials don't show first and then turn into the picture. */
+.avatar--blank { background: var(--hair-strong); }
 
 /* Commit details (info strip + files/diff) */
 /* Info strip | divider handle (zero height) | files/diff. Info strip height is the dragged value (--detail-info-height), otherwise fits the content up to 260px */
