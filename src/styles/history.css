@@ -84,7 +84,7 @@
 .meta__author { display: flex; align-items: center; gap: 8px; }
 .commit__oid { font-family: var(--mono); font-size: 11px; color: var(--text-3); text-align: right; }
 
-/* Branch and tag labels: [icon cell | name]. The icon cell is filled with the ref's color so labels stand out from the
+/* Branch and tag labels: [icon cell | name], names in bold so the small text reads. The icon cell is filled with the ref's color so labels stand out from the
    commit text: local branches and worktrees in the lane color, the checked-out one also outlined and bold; remotes keep a
    neutral cell (the hosting logo shows in its own colors) and a quieter name; tags are neutral. The name sits on the
    commit text's baseline (.commit__subject aligns by baseline). */
@@ -99,6 +99,7 @@
   background: var(--chip-fill);
   color: var(--text);
   font-size: 11px;
+  font-weight: 600;
   overflow: hidden;
   /* Color is the graph lane color of the commit (--row-lane on the row). In light themes it is darkened like the graph so it stays visible on white */
   --lane: var(--row-lane, var(--accent));
@@ -123,7 +124,7 @@
 .ref__logo .icon { stroke-width: 2.1; }
 .ref__name { display: block; align-self: baseline; min-width: 0; padding: 0 7px 0 6px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Checked-out ref (current branch or detached HEAD): outlined in its color, a stronger fill, bold name */
-.ref--head, .ref--detached { --chip-fill: color-mix(in srgb, var(--chip-ink) 20%, transparent); --chip-line: var(--chip-ink); font-weight: 650; }
+.ref--head, .ref--detached { --chip-fill: color-mix(in srgb, var(--chip-ink) 20%, transparent); --chip-line: var(--chip-ink); font-weight: 700; }
 .ref--head .icon, .ref--detached .icon { stroke-width: 2.8; }
 /* A detached HEAD uses the warning (modified) color regardless of lane */
 .ref--detached { --lane: var(--st-modified); }
