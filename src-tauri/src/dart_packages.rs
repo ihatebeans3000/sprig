@@ -2,6 +2,7 @@
 //! Locations come from pub's `.dart_tool/package_config.json` (searched upward from the file to the repository root).
 //! Only follows one file's imports (`package:x/…`, `dart:y`) to narrow where to look. `dart:core` is always included.
 
+use crate::file_uri::uri_to_path;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,14 +16,6 @@ pub struct PackageConfig {
     /// The Dart SDK's lib (dart:core etc.) and the Flutter engine's dart:ui.
     pub dart_lib: Option<PathBuf>,
     pub dart_ui: Option<PathBuf>,
-}
-
-fn uri_to_path(uri: &str, base: &Path) -> Option<PathBuf> {
-    match uri.strip_prefix("file://") {
-        Some(abs) => Some(PathBuf::from(abs)),
-        None if !uri.contains("://") => Some(base.join(uri)),
-        None => None,
-    }
 }
 
 fn read_config(file: &Path) -> Option<PackageConfig> {
@@ -247,7 +240,11 @@ mod tests {
     #[test]
     fn follows_imports_to_package_folders() {
         let tmp = tempfile::TempDir::new().unwrap();
-        let root = tmp.path().canonicalize().unwrap();
+        // Real path, without Windows' \\?\ prefix (package_config.json never has it).
+        let real = tmp.path().canonicalize().unwrap().to_string_lossy().into_owned();
+        let root = PathBuf::from(real.strip_prefix(r"\\?\").unwrap_or(&real));
+        // file:///C:/x on Windows, file:///x elsewhere
+        let uri = |p: PathBuf| format!("file://{}{}", if cfg!(windows) { "/" } else { "" }, p.to_string_lossy().replace('\\', "/"));
         let dep = root.join("cache/dio-1.0/lib");
         let sdk = root.join("flutter/bin/cache/dart-sdk/lib/core");
         std::fs::create_dir_all(&dep).unwrap();
@@ -255,12 +252,14 @@ mod tests {
         std::fs::create_dir_all(root.join("app/.dart_tool")).unwrap();
         std::fs::write(dep.join("dio.dart"), "class Dio {}\nclass Other {}\n").unwrap();
         let config = format!(
-            r#"{{"configVersion":2,"flutterRoot":"file://{}","packages":[{{"name":"dio","rootUri":"file://{}","packageUri":"lib/"}}]}}"#,
-            root.join("flutter").display(), root.join("cache/dio-1.0").display()
+            r#"{{"configVersion":2,"flutterRoot":"{}","packages":[{{"name":"dio","rootUri":"{}","packageUri":"lib/"}}]}}"#,
+            uri(root.join("flutter")), uri(root.join("cache/dio-1.0"))
         );
         std::fs::write(root.join("app/.dart_tool/package_config.json"), config).unwrap();
         let cfg = config_for(&root.join("app"), Path::new("lib/main.dart")).expect("config");
         let dirs = imported_dirs(&cfg, "import 'package:dio/dio.dart';\nimport 'dart:async';\n", None);
+        // The config keeps real paths (with the \\?\ prefix on Windows), so compare with those.
+        let (dep, sdk) = (dep.canonicalize().unwrap(), sdk.canonicalize().unwrap());
         assert!(dirs.contains(&dep) && dirs.contains(&sdk), "{dirs:?}");
         assert_eq!(files_with_word(&dirs, "Dio", 10, false), vec![dep.join("dio.dart")]);
         assert!(files_with_word(&dirs, "Di", 10, false).is_empty(), "whole words only");

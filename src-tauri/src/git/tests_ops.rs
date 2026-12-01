@@ -285,7 +285,8 @@ fn identity_and_credential_store() {
 
     assert!(config::save_credential(&d, "git.example.com", "me", "tok").is_err(), "refuses to save without a helper");
     let store = tmp.path().join("creds");
-    sh(&d, &["config", "credential.helper", &format!("store --file={}", store.display())]);
+    // Forward slashes: git hands the helper line to a shell, which would eat Windows backslashes.
+    sh(&d, &["config", "credential.helper", &format!("store --file={}", store.display().to_string().replace('\\', "/"))]);
     config::save_credential(&d, "git.example.com", "me", "tok-123").unwrap();
     assert!(fs::read_to_string(&store).unwrap().contains("me:tok-123@git.example.com"));
     config::remove_credential(&d, "git.example.com", "me").unwrap();

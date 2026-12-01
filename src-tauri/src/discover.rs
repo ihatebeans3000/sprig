@@ -50,7 +50,8 @@ pub fn find_repos(home: &Path, recent: &[String]) -> Vec<String> {
     for root in roots(home, recent) {
         scan(&root, &mut found);
     }
-    found.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
+    // Windows: one separator, as git writes repository roots (C:/dev/app), so the same repo isn't listed twice.
+    found.into_iter().map(|p| if cfg!(windows) { p.to_string_lossy().replace('\\', "/") } else { p.to_string_lossy().into_owned() }).collect()
 }
 
 #[cfg(test)]

@@ -12,6 +12,7 @@ mod avatars;
 mod backup;
 mod blur;
 mod discover;
+mod file_uri;
 mod github_oauth;
 mod git;
 #[cfg(target_os = "macos")]
