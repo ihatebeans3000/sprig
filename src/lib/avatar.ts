@@ -25,6 +25,8 @@ export function avatarColor(email: string, name: string): string {
 const hashes = new Map<string, Promise<string | null>>();
 /** Picture URLs confirmed missing. Not requested again for the same person. */
 export const missingPictures = new Set<string>();
+/** Picture URLs that have loaded once. An avatar showing one drops its initials and color from the first paint. */
+export const loadedPictures = new Set<string>();
 
 function emailHash(email: string): Promise<string | null> {
   const cached = hashes.get(email);
