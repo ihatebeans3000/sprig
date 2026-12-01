@@ -59,6 +59,9 @@ export const IS_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" i
 /** In the macOS app the menu bar receives shortcuts and sends them as "menu" events. Elsewhere, key input is watched directly. */
 export const HAS_NATIVE_MENU = IS_MAC && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
+/** The Windows app: no native title bar (WindowControls draws the buttons), and on Windows 11 a translucent backdrop. */
+export const IS_WINDOWS_APP = IS_TAURI && navigator.userAgent.includes("Windows");
+
 export function formatKeys(key: string, shift = false, alt = false): string {
   const k = key.length === 1 ? key.toUpperCase() : key;
   if (IS_MAC) return `${alt ? "⌥" : ""}${shift ? "⇧" : ""}⌘${k}`;

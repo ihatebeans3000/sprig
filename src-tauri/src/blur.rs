@@ -73,7 +73,7 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, radius: u32) -> bool {
                 // SAFETY: this is the window's NSWindow pointer handed over by Tauri, and we are on the main thread.
                 unsafe { mac::set(ns_window, radius) };
             }
-            let _ = &target;
+            let _ = (&target, radius);
         })
         .is_ok()
 }

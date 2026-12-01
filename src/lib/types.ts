@@ -240,6 +240,8 @@ export interface Settings {
   hiddenRefs: Record<string, string[]>;
   /** macOS window background blur radius (px). 0 = no blur. */
   blurRadius: number;
+  /** Windows 11 window backdrop. */
+  windowBackdrop: "acrylic" | "mica" | "solid";
   /** Open repo tabs (repo roots, in display order). null = never set yet. */
   repoTabs: string[] | null;
   /** Whether the sidebar is collapsed (⌘S). */

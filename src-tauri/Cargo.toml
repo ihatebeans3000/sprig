@@ -75,3 +75,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.tree-sitter-go]
 opt-level = 3
+
+[target.'cfg(windows)'.dependencies]
+# Tells Windows 11 (Mica, Acrylic window backdrops) from Windows 10.
+windows-version = "0.1"

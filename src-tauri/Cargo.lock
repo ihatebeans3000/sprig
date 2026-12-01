@@ -3617,6 +3617,7 @@ dependencies = [
  "tree-sitter-tags",
  "tree-sitter-typescript",
  "ureq",
+ "windows-version",
 ]
 
 [[package]]

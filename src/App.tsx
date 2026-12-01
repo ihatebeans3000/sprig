@@ -1,7 +1,7 @@
 // App shell: wraps settings, shortcuts, dialogs and menus around the open repository view (welcome screen if none). Repository tabs sit at the very top of the content (above the toolbar).
 import { listen } from "@tauri-apps/api/event";
 import { recoverApi } from "@/lib/apiRecover";
-import { IS_TAURI } from "@/lib/shortcuts";
+import { IS_TAURI, IS_WINDOWS_APP } from "@/lib/shortcuts";
 import { confirmLeave } from "@/lib/unsavedGuard";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChangesView } from "@/components/ChangesView";
@@ -23,6 +23,7 @@ import { TabBar } from "@/components/TabBar";
 import { Toast } from "@/components/Toast";
 import { Toolbar } from "@/components/Toolbar";
 import { Welcome } from "@/components/Welcome";
+import { WindowControls } from "@/components/WindowControls";
 import { DialogProvider } from "@/context/DialogContext";
 import { FilesProvider, useFiles } from "@/context/FilesContext";
 import { MenuProvider } from "@/context/MenuContext";
@@ -80,8 +81,7 @@ function AppBody() {
   const errors = useErrorNotices(toastError);
   const showError = errors.show;
   const tabs = useRepoTabs(showError);
-  const root = tabs.repo?.root;
-  useEffect(() => errors.clear(), [root, errors.clear]);
+  useEffect(() => errors.clear(), [tabs.repo?.root, errors.clear]);
   const clone = useCloneWindow(tabs, showDone);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => setSettingsOpen(true);
@@ -92,6 +92,7 @@ function AppBody() {
       {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
       {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
       <Toast toast={toast} onDismiss={dismissToast} />
+      {IS_WINDOWS_APP && <WindowControls />}
     </div></ErrorBarProvider>
   );
 }

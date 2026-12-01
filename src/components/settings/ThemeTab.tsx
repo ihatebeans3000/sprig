@@ -4,7 +4,7 @@ import { ThemeColors } from "@/components/settings/ThemeColors";
 import { LayoutRows, TypeRows, WindowRows } from "@/components/settings/ThemeRows";
 import { useSettingPatch } from "@/components/settings/fields";
 import { DEFAULT_SETTINGS } from "@/lib/apiApp";
-import { HAS_NATIVE_MENU } from "@/lib/shortcuts";
+import { HAS_NATIVE_MENU, IS_WINDOWS_APP } from "@/lib/shortcuts";
 import { PRESETS, type ThemePreset } from "@/lib/themePresets";
 import { applyTheme } from "@/lib/windowLook";
 import type { Settings } from "@/lib/types";
@@ -58,7 +58,7 @@ function ThemeSections({ edit }: { edit: ThemeEdit }) {
       <TypeRows edit={edit} />
       <h3 className="settings__subtitle">Layout</h3>
       <LayoutRows edit={edit} />
-      {HAS_NATIVE_MENU && <><h3 className="settings__subtitle">Window</h3><WindowRows edit={edit} /></>}
+      {(HAS_NATIVE_MENU || IS_WINDOWS_APP) && <><h3 className="settings__subtitle">Window</h3><WindowRows edit={edit} /></>}
     </>
   );
 }

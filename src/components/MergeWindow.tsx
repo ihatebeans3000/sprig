@@ -81,7 +81,7 @@ function useMerge({ start }: Props) {
 function Toolbar({ path, m, props }: { path: string; m: ReturnType<typeof useMerge>; props: Props }) {
   const left = m.result.left;
   return (
-    <div className="conflictbar merge__bar">
+    <div className="conflictbar merge__bar" data-tauri-drag-region>
       <span className="diff__path">{path}</span>
       <span className={left ? "conflictbar__left" : "conflictbar__left conflictbar__left--done"}>{left ? `${left} ${left === 1 ? "conflict" : "conflicts"} left` : "No conflicts left"}</span>
       <button className="icon-btn" disabled={!left} onClick={() => m.onCenter((v) => goToConflict(v, -1))} aria-label="Previous conflict" title="Previous conflict">↑</button>

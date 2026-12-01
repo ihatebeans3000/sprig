@@ -65,7 +65,8 @@ pub fn quit_app<R: Runtime>(app: tauri::AppHandle<R>) {
 }
 
 /// ⌘Q from the menu: quits at once unless there are unsaved edits; then the frontend asks first ("quit-requested").
-/// Decided here, not in the page, so a stuck page can't block quitting.
+/// Decided here, not in the page, so a stuck page can't block quitting. (Only the macOS menu has a Quit item.)
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn on_quit<R: Runtime>(app: &tauri::AppHandle<R>) {
     let unsaved = app.try_state::<UnsavedEdits>().is_some_and(|s| s.0.load(Ordering::Relaxed));
     if unsaved {

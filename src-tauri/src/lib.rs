@@ -115,6 +115,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_app::remove_account,
         commands_app::verify_account,
         commands_app::set_window_blur,
+        commands_app::set_window_backdrop,
         commands_clone::clone_repo,
         commands_files::list_files,
         commands_files::read_file,

@@ -8,6 +8,18 @@
 .is-mac-app .sidebar__top, .is-mac-app .tabbar--lead { padding-left: 86px; }
 .is-mac-app .titlebar-drag { display: block; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 1; }
 
+/* Windows app: no native title bar. The caption buttons (WindowControls) sit at the top right over the 40px top row;
+   the rows that reach that corner (tab bar, merge view bar) leave room for them, and empty space in the row drags the window. */
+.wincontrols { display: none; }
+.is-win-app .wincontrols { display: flex; position: fixed; top: 0; right: 0; z-index: 1000; height: 40px; }
+.wincontrols__btn { width: 46px; height: 100%; border: 0; padding: 0; background: transparent; color: var(--text); font: 10px "Segoe Fluent Icons", "Segoe MDL2 Assets", sans-serif; cursor: default; }
+.wincontrols__btn:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.wincontrols__btn:active { background: color-mix(in srgb, var(--text) 18%, transparent); }
+.wincontrols__btn--close:hover { background: #c42b1c; color: #fff; }
+.wincontrols__btn--close:active { background: color-mix(in srgb, #c42b1c 82%, #000); color: #fff; }
+.is-win-app .tabbar, .is-win-app .merge__bar { padding-right: 138px; }
+.is-win-app .titlebar-drag { display: block; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 1; }
+
 .is-translucent, .is-translucent body, .is-translucent #root { background: transparent; }
 .is-translucent .sidebar, .is-translucent .toolbar, .is-translucent .welcome, .is-translucent .tabbar {
   --bg-deep: var(--chrome-bg-deep);

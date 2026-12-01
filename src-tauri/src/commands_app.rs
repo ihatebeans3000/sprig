@@ -138,6 +138,36 @@ pub async fn list_account_repos(account: Account) -> GitResult<Vec<crate::accoun
     blocking(move || crate::account_repos::list(&home_dir(), &account.provider, &host, account.username.trim())).await
 }
 
+/// Windows 11: puts Acrylic (see-through, blurred) or Mica (tinted by the desktop) behind the window, or nothing
+/// ("solid"). Returns whether a backdrop is now on, so the page turns transparent only when something is behind it
+/// (on Windows 10 and elsewhere it stays opaque).
+#[tauri::command]
+pub fn set_window_backdrop<R: Runtime>(window: tauri::WebviewWindow<R>, backdrop: String) -> bool {
+    use tauri::window::{Effect, EffectsBuilder};
+    if !cfg!(windows) {
+        return false;
+    }
+    let effect = match backdrop.as_str() {
+        "acrylic" => Some(Effect::Acrylic),
+        "mica" => Some(Effect::Mica),
+        _ => None,
+    };
+    match effect.filter(|_| is_windows_11()) {
+        Some(effect) => window.set_effects(EffectsBuilder::new().effect(effect).build()).is_ok(),
+        None => {
+            let _ = window.set_effects(None);
+            false
+        }
+    }
+}
+
+fn is_windows_11() -> bool {
+    #[cfg(windows)]
+    return windows_version::OsVersion::current().build >= 22000;
+    #[cfg(not(windows))]
+    false
+}
+
 /// Changes the blur radius behind the window (settings preview, after saving). false if this macOS can't change it.
 #[tauri::command]
 pub fn set_window_blur<R: Runtime>(window: tauri::WebviewWindow<R>, radius: u32) -> bool {

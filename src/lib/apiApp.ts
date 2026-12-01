@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fileListWidth: 340,
   hiddenRefs: {},
   blurRadius: 24,
+  windowBackdrop: "acrylic",
   repoTabs: null,
   sidebarCollapsed: false,
   cloneFolder: "",

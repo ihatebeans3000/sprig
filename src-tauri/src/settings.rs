@@ -63,6 +63,8 @@ pub struct Settings {
     pub hidden_refs: BTreeMap<String, Vec<String>>,
     /// Blur radius behind macOS windows (px). 0 means no blur.
     pub blur_radius: u32,
+    /// Windows 11 window backdrop: acrylic (see-through, blurred), mica (tinted by the desktop) or solid.
+    pub window_backdrop: String,
     /// Open repository tabs (repository roots, in display order). None means never set yet (filled from recent repositories).
     pub repo_tabs: Option<Vec<String>>,
     /// Whether the sidebar is collapsed (⌘S).
@@ -109,6 +111,7 @@ impl Default for Settings {
             file_list_width: 340,
             hidden_refs: BTreeMap::new(),
             blur_radius: 24,
+            window_backdrop: "acrylic".into(),
             repo_tabs: None,
             sidebar_collapsed: false,
             clone_folder: String::new(),
