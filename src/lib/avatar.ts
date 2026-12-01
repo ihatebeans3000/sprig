@@ -46,30 +46,41 @@ function serverPicture(repo: string, name: string, email: string, oid: string): 
   return pending;
 }
 
-/** Already resolved picture URLs (null = no picture). Used directly on redraw so initials don't flash for the same person. */
-const known = new Map<string, string | null>();
+/** Already resolved picture URLs to try, best first (empty = none). Used directly on redraw so initials don't flash for the same person. */
+const known = new Map<string, string[]>();
 
 export const pictureKey = (repo: string, name: string, email: string, size: number) => `${repo}\n${name.normalize("NFC").trim()}\n${email}\n${size}`;
 
 /** undefined if never resolved. */
-export const knownPictureUrl = (key: string): string | null | undefined => known.get(key);
+export const knownPictureUrls = (key: string): string[] | undefined => known.get(key);
 
-export async function pictureUrl(repo: string, oid: string, name: string, email: string, size: number): Promise<string | null> {
-  const url = await findPictureUrl(repo, oid, name, email, size);
-  known.set(pictureKey(repo, name, email, size), url);
-  return url;
+export async function pictureUrls(repo: string, oid: string, name: string, email: string, size: number): Promise<string[]> {
+  const urls = await findPictureUrls(repo, oid, name, email, size);
+  known.set(pictureKey(repo, name, email, size), urls);
+  return urls;
 }
 
-/** Picture URL: repo remote → GitHub for GitHub noreply emails → Gravatar (404 if none → initials). */
-async function findPictureUrl(repo: string, oid: string, name: string, email: string, size: number): Promise<string | null> {
+/**
+ * Picture URLs to try in order; the page moves to the next one when a picture fails to load.
+ * Repo remote → the GitHub account of a GitHub noreply email → a real Gravatar picture (d=404: none gives 404)
+ * → GitHub by commit email, which answers with the account's picture or GitHub's generated pattern.
+ */
+async function findPictureUrls(repo: string, oid: string, name: string, email: string, size: number): Promise<string[]> {
   const fromServer = await serverPicture(repo, name.normalize("NFC").trim(), email, oid);
-  if (fromServer) return fromServer;
+  if (fromServer) return [fromServer];
   const e = email.trim().toLowerCase();
-  if (!e.includes("@")) return null;
-  const byId = /^(\d+)\+[^@]+@users\.noreply\.github\.com$/.exec(e);
-  if (byId) return `https://avatars.githubusercontent.com/u/${byId[1]}?s=${size}`;
-  const byLogin = /^([^@+]+)@users\.noreply\.github\.com$/.exec(e);
-  if (byLogin) return `https://github.com/${byLogin[1]}.png?size=${size}`;
+  if (!e.includes("@")) return [];
+  const noreply = githubNoreplyPicture(e, size);
+  if (noreply) return [noreply];
   const hash = await emailHash(e);
-  return hash ? `https://www.gravatar.com/avatar/${hash}?s=${size}&d=404` : null;
+  const gravatar = hash ? [`https://www.gravatar.com/avatar/${hash}?s=${size}&d=404`] : [];
+  return [...gravatar, `https://avatars.githubusercontent.com/u/e?email=${encodeURIComponent(e)}&s=${size}`];
+}
+
+/** GitHub noreply emails name the account (id+login or login). */
+function githubNoreplyPicture(email: string, size: number): string | null {
+  const byId = /^(\d+)\+[^@]+@users\.noreply\.github\.com$/.exec(email);
+  if (byId) return `https://avatars.githubusercontent.com/u/${byId[1]}?s=${size}`;
+  const byLogin = /^([^@+]+)@users\.noreply\.github\.com$/.exec(email);
+  return byLogin ? `https://github.com/${byLogin[1]}.png?size=${size}` : null;
 }

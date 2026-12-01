@@ -45,13 +45,13 @@ function KeychainNote({ helper }: { helper: string | null }) {
   return <p className="pref__help">Tokens stay in the system keychain through git's credential helper{helper ? ` (${helper})` : ""}, so git push and fetch use them too. Sprig keeps only the server and user name.</p>;
 }
 
-/** Author avatars: the picture registered on the repository's remote (then Gravatar), or initials only. */
+/** Author avatars: the picture registered on the repository's remote, then Gravatar, then GitHub by email; or initials only. */
 function AuthorPicturesRow() {
   const { settings, patch } = useSettingPatch();
   return (
-    <Row label="Show author pictures from" help="The picture registered on the repository's own remote: GitLab by author name, GitHub by the commit's account, using the tokens above. Then Gravatar. Initials only sends nothing.">
+    <Row label="Show author pictures from" help="The picture registered on the repository's own remote (GitLab by author name, GitHub by the commit's account, using the tokens above), then a Gravatar picture, then GitHub by commit email, which draws a pattern for people without a picture. Gravatar gets a hash of the email, GitHub the email itself. Initials only sends nothing.">
       <Select<Settings["authorPictures"]> value={settings.authorPictures} label="Author pictures" onChange={(authorPictures) => void patch({ authorPictures })}
-        options={[{ value: "gravatar", label: "Remote, then Gravatar" }, { value: "initials", label: "Initials only" }]} />
+        options={[{ value: "gravatar", label: "Remote, Gravatar, then GitHub" }, { value: "initials", label: "Initials only" }]} />
     </Row>
   );
 }

@@ -2,23 +2,25 @@
 import { useEffect, useState } from "react";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
-import { avatarColor, initialsOf, knownPictureUrl, missingPictures, pictureKey, pictureUrl } from "@/lib/avatar";
+import { avatarColor, initialsOf, knownPictureUrls, missingPictures, pictureKey, pictureUrls } from "@/lib/avatar";
 
-/** People already resolved get the picture from the first paint. Only new faces go initials → picture. */
+const NONE: string[] = [];
+
+/** People already resolved get the picture from the first paint. Only new faces go initials → picture. A picture that fails to load moves on to the next URL. */
 function usePicture(oid: string, name: string, email: string, size: number, isEnabled: boolean) {
   const { repo } = useRepo();
   const key = pictureKey(repo.root, name, email, size * 2);
-  const cached = knownPictureUrl(key);
-  const [late, setLate] = useState<{ key: string; url: string | null } | null>(null);
+  const cached = knownPictureUrls(key);
+  const [late, setLate] = useState<{ key: string; urls: string[] } | null>(null);
   const [, setMissing] = useState(0);
   useEffect(() => {
     if (!isEnabled || cached !== undefined) return;
     let isStale = false;
-    void pictureUrl(repo.root, oid, name, email, size * 2).then((url) => !isStale && setLate({ key, url }));
+    void pictureUrls(repo.root, oid, name, email, size * 2).then((urls) => !isStale && setLate({ key, urls }));
     return () => { isStale = true; };
   }, [key, cached, isEnabled, repo.root, oid, name, email, size]);
-  const found = !isEnabled ? null : cached !== undefined ? cached : late?.key === key ? late.url : null;
-  const url = found && !missingPictures.has(found) ? found : null;
+  const found = !isEnabled ? NONE : cached ?? (late?.key === key ? late.urls : NONE);
+  const url = found.find((u) => !missingPictures.has(u)) ?? null;
   const markMissing = () => { if (url) missingPictures.add(url); setMissing((n) => n + 1); };
   return { url, markMissing };
 }

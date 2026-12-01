@@ -2,6 +2,8 @@
 //! GitLab remotes look the user up by name (self-hosted GitLab has no public emails, so email lookup fails; only when exactly one matches),
 //! GitHub remotes ask for the account linked to the commit. Uses the token git uses for that host.
 //! Fetched avatars stay in the app cache folder for 7 days, misses for one day.
+//! GitLab answers people without a picture with a Gravatar URL that draws a generated pattern (d=identicon); only a
+//! real Gravatar picture is taken from it, so the page can go on to its next source (GitHub by email) for the rest.
 
 use crate::git::config::stored_token;
 use crate::settings::Account;
@@ -23,7 +25,8 @@ struct GitLabUser {
 }
 
 fn cache_key(name: &str, email: &str) -> String {
-    let digest = Sha256::digest(format!("{}\n{}", name.trim(), email.trim().to_lowercase()).as_bytes());
+    // v2: entries from before GitLab's generated Gravatar patterns were skipped are not reused.
+    let digest = Sha256::digest(format!("v2\n{}\n{}", name.trim(), email.trim().to_lowercase()).as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -137,10 +140,22 @@ fn github_repo(url: &str) -> Option<(String, String)> {
     Some((parts.next()?.to_string(), parts.next()?.to_string()))
 }
 
+/// A Gravatar URL asks for the real picture only (d=404: missing gives 404, not a generated pattern); others are unchanged.
+fn real_picture_only(url: &str) -> String {
+    let (base, query) = url.split_once('?').unwrap_or((url, ""));
+    let host = base.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("");
+    if !(host == "gravatar.com" || host.ends_with(".gravatar.com")) {
+        return url.to_string();
+    }
+    let mut params: Vec<&str> = query.split('&').filter(|p| !p.is_empty() && !p.starts_with("d=") && !p.starts_with("default=")).collect();
+    params.push("d=404");
+    format!("{base}?{}", params.join("&"))
+}
+
 fn fetch_gitlab(agent: &ureq::Agent, home: &Path, host: &str, name: &str) -> Option<Vec<u8>> {
     let token = stored_token(home, host)?;
     let url = find_avatar_url(agent, host, &token, name)?;
-    download(agent, host, &token, &url)
+    download(agent, host, &token, &real_picture_only(&url))
 }
 
 /// Avatar of the account GitHub links as this commit's author. Uses the token if any (rate limit), otherwise asks anonymously.
@@ -182,6 +197,16 @@ pub fn lookup(cache_dir: &Path, home: &Path, sources: &[Source], name: &str, ema
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gravatar_urls_ask_for_the_real_picture_only() {
+        assert_eq!(real_picture_only("https://secure.gravatar.com/avatar/abc?s=80&d=identicon"), "https://secure.gravatar.com/avatar/abc?s=80&d=404");
+        assert_eq!(real_picture_only("https://www.gravatar.com/avatar/abc?default=retro"), "https://www.gravatar.com/avatar/abc?d=404");
+        assert_eq!(real_picture_only("https://gravatar.com/avatar/abc"), "https://gravatar.com/avatar/abc?d=404");
+        let uploaded = "https://gitlab.example.com/uploads/-/system/user/avatar/7/me.png?width=64";
+        assert_eq!(real_picture_only(uploaded), uploaded, "pictures uploaded to GitLab are kept as they are");
+        assert_eq!(real_picture_only("https://evil.example/gravatar.com/x?d=identicon"), "https://evil.example/gravatar.com/x?d=identicon");
+    }
 
     #[test]
     fn only_the_repository_remotes_are_sources_in_order() {
