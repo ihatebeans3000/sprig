@@ -60,7 +60,9 @@
 .commit:hover { background: var(--bg-hover); --graph-bg: var(--graph-hover-bg); }
 .commit--selected, .commit--selected:hover { background: var(--bg-raised); --graph-bg: var(--bg-raised); }
 .graph { display: block; overflow: visible; filter: var(--graph-filter, none); }
-.commit__subject { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; min-width: 0; }
+.commit__subject { display: flex; align-items: baseline; gap: 6px; overflow: hidden; white-space: nowrap; min-width: 0; }
+/* The checked-out commit's message is bold */
+.commit--head .commit__text { font-weight: 600; }
 .commit__text { overflow: hidden; text-overflow: ellipsis; }
 .commit__author, .commit__date { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .commit__author { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -80,7 +82,10 @@
 .meta__author { display: flex; align-items: center; gap: 8px; }
 .commit__oid { font-family: var(--mono); font-size: 11px; color: var(--text-3); text-align: right; }
 
-/* Branch and tag labels: current branch (check), local, remote (hosting logo slot), tag */
+/* Branch and tag labels: [icon cell | name]. The icon cell is filled with the ref's color so labels stand out from the
+   commit text: local branches and worktrees in the lane color, the checked-out one also outlined and bold; remotes keep a
+   neutral cell (the hosting logo shows in its own colors) and a quieter name; tags are neutral. The name sits on the
+   commit text's baseline (.commit__subject aligns by baseline). */
 .ref {
   flex: none;
   display: inline-flex;
@@ -96,9 +101,10 @@
   /* Color is the graph lane color of the commit (--row-lane on the row). In light themes it is darkened like the graph so it stays visible on white */
   --lane: var(--row-lane, var(--accent));
   --chip-ink: var(--lane);
-  --chip-fill: color-mix(in srgb, var(--chip-ink) 8%, transparent);
-  --chip-line: color-mix(in srgb, var(--chip-ink) 42%, transparent);
-  --chip-cell: color-mix(in srgb, var(--chip-ink) 16%, transparent);
+  --chip-fill: color-mix(in srgb, var(--chip-ink) 10%, transparent);
+  --chip-line: color-mix(in srgb, var(--chip-ink) 55%, transparent);
+  --chip-cell: var(--chip-ink);
+  --chip-mark: var(--solid-bg-deep);
 }
 .is-light .ref { --chip-ink: color-mix(in srgb, var(--lane) 64%, #000); }
 .ref__logo {
@@ -109,19 +115,23 @@
   width: 20px;
   background: var(--chip-cell);
   border-right: 1px solid var(--chip-line);
-  color: var(--chip-ink);
+  color: var(--chip-mark);
 }
 .ref__logo .provider, .ref__logo .icon { display: block; margin: 0; }
 .ref__logo .icon { stroke-width: 2.1; }
-.ref__name { display: block; min-width: 0; padding: 0 7px 0 6px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Checked-out ref (current branch or detached HEAD): stronger border in the same lane color, filled check slot, bold name */
-.ref--head, .ref--detached { --chip-fill: color-mix(in srgb, var(--chip-ink) 14%, transparent); --chip-line: var(--chip-ink); font-weight: 600; }
-.ref--head .ref__logo, .ref--detached .ref__logo { background: var(--chip-ink); border-right-color: var(--chip-ink); color: var(--solid-bg-deep); }
+.ref__name { display: block; align-self: baseline; min-width: 0; padding: 0 7px 0 6px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Checked-out ref (current branch or detached HEAD): outlined in its color, a stronger fill, bold name */
+.ref--head, .ref--detached { --chip-fill: color-mix(in srgb, var(--chip-ink) 20%, transparent); --chip-line: var(--chip-ink); font-weight: 650; }
 .ref--head .icon, .ref--detached .icon { stroke-width: 2.8; }
 /* A detached HEAD uses the warning (modified) color regardless of lane */
 .ref--detached { --lane: var(--st-modified); }
-/* Remotes: only the icon slot is neutral so the hosting logo shows in its own colors */
-.ref--remote { --chip-cell: color-mix(in srgb, var(--text) 14%, var(--solid-bg-deep, #0a110d)); }
+/* Remotes: a neutral cell so the hosting logo shows in its own colors, a fainter outline and a quieter name */
+.ref--remote {
+  --chip-cell: color-mix(in srgb, var(--text) 14%, var(--solid-bg-deep, #0a110d));
+  --chip-mark: var(--text);
+  --chip-line: color-mix(in srgb, var(--chip-ink) 40%, transparent);
+  color: var(--text-2);
+}
 /* Tags are neutral regardless of lane */
 .ref--tag { --lane: var(--text-3); }
 

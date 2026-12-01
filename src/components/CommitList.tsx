@@ -140,7 +140,7 @@ function CommitRow({ commit, index, top, height, graph, isSelected, actions }: C
   const isHead = data.status?.head.oid === commit.oid;
   const lane = laneColor(look, graph.rows[index].color);
   return (
-    <div className={isSelected ? "commit commit--selected" : "commit"}
+    <div className={["commit", isSelected && "commit--selected", isHead && "commit--head"].filter(Boolean).join(" ")}
       style={{ top, height, gridTemplateColumns: `${graphW}px minmax(0,1fr) 150px 124px 56px`, "--row-lane": lane } as React.CSSProperties}
       onClick={(e) => actions.click(commit, e)} onDoubleClick={() => void checkoutHere(commit)} onContextMenu={(e) => actions.menu(e, commit)}>
       <GraphCell row={graph.rows[index]} width={graphW} height={height} isHead={isHead} look={look} />
