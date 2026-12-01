@@ -229,6 +229,8 @@ export interface Settings {
   graphThickness: "thin" | "regular" | "bold";
   /** Spacing between commit graph lanes (px). */
   graphLaneGap: number;
+  /** History order: date (time order, branches interleave) or topo (each branch's commits together). */
+  graphOrder: "date" | "topo";
   /** URL that #123 in commit messages opens; the number goes in {id}. Empty: automatic for GitHub remotes only. */
   issueUrl: string;
   syntaxHighlight: boolean;

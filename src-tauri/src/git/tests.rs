@@ -339,11 +339,40 @@ fn hidden_branches_are_left_out_of_all_branches() {
     commit_all(&dir, "on hidden");
     sh(&dir, &["checkout", "-q", "main"]);
     let subjects = |hidden: &[String]| -> Vec<String> {
-        log::read_hiding(&dir, 0, 50, true, None, None, hidden).unwrap().into_iter().map(|c| c.subject).collect()
+        log::read_hiding(&dir, 0, 50, true, None, None, hidden, false).unwrap().into_iter().map(|c| c.subject).collect()
     };
     assert!(subjects(&[]).contains(&"on hidden".to_string()));
     let hidden = subjects(&["refs/heads/tmp/*".to_string()]);
     assert!(!hidden.contains(&"on hidden".to_string()) && hidden.contains(&"on keep".to_string()));
     let exact = subjects(&["refs/heads/keep".to_string(), "--all".to_string()]);
     assert!(!exact.contains(&"on keep".to_string()), "invalid patterns are ignored, valid ones still apply");
+}
+
+#[test]
+fn date_order_interleaves_branches_and_topo_order_keeps_them_together() {
+    isolate_env();
+    use std::process::Command;
+    let (_tmp, dir) = new_repo();
+    let commit_at = |msg: &str, secs: u64| {
+        write(&dir, "f.txt", msg);
+        let ok = Command::new("git").current_dir(&dir).args(["commit", "-qam", msg])
+            .env("GIT_AUTHOR_DATE", format!("@{secs} +0000")).env("GIT_COMMITTER_DATE", format!("@{secs} +0000"))
+            .status().unwrap().success();
+        assert!(ok, "commit {msg}");
+    };
+    write(&dir, "f.txt", "base");
+    sh(&dir, &["add", "-A"]);
+    commit_at("base", 1_000);
+    sh(&dir, &["switch", "-q", "-c", "side"]);
+    commit_at("side 1", 2_000);
+    sh(&dir, &["switch", "-q", "main"]);
+    commit_at("main 1", 3_000);
+    sh(&dir, &["switch", "-q", "side"]);
+    commit_at("side 2", 4_000);
+    let subjects = |topo: bool| log::read_hiding(&dir, 0, 50, true, None, None, &[], topo).unwrap().into_iter().map(|c| c.subject).collect::<Vec<_>>();
+    assert_eq!(subjects(false), ["side 2", "main 1", "side 1", "base"], "by time");
+    let topo = subjects(true);
+    let (s1, s2) = (topo.iter().position(|s| s == "side 1").unwrap(), topo.iter().position(|s| s == "side 2").unwrap());
+    assert_eq!(s1, s2 + 1, "the side branch's commits stay together: {topo:?}");
+    assert_eq!(topo.last().map(String::as_str), Some("base"));
 }

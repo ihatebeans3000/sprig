@@ -11,8 +11,9 @@ export const api = {
   fetchStatus: (repo: string) => runSafely(() => invoke<Status>("status", { repo })),
   fetchDiff: (repo: string, path: string, origPath: string | null, source: DiffSource, options: DiffOptions) =>
     runSafely(() => invoke<FileDiff>("diff_file", { repo, path, origPath, source, options })),
-  fetchLog: (repo: string, skip: number, limit: number, target: HistoryTarget, hidden: string[] = []) =>
-    runSafely(() => invoke<Commit[]>("log", { repo, skip, limit, all: target.all, rev: target.rev, path: target.path, hidden })),
+  /** topo: each branch's commits kept together (--topo-order); otherwise time order (--date-order). */
+  fetchLog: (repo: string, skip: number, limit: number, target: HistoryTarget, hidden: string[] = [], topo = false) =>
+    runSafely(() => invoke<Commit[]>("log", { repo, skip, limit, all: target.all, rev: target.rev, path: target.path, hidden, topo })),
   fetchBranches: (repo: string) => runSafely(() => invoke<Branch[]>("branches", { repo })),
   fetchCommitFiles: (repo: string, oid: string) => runSafely(() => invoke<FileChange[]>("commit_files", { repo, oid })),
   fetchCommitDiff: (repo: string, oid: string, file: FileChange, options: DiffOptions) =>

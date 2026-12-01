@@ -20,7 +20,8 @@ import type { Commit, HistoryTarget } from "@/lib/types";
 function useHistoryState() {
   const { repo, historyKey, historyTarget, setHistoryTarget, notifyError } = useRepo();
   const hidden = useHiddenRefs();
-  const { commits, isDone, loadNextPage } = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list);
+  const isTopo = useSettings().settings.graphOrder === "topo";
+  const { commits, isDone, loadNextPage } = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list, isTopo);
   const graph = useMemo(() => layoutGraph(commits), [commits]);
   const filter = useCommitFilter(commits, graph, isDone, loadNextPage);
   // While filtering, Shift ranges stay within visible commits (so hidden commits never become cherry-pick/revert targets)

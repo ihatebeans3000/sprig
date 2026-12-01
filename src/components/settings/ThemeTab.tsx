@@ -12,7 +12,7 @@ import type { Settings } from "@/lib/types";
 const THEME_KEYS = [
   "theme", "colorOverrides", "uiFont", "monoFont", "fontSize", "codeFontSize", "tabSize",
   "density", "cornerRadius", "sidebarWidth", "chromeOpacity", "contentOpacity", "authorPictures",
-  "graphPalette", "graphStyle", "graphThickness", "graphLaneGap", "blurRadius",
+  "graphPalette", "graphStyle", "graphThickness", "graphLaneGap", "graphOrder", "blurRadius",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** Preview (applied to the document only) and save. Saving updates settings and the same theme is applied again. */

@@ -57,6 +57,18 @@ function LaneSpacingRow({ value, onPreview, onSave }: { value: number; onPreview
   );
 }
 
+const WEIGHTS: { value: Settings["graphThickness"]; label: string }[] = [{ value: "thin", label: "Thin" }, { value: "regular", label: "Regular" }, { value: "bold", label: "Bold" }];
+
+/** History order, as git log sorts it. */
+function OrderRow({ edit }: { edit: ThemeEdit }) {
+  return (
+    <Row label="Commit order" help="Date lists commits by time, so branches interleave. Topology keeps each branch's commits together, with fewer crossing lines; it reads the whole history first, so a very large repository opens a little slower.">
+      <Select<Settings["graphOrder"]> value={edit.settings.graphOrder} label="Commit order" onChange={(graphOrder) => edit.save({ graphOrder })}
+        options={[{ value: "date", label: "Date" }, { value: "topo", label: "Topology" }]} />
+    </Row>
+  );
+}
+
 export function GraphRows({ edit }: { edit: ThemeEdit }) {
   const { settings: s, save } = edit;
   const [laneGap, setLaneGap] = useLaneGapDraft(s.graphLaneGap);
@@ -68,10 +80,10 @@ export function GraphRows({ edit }: { edit: ThemeEdit }) {
           <Select<Settings["graphStyle"]> value={s.graphStyle} label="Line shape" options={GRAPH_STYLES} onChange={(graphStyle) => save({ graphStyle })} />
         </Row>
         <Row label="Line weight">
-          <Select<Settings["graphThickness"]> value={s.graphThickness} label="Line weight" onChange={(graphThickness) => save({ graphThickness })}
-            options={[{ value: "thin", label: "Thin" }, { value: "regular", label: "Regular" }, { value: "bold", label: "Bold" }]} />
+          <Select<Settings["graphThickness"]> value={s.graphThickness} label="Line weight" options={WEIGHTS} onChange={(graphThickness) => save({ graphThickness })} />
         </Row>
         <LaneSpacingRow value={s.graphLaneGap} onPreview={setLaneGap} onSave={(graphLaneGap) => save({ graphLaneGap })} />
+        <OrderRow edit={edit} />
       </div>
       <GraphPreview settings={s} laneGap={laneGap} />
     </div>

@@ -51,6 +51,8 @@ pub struct Settings {
     pub graph_thickness: String,
     /// Gap between commit graph lanes (px).
     pub graph_lane_gap: u32,
+    /// History order: "date" (time order, branches interleave) or "topo" (each branch's commits kept together).
+    pub graph_order: String,
     /// Link URL for #123 in commit messages. {id} becomes the number (e.g. https://redmine.example.com/issues/{id}).
     pub issue_url: String,
     /// Diff syntax highlighting.
@@ -105,6 +107,7 @@ impl Default for Settings {
             graph_style: "curved".into(),
             graph_thickness: "regular".into(),
             graph_lane_gap: 14,
+            graph_order: "date".into(),
             issue_url: String::new(),
             syntax_highlight: true,
             history_split: 40,

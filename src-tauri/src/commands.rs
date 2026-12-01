@@ -67,10 +67,11 @@ pub async fn log(
     rev: Option<String>,
     path: Option<String>,
     hidden: Option<Vec<String>>,
+    topo: Option<bool>,
 ) -> GitResult<Vec<Commit>> {
     blocking(move || {
         let hidden = hidden.unwrap_or_default();
-        git::log::read_hiding(Path::new(&repo), skip, limit.min(1000), all, rev.as_deref(), path.as_deref(), &hidden)
+        git::log::read_hiding(Path::new(&repo), skip, limit.min(1000), all, rev.as_deref(), path.as_deref(), &hidden, topo.unwrap_or(false))
     })
     .await
 }

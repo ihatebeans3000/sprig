@@ -55,7 +55,7 @@ pub fn read_path(
     rev: Option<&str>,
     path: Option<&str>,
 ) -> GitResult<Vec<Commit>> {
-    read_hiding(repo, skip, limit, all, rev, path, &[])
+    read_hiding(repo, skip, limit, all, rev, path, &[], false)
 }
 
 /// When showing all branches, leaves out hidden refs (patterns like refs/heads/x, refs/remotes/origin/feature/*) (--exclude).
@@ -67,6 +67,7 @@ pub fn read_hiding(
     rev: Option<&str>,
     path: Option<&str>,
     hidden: &[String],
+    topo: bool,
 ) -> GitResult<Vec<Commit>> {
     let excludes: Vec<String> = hidden
         .iter()
@@ -75,7 +76,9 @@ pub fn read_hiding(
         .collect();
     let skip_arg = format!("--skip={skip}");
     let limit_arg = format!("--max-count={limit}");
-    let mut args = vec!["log", "--no-show-signature", "--decorate=full", "--date-order", FORMAT, &skip_arg, &limit_arg];
+    // --date-order: commit time, branches interleave. --topo-order: each branch's commits together (fewer crossing lines).
+    let order = if topo { "--topo-order" } else { "--date-order" };
+    let mut args = vec!["log", "--no-show-signature", "--decorate=full", order, FORMAT, &skip_arg, &limit_arg];
     if let Some(r) = rev.filter(|r| !r.trim().is_empty()) {
         // Keep ref names from being parsed as options.
         args.extend(["--end-of-options", r]);

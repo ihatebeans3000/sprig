@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   graphStyle: "curved",
   graphThickness: "regular",
   graphLaneGap: 14,
+  graphOrder: "date",
   issueUrl: "",
   syntaxHighlight: true,
   historySplit: 40,
