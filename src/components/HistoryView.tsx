@@ -1,5 +1,5 @@
 // Commit history: list with the graph on top, commit detail below when selected.
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { SelectionDetail } from "@/components/commit/CommitDetail";
 import { CommitFilterBar, useCommitFilter } from "@/components/CommitFilter";
 import { CommitList, type RowActions } from "@/components/CommitList";
@@ -13,6 +13,7 @@ import { useCommitSelection } from "@/hooks/useCommitSelection";
 import { useHistorySplit } from "@/hooks/useHistorySplit";
 import { useHiddenRefs } from "@/hooks/useHiddenRefs";
 import { layoutGraph } from "@/lib/graph";
+import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
 import type { Commit, HistoryTarget } from "@/lib/types";
 
 /** History (page loading), graph, selected commit, parent/child navigation. */
@@ -53,12 +54,29 @@ function DetailPane({ selection, commits, onJump }: { selection: SelectionState;
   return <SelectionDetail picked={picked} childOidsOf={(oid) => childrenOf(commits, oid)} onJump={onJump} onClose={() => selection.select(null)} />;
 }
 
+/** Esc closes the commit detail, unless focus is in a text field or editor, or a dialog, menu or the palette takes Esc. */
+function useEscapeToClose(isOpen: boolean, close: () => void) {
+  const latest = useRef(close);
+  useLayoutEffect(() => { latest.current = close; });
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !isPlainKey(e) || !isAppKeyTarget(e)) return;
+      e.preventDefault();
+      latest.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen]);
+}
+
 export function HistoryView() {
   const { historyTarget, setHistoryTarget, commits, isDone, loadNextPage, selection, jumpTo, filter } = useHistoryState();
   const rowActions = useRowActions(selection);
   const splitBox = useRef<HTMLDivElement>(null);
   const split = useHistorySplit(splitBox);
   const isOpen = !!selection.primary || selection.picked.length > 1;
+  useEscapeToClose(isOpen, () => selection.select(null));
   return (
     <div className="historyview">
       <HistoryBar target={historyTarget} onChange={setHistoryTarget}><CommitFilterBar filter={filter} /></HistoryBar>
