@@ -4,6 +4,7 @@ import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
 import type { DetailSource } from "@/hooks/useDetailSnapshot";
 import { api } from "@/lib/api";
+import { commitSides } from "@/lib/images";
 import type { Commit, CommitDetails, DiffOptions, FileStat } from "@/lib/types";
 
 /** Empty tree to diff a root commit (no parent) against. */
@@ -28,6 +29,7 @@ function commitSource(root: string, commit: Commit, options: DiffOptions): Detai
       return { meta: { kind: "one", commit, details: d.success ? d.data : null }, files: f.success ? f.data : [] };
     },
     loadDiff: (file) => api.fetchCommitDiff(root, commit.oid, file, options),
+    imageSides: (file, diff) => commitSides(file.path, file.origPath, commit.parents[0] ?? null, commit.oid, diff),
   };
 }
 
@@ -40,6 +42,7 @@ function rangeSource(root: string, picked: Commit[], options: DiffOptions): Deta
       return { meta: { kind: "many", picked, stats: s.success ? s.data : [] }, files: f.success ? f.data : [] };
     },
     loadDiff: (file) => api.fetchRangeDiff(root, from, to, file, options),
+    imageSides: (file, diff) => commitSides(file.path, file.origPath, from === EMPTY_TREE ? null : from, to, diff),
   };
 }
 

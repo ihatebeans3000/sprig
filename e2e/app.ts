@@ -81,6 +81,7 @@ export class App {
   async shot(name: string) {
     await this.page.mouse.move(1, 1);
     await expectFontsLoaded(this.page);
+    await this.page.waitForFunction(() => [...document.images].every((i) => i.complete));
     await expect(this.page).toHaveScreenshot(`${name}.png`);
   }
 }

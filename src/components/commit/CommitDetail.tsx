@@ -17,7 +17,8 @@ import type { Commit, FileChange } from "@/lib/types";
 function SnapshotDiff<M>({ snap, describe }: { snap: DetailSnapshot<M> | null; describe: (file: FileChange) => string }) {
   if (!snap) return <DiffView header={null} state={{ phase: "loading" }} />;
   if (!snap.picked) return <div className="empty-state" />;
-  return <DiffView header={<DiffHeader path={snap.picked.path} meta={describe(snap.picked)} />} state={snap.diff} scrollKey={`${snap.key}\0${snap.picked.path}`} />;
+  const picked = snap.picked;
+  return <DiffView header={<DiffHeader path={picked.path} meta={describe(picked)} />} state={snap.diff} scrollKey={`${snap.key}\0${picked.path}`} images={(d) => snap.imageSides(picked, d)} />;
 }
 
 interface SelectionDetailProps {

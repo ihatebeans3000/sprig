@@ -1,9 +1,11 @@
 // Shared diff renderer. Used by the changes view and commit detail.
 // Syntax colors usually arrive pre-highlighted with the diff (painted). Otherwise draws plain text first and overlays the highlight when it arrives.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DiffImage } from "@/components/DiffImage";
 import { usePaint } from "@/hooks/useDiff";
 import type { LineAt, LineSelection } from "@/hooks/useLineSelection";
 import { highlightDiff, type LineTokens } from "@/lib/highlight";
+import { isImagePath, isSvgPath, type ImageSides } from "@/lib/images";
 import type { ThemeKind } from "@/lib/themePresets";
 import { hunkEmphasis, type Range } from "@/lib/wordDiff";
 import type { DiffLine, FileDiff, Hunk, HunkAction } from "@/lib/types";
@@ -37,9 +39,11 @@ interface DiffViewProps {
   lines?: LineSelection;
   /** Floats over the diff (the picked-lines actions place themselves next to the picked rows). */
   floating?: ReactNode;
+  /** For image files (by extension): which versions to show as pictures, from the loaded diff. */
+  images?: (diff: FileDiff) => ImageSides;
 }
 
-export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, lines, floating }: DiffViewProps) {
+export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, lines, floating, images }: DiffViewProps) {
   const body = useRef<HTMLDivElement>(null);
   const key = scrollKey ?? (state.phase === "ready" ? state.diff.path : state.phase);
   useLayoutEffect(() => { if (body.current) body.current.scrollTop = 0; }, [key]);
@@ -48,7 +52,7 @@ export function DiffView({ header, state, hunkButtons, onHunkAction, scrollKey, 
       <div className="diff__head">{header}</div>
       <div className="diff__body" ref={body}>
         {state.phase === "failed" && <p className="diff__notice">{state.error}</p>}
-        {state.phase === "ready" && <DiffBody diff={state.diff} painted={state.painted} hunkButtons={hunkButtons} onHunkAction={onHunkAction} lines={lines} />}
+        {state.phase === "ready" && <ReadyBody diff={state.diff} painted={state.painted} hunkButtons={hunkButtons} onHunkAction={onHunkAction} lines={lines} images={images} />}
       </div>
       {floating}
     </div>
@@ -71,7 +75,14 @@ function useHighlight(diff: FileDiff, painted: Painted | undefined): LineTokens[
   return late && late.diff === diff && late.kind === kind ? late.tokens : null;
 }
 
-type DiffBodyProps = Omit<DiffViewProps, "header" | "state" | "scrollKey" | "floating"> & { diff: FileDiff; painted?: Painted };
+type DiffBodyProps = Omit<DiffViewProps, "header" | "state" | "scrollKey" | "floating" | "images"> & { diff: FileDiff; painted?: Painted };
+
+/** The text diff, or for an image file its pictures (an SVG can switch between both). */
+function ReadyBody({ images, ...props }: DiffBodyProps & { images?: (diff: FileDiff) => ImageSides }) {
+  const text = <DiffBody {...props} />;
+  if (!images || !isImagePath(props.diff.path)) return text;
+  return <DiffImage key={props.diff.path} sides={images(props.diff)} isSvg={isSvgPath(props.diff.path)} text={text} />;
+}
 
 function DiffBody({ diff, painted, hunkButtons, onHunkAction, lines }: DiffBodyProps) {
   const tokens = useHighlight(diff, painted);

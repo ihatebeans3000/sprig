@@ -6,7 +6,8 @@ import type { JumpTarget } from "@/components/files/CodeEditor";
 import type { TermHighlight } from "@/lib/editorTerm";
 import { confirmLeave } from "@/lib/unsavedGuard";
 
-export type FileTab = "content" | "history" | "blame";
+/** preview: an SVG drawn as a picture (Files view offers it for .svg only). */
+export type FileTab = "content" | "history" | "blame" | "preview";
 
 interface FilesValue {
   /** null = working tree; otherwise that commit (read-only). */

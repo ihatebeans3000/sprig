@@ -5,6 +5,7 @@ import { DEMO_COMMITS, DEMO_TAGS, makeDemoBranches } from "@/dev/demoHistory";
 import { fileHandlers } from "@/dev/mockFiles";
 import { conflictFileFor, recoverHandlers, withMockConflict } from "@/dev/mockRecover";
 import { switchHandlers } from "@/dev/mockSwitch";
+import { imageDiffFor, imageHandlers } from "@/dev/mockImages";
 import { signInHandlers } from "@/dev/mockSignIn";
 import {
   demoAccounts, demoCommitFiles, demoDiff, demoRecent, demoRepo, demoSettings, demoStashes, demoStatus, demoTracked,
@@ -133,9 +134,9 @@ function delayed(cmd: string, answer: () => unknown): unknown {
 export function installMockBackend() {
   mockIPC((cmd, payload) => {
     const args = (payload ?? {}) as Args;
-    const conflict = cmd === "read_file" ? conflictFileFor(args) : undefined;
+    const conflict = cmd === "read_file" ? conflictFileFor(args) : cmd === "diff_file" ? imageDiffFor(args) : undefined;
     if (conflict) return conflict;
-    const handle = switchHandlers[cmd] ?? recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
+    const handle = imageHandlers[cmd] ?? switchHandlers[cmd] ?? recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
     if (handle) return delayed(cmd, () => handle(args));
     if (SILENT.includes(cmd)) return null;
     throw new Error(`mock: unknown command ${cmd}`);

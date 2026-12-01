@@ -1,0 +1,15 @@
+/* Image preview: the picture at its natural size (scaled down to fit) on a checkerboard, with size below. */
+.imgview { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.imgview__frame {
+  display: inline-flex; max-width: 100%; padding: 1px; border: 1px solid var(--hair-strong); border-radius: 4px;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--text) 9%, transparent) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px;
+}
+/* An SVG without width/height can report 0 x 0, so it gets a minimum box. */
+.imgview__img { display: block; max-width: 100%; max-height: 60vh; min-width: 16px; min-height: 16px; object-fit: contain; }
+.imgview__meta { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.imgview__notice { margin: 0; padding: 16px; color: var(--text-3); font-family: var(--ui); font-size: 13px; text-align: center; }
+.imgdiff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px; }
+.imgdiff__col { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.imgdiff__label { align-self: stretch; padding-bottom: 6px; border-bottom: 1px solid var(--hair); color: var(--text-2); font-family: var(--ui); font-size: 12px; font-weight: 600; }
+.imgtoggle { display: flex; gap: 2px; padding: 8px 12px 0; }
+.filepane__image { padding: 24px 16px; overflow: auto; }

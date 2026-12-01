@@ -6,16 +6,18 @@ import { useSettings } from "@/context/SettingsContext";
 import { Icon } from "@/components/Icon";
 import { appApi } from "@/lib/apiApp";
 import { labelOfKind, shortenOid } from "@/lib/format";
+import { isSvgPath } from "@/lib/images";
 import { keyLabel } from "@/lib/shortcuts";
 import type { FileContent } from "@/lib/types";
 
 const TABS: { id: FileTab; label: string }[] = [{ id: "content", label: "Content" }, { id: "history", label: "History" }, { id: "blame", label: "Blame" }];
+const SVG_TABS: { id: FileTab; label: string }[] = [{ id: "content", label: "Content" }, { id: "preview", label: "Preview" }, ...TABS.slice(1)];
 
-function TabSwitch() {
+function TabSwitch({ path }: { path: string }) {
   const { tab, setTab } = useFiles();
   return (
     <div className="segs" role="tablist" aria-label="File view">
-      {TABS.map((t) => (
+      {(isSvgPath(path) ? SVG_TABS : TABS).map((t) => (
         <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "seg seg--active" : "seg"} onClick={() => setTab(t.id)}>{t.label}</button>
       ))}
     </div>
@@ -72,7 +74,7 @@ export function FileHeader({ path, label, rev, content, isDirty, onSave }: FileH
       {rev && <span className="filebar__rev">at {shortenOid(rev)} <button className="link-btn" onClick={() => browseAt(null)}>Back to working tree</button></span>}
       {isDirty && <span className="filebar__dirty">Edited</span>}
       <span className="filebar__gap" />
-      {!label && <TabSwitch />}
+      {!label && <TabSwitch path={path} />}
       {canSave && <button className="btn btn--small btn--primary" disabled={!isDirty} onClick={onSave}>Save <kbd className="kbd kbd--on-primary">{keyLabel("toggle_sidebar")}</kbd></button>}
       {!rev && !label && <OpenInEditor path={path} />}
     </div>

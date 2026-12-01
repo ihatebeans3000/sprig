@@ -10,6 +10,8 @@ import { CodeEditor, type EditorHandle } from "@/components/files/CodeEditor";
 import { FileHeader } from "@/components/files/FileHeader";
 import { FileHistory } from "@/components/files/FileHistory";
 import { UnreadableFile } from "@/components/files/UnreadableFile";
+import { ImageView } from "@/components/ImagePreview";
+import { isImagePath, isSvgPath, type ImageSide } from "@/lib/images";
 import { useDialogs } from "@/context/DialogContext";
 import { useCommandHandlers } from "@/context/ShortcutContext";
 import { useFiles } from "@/context/FilesContext";
@@ -91,8 +93,7 @@ function FilePane({ path, rev }: { path: string; rev: string | null }) {
   const { tab: picked, setTab } = useFiles();
   const { isDirty, setDirty, editor, file, docKey, save } = useFilePane(path, rev);
   useCommandHandlers({ find_in_file: () => { setTab("content"); window.setTimeout(() => editor.current?.openFind(), 0); } });
-  const label = file.shown?.label ?? null;
-  const tab = label ? "content" : picked;
+  const label = file.shown?.label ?? null, tab = label || (picked === "preview" && !isSvgPath(path)) ? "content" : picked;
   return (
     <section className="filepane">
       <FileHeader path={file.shown?.path ?? path} label={label} rev={rev} content={file.shown?.content ?? null} isDirty={isDirty} onSave={() => void save()} />
@@ -103,9 +104,16 @@ function FilePane({ path, rev }: { path: string; rev: string | null }) {
         </div>
         {tab === "history" && <FileHistory path={path} rev={rev} />}
         {tab === "blame" && <BlameView shown={file.shown} />}
+        {tab === "preview" && <ImagePane path={path} rev={rev} />}
       </div>
     </section>
   );
+}
+
+/** An image file drawn as a picture: in the working tree, or at the commit being browsed. */
+function ImagePane({ path, rev }: { path: string; rev: string | null }) {
+  const side: ImageSide = { path, at: rev ? { kind: "commit", rev } : { kind: "worktree" } };
+  return <div className="filepane__image"><ImageView side={side} /></div>;
 }
 
 interface ContentBodyProps {
@@ -122,6 +130,7 @@ function ContentBody({ file, docKey, editor, onDirty, onSave }: ContentBodyProps
   if (file.error) return <p className="diff__notice">{file.error}</p>;
   if (!file.shown) return file.isLoading ? <p className="diff__notice">Reading…</p> : null;
   const { content, path, rev } = file.shown;
+  if (content.text === null && isImagePath(path) && (content.reason === "binary" || content.reason === "too-large")) return <ImagePane path={path} rev={rev} />;
   if (content.text === null) return <UnreadableFile path={path} content={content} />;
   return (
     <>

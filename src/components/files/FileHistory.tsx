@@ -10,6 +10,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { useDiffLoader } from "@/hooks/useDiff";
 import { api } from "@/lib/api";
 import { formatRelativeTime, shortenOid } from "@/lib/format";
+import { commitSides } from "@/lib/images";
 import type { Result } from "@/lib/result";
 import type { Commit, FileDiff } from "@/lib/types";
 
@@ -52,7 +53,8 @@ export function FileHistory({ path, rev }: { path: string; rev: string | null })
   return (
     <div className="filehist">
       <FileCommitList commits={state.commits} picked={shownPick} onPick={setPicked} path={path} />
-      {tag ? <DiffView header={<DiffHeader path={path} meta={`${shortenOid(tag.oid)} · ${tag.subject}`} />} state={diff} scrollKey={`${tag.oid}\0${path}`} /> : <div className="empty-state" />}
+      {tag ? <DiffView header={<DiffHeader path={path} meta={`${shortenOid(tag.oid)} · ${tag.subject}`} />} state={diff} scrollKey={`${tag.oid}\0${path}`}
+        images={(d) => commitSides(path, null, tag.parents[0] ?? null, tag.oid, d)} /> : <div className="empty-state" />}
     </div>
   );
 }

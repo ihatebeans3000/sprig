@@ -15,6 +15,7 @@ import { useRestore } from "@/hooks/useRecover";
 import { api } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
 import { labelOfKind } from "@/lib/format";
+import { changesSides } from "@/lib/images";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
 import { IS_MAC } from "@/lib/shortcuts";
 import type { FileDiff, FileSelection, HunkAction } from "@/lib/types";
@@ -55,7 +56,7 @@ export function DiffPanel({ selection, selectedCount = 1 }: { selection: FileSel
     <DiffView
       header={<DiffHeader path={shown.file.origPath ? `${shown.file.origPath} → ${shown.file.path}` : shown.file.path} meta={metaOf(shown, selectedCount)} />}
       state={state} lines={picking.lines} floating={picking.bar} hunkButtons={hunkButtonsOf(shown)}
-      onHunkAction={diffOptions.ignoreWhitespace ? undefined : onHunkAction}
+      onHunkAction={diffOptions.ignoreWhitespace ? undefined : onHunkAction} images={(d) => changesSides(shown.source, shown.file.path, shown.file.origPath, d)}
     />
   );
 }

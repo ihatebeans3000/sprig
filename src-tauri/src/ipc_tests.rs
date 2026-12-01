@@ -101,6 +101,12 @@ fn file_view_payloads_round_trip() {
     std::fs::write(tmp.path().join("crlf.txt"), "someone else\r\n").unwrap();
     let refused = save(&saved["hash"]).expect_err("saving over a changed file is refused");
     assert!(refused["message"].as_str().unwrap().starts_with("The file changed on disk"), "the screen matches this sentence (api.ts CHANGED_ON_DISK)");
+    // Image preview: the `at` object as images.ts sends it, for each version.
+    std::fs::write(tmp.path().join("dot.png"), b"png-bytes").unwrap();
+    let img = call(&win, "read_image", json!({ "repo": repo, "path": "dot.png", "at": { "kind": "worktree" } })).expect("read_image");
+    assert_eq!((img["mime"].as_str(), img["size"].as_u64(), img["data"].as_str()), (Some("image/png"), Some(9), Some("cG5nLWJ5dGVz")));
+    assert!(call(&win, "read_image", json!({ "repo": repo, "path": "dot.png", "at": { "kind": "index" } })).is_err(), "not staged yet");
+    assert!(call(&win, "read_image", json!({ "repo": repo, "path": "b c.txt", "at": { "kind": "commit", "rev": "HEAD" } })).is_err(), "not an image type");
     let blame = call(&win, "blame_file", json!({ "repo": repo, "path": "b c.txt", "rev": "HEAD" }));
     assert!(blame.is_err() || blame.unwrap().is_array(), "blame answers with groups or an error, never a panic");
 }

@@ -36,6 +36,12 @@ pub async fn save_file(repo: String, path: String, text: String, expected_hash: 
     blocking(move || workfile::save(&PathBuf::from(repo), &path, &text, &expected_hash, &line_ending, bom)).await
 }
 
+/// An image file for the preview (working tree, index or a commit), base64 with its MIME type.
+#[tauri::command]
+pub async fn read_image(repo: String, path: String, at: crate::image::At) -> GitResult<crate::image::ImageData> {
+    blocking(move || crate::image::read(&PathBuf::from(repo), &path, &at)).await
+}
+
 #[tauri::command]
 pub async fn blame_file(repo: String, path: String, rev: Option<String>) -> GitResult<Vec<BlameGroup>> {
     blocking(move || blame::blame(&PathBuf::from(repo), &path, rev.as_deref())).await

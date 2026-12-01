@@ -3,6 +3,7 @@
 // If the view lags the selection for over SLOW_MS, shows "loading" and the selected commit's header (big commits, holding ↓).
 import { useEffect, useRef, useState } from "react";
 import type { DiffState } from "@/components/DiffView";
+import type { ImageSides } from "@/lib/images";
 import { loadDiffState, usePaint, useSlowFlag, type Paint } from "@/hooks/useDiff";
 import type { Result } from "@/lib/result";
 import type { FileChange, FileDiff } from "@/lib/types";
@@ -12,6 +13,8 @@ export interface DetailSource<M> {
   key: string;
   loadMeta: () => Promise<{ meta: M; files: FileChange[] }>;
   loadDiff: (file: FileChange) => Promise<Result<FileDiff>>;
+  /** For image files: which versions to show as pictures. */
+  imageSides: (file: FileChange, diff: FileDiff) => ImageSides;
 }
 
 export interface DetailSnapshot<M> {
@@ -21,6 +24,7 @@ export interface DetailSnapshot<M> {
   picked: FileChange | null;
   diff: DiffState;
   loadDiff: (file: FileChange) => Promise<Result<FileDiff>>;
+  imageSides: (file: FileChange, diff: FileDiff) => ImageSides;
 }
 
 type SetSnap<M> = React.Dispatch<React.SetStateAction<DetailSnapshot<M> | null>>;
@@ -29,7 +33,7 @@ async function buildSnapshot<M>(source: DetailSource<M>, paint: Paint): Promise<
   const { meta, files } = await source.loadMeta();
   const picked = files[0] ?? null;
   const diff: DiffState = picked ? await loadDiffState(() => source.loadDiff(picked), paint) : { phase: "idle" };
-  return { key: source.key, meta, files, picked, diff, loadDiff: source.loadDiff };
+  return { key: source.key, meta, files, picked, diff, loadDiff: source.loadDiff, imageSides: source.imageSides };
 }
 
 function useSnapshotLoad<M>(source: DetailSource<M>, paint: Paint) {
