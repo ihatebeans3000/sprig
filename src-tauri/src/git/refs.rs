@@ -95,12 +95,20 @@ pub fn tags(repo: &Path) -> GitResult<Vec<Tag>> {
         .collect())
 }
 
-pub fn create_tag(repo: &Path, name: &str, oid: &str, message: Option<&str>) -> GitResult<()> {
-    if name.trim().is_empty() || name.starts_with('-') || oid.starts_with('-') {
+pub fn check_tag_name(repo: &Path, name: &str) -> GitResult<()> {
+    if name.trim().is_empty() || name.starts_with('-') {
         return Err(GitError::new(format!("Not a valid tag name: {name}")));
     }
     git(repo, &["check-ref-format", &format!("refs/tags/{name}")], Access::Read)
-        .map_err(|_| GitError::new(format!("Not a valid tag name: {name}")))?;
+        .map(|_| ())
+        .map_err(|_| GitError::new(format!("Not a valid tag name: {name}")))
+}
+
+pub fn create_tag(repo: &Path, name: &str, oid: &str, message: Option<&str>) -> GitResult<()> {
+    if oid.starts_with('-') {
+        return Err(GitError::new(format!("Not a valid commit: {oid}")));
+    }
+    check_tag_name(repo, name)?;
     match message.filter(|m| !m.trim().is_empty()) {
         Some(m) => git(repo, &["tag", "-a", name, "-m", m, oid], Access::Write)?,
         None => git(repo, &["tag", name, oid], Access::Write)?,

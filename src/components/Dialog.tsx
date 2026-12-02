@@ -13,14 +13,15 @@ export function DialogView({ dialog, onClose }: DialogViewProps) {
     else dialog.resolve(null);
     onClose();
   };
+  const body = dialog.kind === "confirm" ? <ConfirmBody dialog={dialog} onClose={onClose} onCancel={cancel} />
+    : dialog.kind === "choices" ? <ChoicesBody dialog={dialog} onClose={onClose} onCancel={cancel} />
+    : <PromptBody dialog={dialog} onClose={onClose} onCancel={cancel} />;
   return (
     <div className="overlay" onMouseDown={cancel}>
       <div className="dialog" role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="dialog__title">{dialog.request.title}</h2>
         {dialog.request.message && <p className="dialog__message">{dialog.request.message}</p>}
-        {dialog.kind === "confirm"
-          ? <ConfirmBody dialog={dialog} onClose={onClose} onCancel={cancel} />
-          : <PromptBody dialog={dialog} onClose={onClose} onCancel={cancel} />}
+        {body}
       </div>
     </div>
   );
@@ -39,6 +40,26 @@ function ConfirmBody({ dialog, onClose, onCancel }: BodyProps<"confirm">) {
   };
   useEscapeAndEnter(onCancel, ok);
   return <DialogButtons request={dialog.request} onCancel={onCancel} onOk={ok} autoFocus />;
+}
+
+/** Checkboxes above the buttons; the answer is each box's state. */
+function ChoicesBody({ dialog, onClose, onCancel }: BodyProps<"choices">) {
+  const [checked, setChecked] = useState(() => dialog.request.choices.map((c) => c.initial));
+  const ok = () => { dialog.resolve(checked); onClose(); };
+  useEscapeAndEnter(onCancel, ok);
+  const toggle = (at: number, isOn: boolean) => setChecked((all) => all.map((v, i) => (i === at ? isOn : v)));
+  return (
+    <>
+      <div className="dialog__choices">
+        {dialog.request.choices.map((c, i) => (
+          <label key={c.label} className="check">
+            <input type="checkbox" checked={checked[i]} onChange={(e) => toggle(i, e.target.checked)} />{c.label}
+          </label>
+        ))}
+      </div>
+      <DialogButtons request={dialog.request} onCancel={onCancel} onOk={ok} autoFocus />
+    </>
+  );
 }
 
 /** Prompt dialog values. Opens with the first field selected. */

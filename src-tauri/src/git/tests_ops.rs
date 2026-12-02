@@ -378,3 +378,20 @@ fn range_changes_and_multi_pick() {
     assert!(!d.join("b.txt").exists());
     assert_eq!(fs::read_to_string(d.join("a.txt")).unwrap(), "1\n");
 }
+
+#[test]
+fn push_a_tag_and_delete_it_on_the_server() {
+    let (_t, a, b) = with_remote();
+    refs::create_tag(&a, "v1", &head(&a), None).unwrap();
+    // A branch of the same name must not be what gets pushed or deleted.
+    sh(&a, &["branch", "v1"]);
+    remote::push_tag(&a, "origin", "v1").unwrap();
+    let on_server = |name: &str| !git(&b, &["ls-remote", "--tags", "origin", name], Access::Read).unwrap().text().trim().is_empty();
+    assert!(on_server("refs/tags/v1"));
+    assert!(git(&b, &["ls-remote", "--heads", "origin", "v1"], Access::Read).unwrap().text().trim().is_empty(), "only the tag went");
+    remote::delete_tag_on_remote(&a, "origin", "v1").unwrap();
+    assert!(!on_server("refs/tags/v1"));
+    remote::delete_tag_on_remote(&a, "origin", "v1").expect("a tag the server doesn't have counts as deleted");
+    assert!(remote::push_tag(&a, "nowhere", "v1").is_err());
+    assert!(remote::push_tag(&a, "origin", "--force").is_err());
+}

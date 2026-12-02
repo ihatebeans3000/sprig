@@ -63,6 +63,8 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::delete_remote_tracking,
         commands_write::delete_all_remote_tracking,
         commands_write::delete_remote_branch,
+        commands_write::push_tag,
+        commands_write::delete_remote_tag,
         commands_write::prune_remote,
         commands_write::stage,
         commands_write::unstage,

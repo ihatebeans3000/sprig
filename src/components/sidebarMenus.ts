@@ -101,6 +101,8 @@ export function useTagMenu() {
     { label: "Show only this tag's history", run: () => d.show(tag.name) },
     { label: `New branch from ${tag.name}…`, run: () => void d.cmds.newBranch(tag.name, tag.name) },
     { label: "Copy tag name", run: () => d.copy(tag.name, "the tag name") },
+    ...(d.remoteNames.length ? ["separator" as const] : []),
+    ...d.remoteNames.map((remote) => ({ label: `Push to ${remote}…`, run: () => void d.cmds.pushTag(tag.name, remote) })),
     "separator",
     { label: "Delete tag…", run: () => void d.cmds.deleteTag(tag.name), danger: true },
   ]);

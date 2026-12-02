@@ -160,6 +160,27 @@ pub fn delete_on_remote(repo: &Path, remote: &str, branch: &str) -> GitResult<St
     Ok(summary(&out.stderr, "Deleted on the server."))
 }
 
+/// Sends one tag to the server (git push <remote> refs/tags/<name>). Spelled out in full so a branch of the same name isn't meant.
+pub fn push_tag(repo: &Path, remote: &str, name: &str) -> GitResult<String> {
+    ensure_remote(repo, remote)?;
+    super::refs::check_tag_name(repo, name)?;
+    let spec = format!("refs/tags/{name}:refs/tags/{name}");
+    let out = run(repo, &["push", "--no-progress", remote, &spec], Access::Write, None, &[0])?;
+    Ok(summary(&out.stderr, &format!("Pushed {name} to {remote}.")))
+}
+
+/// Deletes a tag on the server. One the server doesn't have counts as deleted (the goal is that it isn't there).
+pub fn delete_tag_on_remote(repo: &Path, remote: &str, name: &str) -> GitResult<String> {
+    ensure_remote(repo, remote)?;
+    super::refs::check_tag_name(repo, name)?;
+    let full = format!("refs/tags/{name}");
+    let out = run(repo, &["push", "--no-progress", "--delete", remote, &full], Access::Write, None, &[0, 1])?;
+    if out.code != Some(0) && !out.stderr.contains("remote ref does not exist") {
+        return Err(GitError::new(out.stderr.trim().to_string()));
+    }
+    Ok(format!("Deleted {name} on {remote}."))
+}
+
 /// Prunes copies of branches already deleted on the server (git remote prune).
 pub fn prune(repo: &Path, remote: &str) -> GitResult<String> {
     ensure_remote(repo, remote)?;

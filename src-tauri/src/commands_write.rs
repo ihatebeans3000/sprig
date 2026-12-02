@@ -265,6 +265,16 @@ pub async fn delete_remote_branch(repo: String, remote: String, branch: String) 
 }
 
 #[tauri::command]
+pub async fn push_tag(repo: String, remote: String, name: String) -> GitResult<String> {
+    blocking(move || git::remote::push_tag(Path::new(&repo), &remote, &name)).await
+}
+
+#[tauri::command]
+pub async fn delete_remote_tag(repo: String, remote: String, name: String) -> GitResult<String> {
+    blocking(move || git::remote::delete_tag_on_remote(Path::new(&repo), &remote, &name)).await
+}
+
+#[tauri::command]
 pub async fn prune_remote(repo: String, remote: String) -> GitResult<String> {
     blocking(move || git::remote::prune(Path::new(&repo), &remote)).await
 }

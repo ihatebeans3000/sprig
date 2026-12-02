@@ -44,6 +44,10 @@ export function cherryPickRequest(subjects: string[], branch: string | null | un
   return { title: `Cherry-pick onto ${onto}?`, message: `Makes ${made} on ${onto} with the changes of ${what}.`, confirmLabel: "Cherry-pick" };
 }
 
+export function pushTagRequest(name: string, remote: string): ConfirmRequest {
+  return { title: `Push tag ${name} to ${remote}?`, message: `Everyone who fetches from ${remote} gets the tag.`, confirmLabel: "Push tag" };
+}
+
 export function pruneRequest(remote: string): ConfirmRequest {
   const message = `Removes the copies of branches that were deleted on ${remote}. Branches on the server and your own branches aren't touched.`;
   return { title: `Prune ${remote}?`, message, confirmLabel: "Prune" };

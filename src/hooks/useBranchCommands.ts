@@ -1,5 +1,6 @@
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { switchTo } from "@/hooks/stashFlows";
+import { createTag, deleteTag, pushTag } from "@/hooks/tagFlows";
 import { recoverApi } from "@/lib/apiRecover";
 import { write } from "@/lib/apiWrite";
 import type { Branch } from "@/lib/types";
@@ -71,16 +72,6 @@ async function rebaseOnto(ctx: CommandContext, branch: Branch, current: string) 
     : { text: `Rebased ${current} onto ${branch.name}.`, action: { label: "Undo", run: undo } }));
 }
 
-async function createTag(ctx: CommandContext, oid: string) {
-  const answer = await ctx.prompt({ title: "New tag", label: "Tag name", placeholder: "v1.2.0", confirmLabel: "Create tag" });
-  return !!answer && ctx.runTask("Creating tag", () => write.createTag(ctx.root, answer.value, oid, null), () => `Tagged ${answer.value}.`);
-}
-
-async function deleteTag(ctx: CommandContext, name: string) {
-  const ok = await ctx.confirm({ title: `Delete tag ${name}?`, message: "This only removes the local tag.", confirmLabel: "Delete tag", danger: true });
-  return ok && ctx.runTask("Deleting tag", () => write.deleteTag(ctx.root, name), () => `Deleted tag ${name}.`);
-}
-
 /** Branch and tag actions. Ones that need a name or confirmation open a dialog. */
 export function useBranchCommands() {
   const ctx = useCommandContext();
@@ -92,6 +83,7 @@ export function useBranchCommands() {
     mergeBranch: (b: Branch, current: string) => mergeBranch(ctx, b, current),
     rebaseOnto: (b: Branch, current: string) => rebaseOnto(ctx, b, current),
     createTag: (oid: string) => createTag(ctx, oid),
+    pushTag: (name: string, remote: string) => pushTag(ctx, name, remote),
     deleteTag: (name: string) => deleteTag(ctx, name),
   };
 }
