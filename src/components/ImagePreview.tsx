@@ -6,18 +6,35 @@ import { readImage, type ImageData, type ImageSide, type ImageSides } from "@/li
 
 const sizeText = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-function useImage(side: ImageSide) {
+type ReadState = { key: string; image: ImageData | null; error: string | null };
+
+/** A version named by a commit hash can't change, so a repository reload doesn't read it again. */
+const isFixed = (side: ImageSide) => side.at.kind === "commit" && /^[0-9a-f]{40,64}$/i.test(side.at.rev);
+
+const isSame = (a: ReadState, b: ReadState) =>
+  a.error === b.error && a.image?.mime === b.image?.mime && a.image?.size === b.image?.size && a.image?.data === b.image?.data;
+
+/**
+ * Reads one version. Every repository reload (file watcher, window focus, background fetch) reads the working tree and
+ * index versions again, but the picture on screen stays while it does and is only replaced if the file really changed,
+ * so it doesn't blink. Another file or version shows "Reading…" until its own read lands.
+ */
+function useImage(side: ImageSide): ReadState | null {
   const { repo, reloadKey } = useRepo();
-  const [state, setState] = useState<{ image: ImageData | null; error: string | null } | null>(null);
-  const key = `${side.path}\0${JSON.stringify(side.at)}`;
+  const [state, setState] = useState<ReadState | null>(null);
+  const key = `${repo.root}\0${side.path}\0${JSON.stringify(side.at)}`;
+  const reload = isFixed(side) ? 0 : reloadKey;
   useEffect(() => {
     let isStale = false;
-    setState(null);
-    void readImage(repo.root, side).then((r) => !isStale && setState(r.success ? { image: r.data, error: null } : { image: null, error: r.error }));
+    void readImage(repo.root, side).then((r) => {
+      if (isStale) return;
+      const next: ReadState = r.success ? { key, image: r.data, error: null } : { key, image: null, error: r.error };
+      setState((prev) => (prev && prev.key === key && isSame(prev, next) ? prev : next));
+    });
     return () => { isStale = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repo.root, key, reloadKey]);
-  return state;
+  }, [key, reload]);
+  return state?.key === key ? state : null;
 }
 
 function Picture({ image }: { image: ImageData }) {
