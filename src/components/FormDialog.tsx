@@ -39,7 +39,7 @@ export function FormBody({ dialog, onClose, onCancel }: BodyProps<"form">) {
     <>
       <div className="dialog__form">{request.fields.map((f) => <FieldView key={f.key} field={f} values={values} onChange={change} />)}</div>
       {note && <p className="dialog__note">{note}</p>}
-      <DialogButtons request={{ ...request, danger: request.isDanger?.(values) ?? request.danger }} onCancel={onCancel} onOk={ok} />
+      <DialogButtons request={{ ...request, danger: request.isDanger?.(values) ?? request.danger }} onCancel={onCancel} onOk={ok} autoFocus />
     </>
   );
 }

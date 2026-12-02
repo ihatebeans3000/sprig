@@ -12,6 +12,7 @@ mod avatars;
 mod backup;
 mod blur;
 mod discover;
+mod discard_switch;
 mod file_uri;
 mod github_oauth;
 mod image;

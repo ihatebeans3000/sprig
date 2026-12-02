@@ -28,12 +28,19 @@ function defaultsFor(branch: Branch | undefined, remotes: string[], remote?: str
   return { branch: branch?.name ?? "", remote: to, target: up && up[0] === to ? up[1] : branch?.name ?? "", track: !branch?.upstream };
 }
 
+/** Under the same name git also checks the server's commits were once in this branch; under another name only the last fetch. */
+function forceNote(v: FormValues, where: string): string {
+  const isSameName = !textOf(v, "target").trim() || textOf(v, "target").trim() === textOf(v, "branch");
+  return isSameName ? `Force push replaces ${where} with your branch; it is refused if ${where} has commits you haven't pulled in.`
+    : `Force push replaces ${where} with your branch; it is refused if ${where} changed since your last fetch.`;
+}
+
 function pushNote(v: FormValues, branch: Branch | undefined): string {
   const where = `${textOf(v, "remote")}/${textOf(v, "target") || textOf(v, "branch")}`;
   const isUpstream = !!branch && branch.upstream === where;
   const [ahead, behind] = isUpstream ? [trackCount(branch.track, "ahead"), trackCount(branch.track, "behind")] : [0, 0];
   const sends = !isUpstream ? `Sends ${textOf(v, "branch")} to ${where}.` : ahead ? `Sends ${commits(ahead)} to ${where}.` : `${where} already has everything.`;
-  if (isOn(v, "force")) return `${sends} Force push replaces ${where}; it stops instead if someone pushed after your last fetch.`;
+  if (isOn(v, "force")) return `${sends} ${forceNote(v, where)}`;
   return behind ? `${sends} ${where} has ${commits(behind)} you don't have, so the push is refused until you pull.` : sends;
 }
 
@@ -47,7 +54,7 @@ function pushRequestFor(branches: Branch[], remotes: string[], branchName: strin
       { kind: "text", key: "target", label: "As", placeholder: "The same name" },
       { kind: "check", key: "track", label: "Track it (its default place to pull from and push to)" },
       { kind: "check", key: "tags", label: "Push all tags" },
-      { kind: "check", key: "force", label: "Force push (only if nobody pushed since your last fetch)" },
+      { kind: "check", key: "force", label: "Force push (refused if the server has commits you don't have)" },
     ],
     initial: { ...defaultsFor(find(branchName), remotes), tags: false, force: false },
     adjust: (v, changed) => (changed === "branch" || changed === "remote"

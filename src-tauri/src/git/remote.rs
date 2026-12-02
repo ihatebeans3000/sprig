@@ -37,6 +37,9 @@ pub fn pull(repo: &Path, rebase: bool) -> GitResult<String> {
     Ok(summary(&format!("{}\n{}", out.text(), out.stderr), "Pulled."))
 }
 
+/// Force pushes use --force-with-lease: refused if the server moved past the remote-tracking branch. That branch moves with
+/// the background fetch too, so the dialog's push adds --force-if-includes (git 2.30+): the remote tip must also have
+/// been in the local branch at some point.
 /// Pushes the current branch. Without an upstream, creates it under the same name on one remote (origin first) and links it.
 pub fn push(repo: &Path, force_with_lease: bool) -> GitResult<String> {
     let branch = current_branch(repo)?;
@@ -77,7 +80,14 @@ pub fn push_branch(repo: &Path, o: &PushOptions) -> GitResult<String> {
     super::refs::check_name(repo, target)?;
     let spec = format!("refs/heads/{}:refs/heads/{target}", o.branch);
     let mut args = vec!["push", "--no-progress"];
-    let flags = [(o.force, "--force-with-lease"), (o.tags, "--tags"), (o.track, "--set-upstream")];
+    if o.force {
+        args.push("--force-with-lease");
+        // git checks this against the local branch named like the target, so only when the names match.
+        if target == o.branch {
+            args.push("--force-if-includes");
+        }
+    }
+    let flags = [(o.tags, "--tags"), (o.track, "--set-upstream")];
     args.extend(flags.iter().filter(|(on, _)| *on).map(|(_, flag)| *flag));
     args.extend([o.remote.as_str(), spec.as_str()]);
     let out = run(repo, &args, Access::Write, None, &[0])?;

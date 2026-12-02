@@ -464,6 +464,8 @@ fn merge_modes() {
     commit_all(&d, "main moves again");
     refs::merge(&d, "t3", "no-commit").unwrap();
     assert_eq!(status::read(&d).unwrap().operation, Some(Operation::Merge), "stopped before the merge commit");
+    worktree::continue_operation(&d).unwrap();
+    assert_eq!(parents(), 2, "Continue makes the merge commit");
     assert!(refs::merge(&d, "t3", "octopus").is_err());
 }
 
@@ -500,4 +502,21 @@ fn cherry_pick_with_origin_line_or_without_committing_and_merge_commits() {
     assert!(history::apply_commits(&d, "cherry-pick", &[merge.clone()], Default::default()).is_err(), "a merge needs a parent");
     history::apply_commits(&d, "cherry-pick", &[merge], history::ApplyOptions { first_parent: true, ..Default::default() }).unwrap();
     assert!(d.join("b.txt").exists() && !d.join("m.txt").exists(), "only what the merge brought in");
+}
+
+#[test]
+fn a_force_push_is_refused_when_the_server_has_commits_never_pulled() {
+    let (_t, a, b) = with_remote();
+    let same = |force: bool| remote::PushOptions { branch: "main".into(), remote: "origin".into(), target: String::new(), force, tags: false, track: true };
+    remote::push_branch(&a, &same(false)).unwrap();
+    // b pushes a commit; a only fetches it (as the background fetch would) and rewrites its own history.
+    write(&b, "theirs.txt", "b\n");
+    commit_all(&b, "theirs");
+    sh(&b, &["push", "-q", "origin", "main"]);
+    sh(&a, &["fetch", "-q", "origin"]);
+    sh(&a, &["commit", "-q", "--amend", "-m", "init, reworded"]);
+    assert!(remote::push_branch(&a, &same(true)).is_err(), "their commit was never in main here");
+    sh(&a, &["pull", "-q", "--rebase", "origin", "main"]);
+    sh(&a, &["commit", "-q", "--amend", "-m", "theirs, reworded"]);
+    remote::push_branch(&a, &same(true)).expect("after pulling it in, the force push goes through");
 }

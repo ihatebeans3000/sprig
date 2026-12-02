@@ -7,7 +7,7 @@ import type { Backup } from "@/lib/recoverTypes";
 const fileCount = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 /** " 1 file wasn't kept (too large)." when some files couldn't be backed up. */
-function skippedNote(backup: Backup): string {
+export function skippedNote(backup: Backup): string {
   const n = backup.files.filter((f) => f.skipped).length;
   return n ? ` ${fileCount(n)} couldn't be kept (too large or not a regular file).` : "";
 }

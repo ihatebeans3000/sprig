@@ -23,7 +23,7 @@ test("push to another name with tags, forced", async ({ app }) => {
   await check(app, "Push all tags").check();
   await check(app, "Force push").check();
   await expect(app.page.locator(".dialog .btn--danger")).toHaveText("Push");
-  await expect(app.page.locator(".dialog__note")).toContainText("Force push replaces origin/review/offline-sync");
+  await expect(app.page.locator(".dialog__note")).toContainText("Force push replaces origin/review/offline-sync with your branch; it is refused if origin/review/offline-sync changed since your last fetch.");
   await app.shot("push-options");
   await app.dialogButton("Push");
   await expect.poll(async () => (await app.argsOf("push_branch"))[0]?.options).toMatchObject({ target: "review/offline-sync", force: true, tags: true });
@@ -93,4 +93,15 @@ test("switching to a branch behind its upstream offers a fast-forward", async ({
   await expect(app.page.locator(".toast")).toContainText("origin/main has 3 commits more.");
   await button.click();
   await expect.poll(() => app.argsOf("merge_branch")).toEqual([{ repo: expect.any(String), name: "origin/main", mode: "ff-only" }]);
+});
+
+test("an options dialog takes the keyboard: Enter pushes once, arrows stay in the dialog", async ({ app }) => {
+  await app.page.locator(".commitlist").focus();
+  await app.tool("Push");
+  await app.page.locator(".dialog").waitFor();
+  expect(await app.page.evaluate(() => !!document.activeElement?.closest(".dialog"))).toBe(true);
+  await app.page.keyboard.press("Enter");
+  await expect(app.page.locator(".dialog")).toHaveCount(0);
+  await app.page.waitForTimeout(300);
+  expect((await app.calls()).filter((c) => c === "push_branch")).toHaveLength(1);
 });

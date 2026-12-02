@@ -9,6 +9,7 @@ import { askFirst, type CommandContext } from "@/hooks/commandContext";
 import type { DoneMessage } from "@/context/RepoContext";
 import { write } from "@/lib/apiWrite";
 import { textOf, type FormRequest } from "@/context/DialogContext";
+import { skippedNote } from "@/hooks/useRecover";
 import { trackCount } from "@/lib/format";
 import { commits, stashRequest } from "@/lib/gitConfirm";
 import type { Result } from "@/lib/result";
@@ -46,7 +47,7 @@ function blockedRequest(target: SwitchTarget, blocked: Blocked): FormRequest {
 
 async function discardAndSwitch(ctx: CommandContext, target: SwitchTarget, blocked: Blocked) {
   const run = () => write.discardAndSwitch(ctx.root, target.name, target.remote, target.detach, blocked.files);
-  return ctx.runTask("Discarding and switching", run, () => `Switched to ${target.label}. A copy of your changes is in Restore discarded changes.`);
+  return ctx.runTask("Discarding and switching", run, (kept) => `Switched to ${target.label}. A copy of your changes is in Restore discarded changes.${skippedNote(kept)}`);
 }
 
 async function whenBlocked(ctx: CommandContext, target: SwitchTarget, blocked: Blocked) {

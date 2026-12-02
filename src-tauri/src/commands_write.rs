@@ -142,14 +142,8 @@ pub async fn discard_and_switch<R: Runtime>(
 ) -> GitResult<Backup> {
     let base = config_dir(&app)?;
     blocking(move || {
-        let r = Path::new(&repo);
-        let status = git::status::read(r)?;
-        let mut paths: Vec<String> = status.staged.iter().chain(&status.unstaged).map(|f| f.path.clone()).chain(files.iter().cloned()).collect();
-        paths.sort();
-        paths.dedup();
-        let kept = backup::save(&base, r, &paths, &format!("Before switching to {name}"))?;
         let target = if detach { git::switch::Target::Commit(&name) } else { git::switch::Target::Branch { name: &name, remote } };
-        git::switch::discard_and_switch(r, &target, &files).map(|_| kept)
+        crate::discard_switch::run(&base, Path::new(&repo), &target, &name, &files)
     })
     .await
 }
