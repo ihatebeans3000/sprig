@@ -74,7 +74,13 @@ fn apply_diff(repo: &Path, file: &str, index: bool, three_way: bool) -> GitResul
     Ok(PatchOutcome { conflicts })
 }
 
+/// Refuses while a git am (or an apply-style rebase) is already going, so the abort after a failure only ever undoes
+/// the one started here.
 fn apply_mails(repo: &Path, file: &str, three_way: bool) -> GitResult<PatchOutcome> {
+    let busy = git(repo, &["rev-parse", "--git-path", "rebase-apply"], Access::Read)?.text();
+    if repo.join(busy.trim()).exists() || super::worktree::operation(repo)?.is_some() {
+        return Err(GitError::new("Another git am, rebase or merge is in progress. Finish or abort it first."));
+    }
     let args: &[&str] = if three_way { &["am", "--3way", "--", file] } else { &["am", "--", file] };
     if let Err(e) = git(repo, args, Access::Write) {
         let _ = git(repo, &["am", "--abort"], Access::Write);

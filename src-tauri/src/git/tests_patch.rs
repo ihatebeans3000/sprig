@@ -74,3 +74,19 @@ fn a_patch_that_doesnt_fit_changes_nothing_or_leaves_conflicts_with_three_way() 
     assert!(fs::read_to_string(d.join("a.txt")).unwrap().contains("<<<<<<<"));
     assert!(patch::apply(&d, &diff, "sideways", false).is_err());
 }
+
+#[test]
+fn commits_from_a_patch_wait_for_a_merge_in_progress_and_leave_it_alone() {
+    let (_t, d) = repo();
+    let (mail, _diff) = make_patches(&d, "two");
+    sh(&d, &["switch", "-q", "-c", "side"]);
+    fs::write(d.join("a.txt"), "1\nside\n3\n").unwrap();
+    sh(&d, &["commit", "-q", "-am", "side"]);
+    sh(&d, &["switch", "-q", "main"]);
+    fs::write(d.join("a.txt"), "1\nmain\n3\n").unwrap();
+    sh(&d, &["commit", "-q", "-am", "main"]);
+    assert!(git(&d, &["merge", "side"], Access::Write).is_err(), "a conflict, the merge stays in progress");
+    let err = patch::apply(&d, &mail, "commits", false).unwrap_err();
+    assert!(err.message.contains("in progress"), "{}", err.message);
+    assert!(d.join(".git/MERGE_HEAD").exists(), "the user's merge wasn't aborted");
+}

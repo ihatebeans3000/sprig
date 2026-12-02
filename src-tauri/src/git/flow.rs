@@ -25,13 +25,11 @@ const KEYS: [&str; 6] = [
     "gitflow.prefix.release", "gitflow.prefix.hotfix", "gitflow.prefix.versiontag",
 ];
 
-fn get(repo: &Path, key: &str) -> Option<String> {
-    git(repo, &["config", "--local", "--get", key], Access::Read).ok().map(|o| o.text().trim().to_string())
-}
-
-/// None until Git Flow is set up here (both branch names are set).
+/// None until Git Flow is set up here (both branch names are set). One git call: it runs on every reload.
 pub fn read(repo: &Path) -> GitResult<Option<FlowConfig>> {
-    let v: Vec<Option<String>> = KEYS.iter().map(|k| get(repo, k)).collect();
+    let text = git(repo, &["config", "--local", "--get-regexp", r"^gitflow\."], Access::Read).map(|o| o.text()).unwrap_or_default();
+    let value = |key: &str| text.lines().find_map(|l| l.split_once(' ').filter(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.trim().to_string()));
+    let v: Vec<Option<String>> = KEYS.iter().map(|k| value(k)).collect();
     let (Some(main), Some(develop)) = (v[0].clone(), v[1].clone()) else { return Ok(None) };
     let or = |i: usize, d: &str| v[i].clone().unwrap_or_else(|| d.to_string());
     Ok(Some(FlowConfig { main, develop, feature: or(2, "feature/"), release: or(3, "release/"), hotfix: or(4, "hotfix/"), version_tag: or(5, "") }))
@@ -164,10 +162,22 @@ pub fn finish(repo: &Path, branch: &str, o: &FinishOptions) -> GitResult<FinishO
     }
     git(repo, &["switch", "-q", &c.develop], Access::Write)?;
     if o.delete_branch {
-        git(repo, &["branch", "-d", branch], Access::Write)?;
+        delete_merged(repo, &c, branch, kind)?;
         out.deleted = true;
     }
     Ok(out)
+}
+
+/// git branch -d compares a branch with its upstream when it has one, so a pushed branch with newer (or rebased) commits
+/// would be refused although develop has them. Checks develop (and main for a release or hotfix) here instead.
+fn delete_merged(repo: &Path, c: &FlowConfig, branch: &str, kind: &str) -> GitResult<()> {
+    let targets: &[&String] = if kind == "feature" { &[&c.develop] } else { &[&c.main, &c.develop] };
+    for into in targets {
+        if !is_merged(repo, branch, into)? {
+            return Err(GitError::new(format!("{branch} has commits that {into} doesn't; it was kept.")));
+        }
+    }
+    git(repo, &["branch", "-D", branch], Access::Write).map(|_| ())
 }
 
 /// Tags main with the version unless the message is empty or the tag is already there.

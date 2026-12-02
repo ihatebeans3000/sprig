@@ -63,9 +63,12 @@ fn flags(repo: &Path) -> HashMap<String, (char, String)> {
     }).collect()
 }
 
-/// Paths of submodules with uncommitted changes or new files inside (porcelain v2: sub field S<c><m><u>).
-fn with_changes(repo: &Path) -> Vec<String> {
-    let Ok(out) = git(repo, &["status", "--porcelain=v2", "-z", "--ignore-submodules=none"], Access::Read) else { return Vec::new() };
+/// Of these submodule paths, those with uncommitted changes or new files inside (porcelain v2: sub field S<c><m><u>).
+/// Limited to the submodules so the rest of the working tree isn't scanned again.
+fn with_changes(repo: &Path, paths: &[String]) -> Vec<String> {
+    let mut args = vec!["status", "--porcelain=v2", "-z", "--ignore-submodules=none", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let Ok(out) = git(repo, &args, Access::Read) else { return Vec::new() };
     out.text().split('\0').filter_map(|e| {
         let f: Vec<&str> = e.splitn(9, ' ').collect();
         let sub = f.get(2)?;
@@ -74,9 +77,18 @@ fn with_changes(repo: &Path) -> Vec<String> {
     }).collect()
 }
 
+/// Runs on every reload: a repository without .gitmodules costs one file check.
 pub fn list(repo: &Path) -> GitResult<Vec<Submodule>> {
-    let (rec, flag, changed) = (recorded(repo), flags(repo), with_changes(repo));
-    let mut all: Vec<Submodule> = declared(repo).into_iter().map(|(name, (path, url))| {
+    if !repo.join(".gitmodules").is_file() {
+        return Ok(Vec::new());
+    }
+    let declared = declared(repo);
+    let paths: Vec<String> = declared.values().map(|(p, _)| p.clone()).filter(|p| !p.is_empty()).collect();
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (rec, flag, changed) = (recorded(repo), flags(repo), with_changes(repo, &paths));
+    let mut all: Vec<Submodule> = declared.into_iter().map(|(name, (path, url))| {
         let (f, oid) = flag.get(&path).cloned().unwrap_or(('-', String::new()));
         let state = match f { '+' => "moved", '-' => "uninitialized", 'U' => "conflict", _ => "ok" };
         let has_changes = changed.contains(&path);

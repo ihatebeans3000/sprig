@@ -116,3 +116,26 @@ fn a_feature_rebased_before_merging_fast_forwards_develop() {
     assert!(d.join("straight.txt").exists() && d.join("develop.txt").exists());
     assert!(!sh(&d, &["branch", "--list", "feature/straight"]).trim().is_empty(), "kept when asked to");
 }
+
+#[test]
+fn a_pushed_feature_with_newer_commits_is_still_deleted_after_finishing() {
+    let (tmp, d, _c) = set_up();
+    let bare = tmp.path().join("origin.git");
+    fs::create_dir_all(&bare).unwrap();
+    sh(&bare, &["init", "-q", "--bare", "-b", "main"]);
+    sh(&d, &["remote", "add", "origin", bare.to_str().unwrap()]);
+    flow::start(&d, "feature", "shared", None).unwrap();
+    commit(&d, "shared.txt", "1\n");
+    sh(&d, &["push", "-q", "-u", "origin", "feature/shared"]);
+    commit(&d, "shared.txt", "2, not pushed\n");
+    let out = flow::finish(&d, "feature/shared", &KEEP_TAGGING()).unwrap();
+    assert!(out.deleted);
+    // And once more with a rebase first, which rewrites the pushed commits.
+    flow::start(&d, "feature", "rebased", None).unwrap();
+    commit(&d, "rebased.txt", "1\n");
+    sh(&d, &["push", "-q", "-u", "origin", "feature/rebased"]);
+    sh(&d, &["switch", "-q", "develop"]);
+    commit(&d, "develop.txt", "moved on\n");
+    let rebase = FinishOptions { rebase: true, ..KEEP_TAGGING() };
+    assert!(flow::finish(&d, "feature/rebased", &rebase).unwrap().deleted);
+}

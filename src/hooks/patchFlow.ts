@@ -17,6 +17,13 @@ const NOTES: Record<PatchMode, string> = {
   commits: "Each commit in the patch is made here with its author, date and message (git am).",
 };
 
+/** 3-way works through the index, so even "Change the files" stages what applies cleanly. */
+function patchNote(mode: PatchMode, threeWay: boolean): string {
+  if (!threeWay) return `${NOTES[mode]} If it doesn't fit, nothing changes.`;
+  const base = mode === "worktree" ? "The files change, and with 3-way what applies cleanly is staged too." : NOTES[mode];
+  return `${base} Where it doesn't fit, it is merged and left with conflict markers.`;
+}
+
 function patchRequest(file: string, info: PatchInfo): FormRequest {
   const how = [{ value: "worktree", label: "Change the files" }, { value: "index", label: "Change the files and stage them" }];
   if (info.commits) how.push({ value: "commits", label: `Make its ${commits(info.commits)} (git am)` });
@@ -28,7 +35,7 @@ function patchRequest(file: string, info: PatchInfo): FormRequest {
       { kind: "check", key: "threeWay", label: "Merge where it doesn't apply cleanly (3-way)" },
     ],
     initial: { how: info.commits ? "commits" : "worktree", threeWay: false },
-    note: (v) => `${NOTES[textOf(v, "how") as PatchMode]} ${isOn(v, "threeWay") ? "Where it doesn't fit, it is merged and left with conflict markers." : "If it doesn't fit, nothing changes."}`,
+    note: (v) => patchNote(textOf(v, "how") as PatchMode, isOn(v, "threeWay")),
   };
 }
 
