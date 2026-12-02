@@ -199,7 +199,16 @@ export function useRepoTabs(showError: (text: string) => void) {
     if (!res.success) return showError(res.error);
     if (typeof res.data === "string") await opener.open(res.data);
   };
-  return { repo: opener.repo, tabs: store.tabs, active, isBusy: isBooting || opener.pending !== null, open: opener.open, pick, close, cycle, ...list };
+  return { repo: opener.repo, tabs: store.tabs, active, isBusy: isBooting || opener.pending !== null, open: opener.open, pick, close, cycle, move: moveTab(store), ...list };
+}
+
+/** Puts a tab at another position (dragging it, or Move left / Move right). */
+function moveTab(store: TabStore) {
+  return (path: string, to: number) => {
+    const rest = store.current.current.filter((t) => t !== path);
+    rest.splice(Math.max(0, Math.min(to, rest.length)), 0, path);
+    store.update(rest);
+  };
 }
 
 function useTabKeys(store: TabStore, opener: Opener, active: string | null, cycle: (step: number) => void) {

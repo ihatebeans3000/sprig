@@ -40,6 +40,9 @@
   font-size: 12px;
   cursor: default;
   outline: none;
+  /* Dragging a tab mustn't select its name. */
+  user-select: none;
+  -webkit-user-select: none;
 }
 /* Tab hover only brightens the text (a background would look like the selected tab) */
 .repo-tab:hover { color: var(--text); }
@@ -50,6 +53,10 @@
   color: var(--text);
   font-weight: 500;
 }
+/* Reordering by drag: the others glide aside, the dragged one follows the pointer, above them. */
+.tabbar--dragging .repo-tab { transition: transform 120ms ease; }
+.tabbar--dragging .repo-tab--dragged { position: relative; z-index: 1; transition: none; cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .tabbar--dragging .repo-tab { transition: none; } }
 .repo-tab__name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .repo-tab__hint { margin-left: 6px; color: var(--text-3); font-weight: 400; }
 .repo-tab__close {

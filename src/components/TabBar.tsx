@@ -5,6 +5,7 @@ import { useContextMenu, type MenuEntry } from "@/context/MenuContext";
 import { useRunCommand } from "@/context/ShortcutContext";
 import type { RepoTabs } from "@/hooks/useRepoTabs";
 import { SidebarToggle, useSidebarToggle } from "@/hooks/useSidebarToggle";
+import { shiftOf, useTabDrag } from "@/hooks/useTabDrag";
 import { api } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { shortParent, splitPath } from "@/lib/format";
@@ -25,6 +26,8 @@ function tabItems(path: string, props: TabBarProps): MenuEntry[] {
     { label: "Close tab", run: () => tabs.close([path]), hint: path === tabs.active ? keyLabel("close_repo") : undefined },
     { label: "Close other tabs", run: () => tabs.close(tabs.tabs.filter((t) => t !== path)), disabled: tabs.tabs.length < 2 },
     { label: "Close tabs to the right", run: () => tabs.close(tabs.tabs.slice(at + 1)), disabled: at === tabs.tabs.length - 1 },
+    { label: "Move left", run: () => tabs.move(path, at - 1), disabled: at === 0 },
+    { label: "Move right", run: () => tabs.move(path, at + 1), disabled: at === tabs.tabs.length - 1 },
     "separator",
     ...(tabs.missing.has(path) ? [{ label: "Locate…", run: () => void tabs.locate(path) }]
       : [{ label: IS_MAC ? "Reveal in Finder" : "Show in Explorer", run: () => void appApi.revealFile(path, "").then((r) => !r.success && showError(r.error)) }]),
@@ -67,14 +70,16 @@ export function TabBar(props: TabBarProps) {
   const { tabs } = props;
   const { openMenu } = useContextMenu();
   const { isCollapsed } = useSidebarToggle();
-  const openAdd = useAddMenu(tabs);
-  const hints = hintsOf(tabs.tabs);
+  const [openAdd, hints] = [useAddMenu(tabs), hintsOf(tabs.tabs)];
+  const { drag, onPointerDown, wasDrag } = useTabDrag(tabs.tabs, tabs.move);
+  const cls = ["tabbar", isCollapsed && "tabbar--lead", drag && "tabbar--dragging"].filter(Boolean).join(" ");
   return (
-    <div className={isCollapsed ? "tabbar tabbar--lead" : "tabbar"} role="tablist" aria-label="Open repositories" data-tauri-drag-region>
+    <div className={cls} role="tablist" aria-label="Open repositories" data-tauri-drag-region>
       {isCollapsed && <SidebarToggle />}
       {tabs.tabs.map((path, i) => (
         <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} keys={i < 9 ? tabKeyLabel(i + 1) : ""} isActive={path === tabs.active} isMissing={tabs.missing.has(path)}
-          onSelect={() => path !== tabs.active && void tabs.open(path)} onClose={() => tabs.close([path])} onMenu={(e) => openMenu(e, tabItems(path, props))} />
+          shift={shiftOf(drag, i)} isDragged={drag?.path === path} onPointerDown={(e) => onPointerDown(e, path)}
+          onSelect={() => !wasDrag() && path !== tabs.active && void tabs.open(path)} onClose={() => tabs.close([path])} onMenu={(e) => openMenu(e, tabItems(path, props))} />
       ))}
       <button className="icon-btn tabbar__add" onClick={(e) => void openAdd(e)} title="Open another repository" aria-label="Open another repository" data-keys={keyLabel("open_repo")}><Icon name="plus" size={14} /></button>
       <span className="tabbar__drag" data-tauri-drag-region />
@@ -90,16 +95,21 @@ interface RepoTabProps {
   isActive: boolean;
   /** The folder is gone: dimmed, and clicking asks what to do. */
   isMissing: boolean;
+  /** Pixels it is moved while a tab is dragged (itself with the pointer, or aside to make room). */
+  shift: number;
+  isDragged: boolean;
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
   onSelect: () => void;
   onClose: () => void;
   onMenu: (e: React.MouseEvent) => void;
 }
 
-function RepoTab({ path, hint, keys, isActive, isMissing, onSelect, onClose, onMenu }: RepoTabProps) {
-  const cls = ["repo-tab", isActive && "repo-tab--active", isMissing && "repo-tab--missing"].filter(Boolean).join(" ");
+function RepoTab({ path, hint, keys, isActive, isMissing, shift, isDragged, onPointerDown, onSelect, onClose, onMenu }: RepoTabProps) {
+  const cls = ["repo-tab", isActive && "repo-tab--active", isMissing && "repo-tab--missing", isDragged && "repo-tab--dragged"].filter(Boolean).join(" ");
   const title = isMissing ? `${path}\nThe folder isn't there anymore. Click to remove it or locate it.` : keys ? `${path} (${keys})` : path;
   return (
     <div className={cls} role="tab" aria-selected={isActive} tabIndex={0} title={title} data-keys={keys || undefined}
+      style={shift ? { transform: `translateX(${shift}px)` } : undefined} onPointerDown={onPointerDown}
       onClick={onSelect} onAuxClick={(e) => e.button === 1 && onClose()} onContextMenu={onMenu}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect()}>
       {isMissing && <Icon name="alert" size={12} />}
