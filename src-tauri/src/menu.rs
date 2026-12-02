@@ -85,8 +85,20 @@ fn repo_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .item(&plain(app, "branch_history", "Branch History…")?)
         .separator()
         .item(&plain(app, "apply_patch", "Apply Patch…")?)
+        .item(&flow_menu(app)?)
         .item(&plain(app, "add_submodule", "Add Submodule…")?)
         .item(&plain(app, "update_submodules", "Update All Submodules")?)
+        .build()
+}
+
+fn flow_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
+    SubmenuBuilder::new(app, "Git Flow")
+        .item(&plain(app, "flow_feature", "Start Feature…")?)
+        .item(&plain(app, "flow_release", "Start Release…")?)
+        .item(&plain(app, "flow_hotfix", "Start Hotfix…")?)
+        .item(&plain(app, "flow_finish", "Finish Current Branch…")?)
+        .separator()
+        .item(&plain(app, "flow_setup", "Branch Rules…")?)
         .build()
 }
 

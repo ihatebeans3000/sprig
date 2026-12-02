@@ -137,4 +137,12 @@ fn option_dialog_payloads_reach_rust() {
     reaches("update_submodules", json!({ "repo": repo, "path": null }));
     reaches("add_submodule", json!({ "repo": repo, "url": "", "path": "libs/x" }));
     reaches("remove_submodule", json!({ "repo": repo, "path": "libs/x" }));
+    reaches("inspect_patch", json!({ "repo": repo, "file": "/nowhere.patch" }));
+    reaches("apply_patch", json!({ "repo": repo, "file": "/nowhere.patch", "mode": "index", "threeWay": true }));
+    assert_eq!(call(&win, "flow_config", json!({ "repo": repo })).unwrap(), Value::Null);
+    let config = json!({ "main": "main", "develop": "develop", "feature": "feature/", "release": "release/", "hotfix": "hotfix/", "versionTag": "v" });
+    reaches("flow_init", json!({ "repo": repo, "config": config }));
+    reaches("flow_start", json!({ "repo": repo, "kind": "feature", "name": "x", "startAt": null }));
+    let finish = json!({ "tagMessage": "", "deleteBranch": true, "noFf": true, "rebase": false });
+    reaches("flow_finish", json!({ "repo": repo, "branch": "feature/x", "options": finish }));
 }

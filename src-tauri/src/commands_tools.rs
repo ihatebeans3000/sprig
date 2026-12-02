@@ -1,7 +1,9 @@
-//! Submodules (list, set up and update, add, remove) and patch files (inspect, apply).
+//! Submodules (list, set up and update, add, remove), patch files (inspect, apply) and Git Flow (settings, start, finish).
 
 use crate::commands::blocking;
-use crate::git::{self, patch::{PatchInfo, PatchOutcome}, submodule::Submodule, GitResult};
+use crate::git::{
+    self, flow::{FinishOptions, FinishOutcome, FlowConfig}, patch::{PatchInfo, PatchOutcome}, submodule::Submodule, GitResult,
+};
 use std::path::Path;
 
 #[tauri::command]
@@ -34,4 +36,26 @@ pub async fn inspect_patch(repo: String, file: String) -> GitResult<PatchInfo> {
 #[tauri::command]
 pub async fn apply_patch(repo: String, file: String, mode: String, three_way: bool) -> GitResult<PatchOutcome> {
     blocking(move || git::patch::apply(Path::new(&repo), &file, &mode, three_way)).await
+}
+
+/// None until Git Flow is set up in this repository.
+#[tauri::command]
+pub async fn flow_config(repo: String) -> GitResult<Option<FlowConfig>> {
+    blocking(move || git::flow::read(Path::new(&repo))).await
+}
+
+#[tauri::command]
+pub async fn flow_init(repo: String, config: FlowConfig) -> GitResult<()> {
+    blocking(move || git::flow::init(Path::new(&repo), &config)).await
+}
+
+/// kind: feature, release or hotfix. Returns the new branch's name.
+#[tauri::command]
+pub async fn flow_start(repo: String, kind: String, name: String, start_at: Option<String>) -> GitResult<String> {
+    blocking(move || git::flow::start(Path::new(&repo), &kind, &name, start_at.as_deref())).await
+}
+
+#[tauri::command]
+pub async fn flow_finish(repo: String, branch: String, options: FinishOptions) -> GitResult<FinishOutcome> {
+    blocking(move || git::flow::finish(Path::new(&repo), &branch, &options)).await
 }

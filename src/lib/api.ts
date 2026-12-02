@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { runSafely, type Result } from "@/lib/result";
 import type { BlameGroup, Definition, GrepHit, Branch, Commit, CommitDetails, DiffOptions, DiffSource, FileChange, FileContent, FileDiff, FileStat, HistoryTarget, Identity, Remote, RepoFile, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
+import type { FlowConfig } from "@/lib/flowTypes";
 import type { PatchInfo } from "@/lib/patchTypes";
 
 export const api = {
@@ -38,6 +39,7 @@ export const api = {
   discoverRepos: () => runSafely(() => invoke<string[]>("discover_repos")),
   pickFolder: () => runSafely(() => open({ directory: true, multiple: false })),
   pickPatchFile: () => runSafely(() => open({ directory: false, multiple: false, title: "Choose a patch file" })),
+  fetchFlowConfig: (repo: string) => runSafely(() => invoke<FlowConfig | null>("flow_config", { repo })),
   inspectPatch: (repo: string, file: string) => runSafely(() => invoke<PatchInfo>("inspect_patch", { repo, file })),
   /** Clones into folder name under parent and returns its path. Progress comes as "clone-progress" events. */
   cloneRepo: (url: string, parent: string, name: string, submodules: boolean) =>

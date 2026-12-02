@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
+import { useContextMenu } from "@/context/MenuContext";
+import { useFlowMenuItems } from "@/components/flowMenu";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
@@ -89,7 +91,22 @@ function RepoActions() {
       <Tool icon="stash" label="Stash" shortcut="stash" disabled={isBusy || !!head?.unborn} onClick={() => void work.saveStash()} />
       <Tool icon="branch" label="Branch" shortcut="new_branch" disabled={isBusy || !!head?.unborn}
         onClick={() => void newBranch(null, head?.branch ?? "HEAD")} />
+      <FlowTool disabled={isBusy} />
     </div>
+  );
+}
+
+/** Shown once Git Flow is set up in this repository (setting it up is in the palette, the Repository menu and Branches). */
+function FlowTool({ disabled }: { disabled: boolean }) {
+  const { data } = useRepo();
+  const { openMenu } = useContextMenu();
+  const items = useFlowMenuItems();
+  if (!data.flow) return null;
+  return (
+    <button className="tool" disabled={disabled} onClick={(e) => openMenu(e, items)} title="Start or finish a feature, release or hotfix">
+      <Icon name="flow" size={15} />
+      <span>Git Flow</span>
+    </button>
   );
 }
 

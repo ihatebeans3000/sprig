@@ -7,6 +7,8 @@ import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useSubmoduleCommands } from "@/hooks/submoduleFlows";
 import { useCommandContext } from "@/hooks/commandContext";
 import { applyPatch } from "@/hooks/patchFlow";
+import { useFlowCommands } from "@/hooks/flowFlows";
+import { flowKindOf } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 
 function viewHandlers(repo: RepoValue): Handlers {
@@ -45,13 +47,30 @@ function useRepoActionHandlers(repo: RepoValue): Handlers {
   };
 }
 
+/** Git Flow from the palette and the menu bar. Finish takes the current branch when it is a feature, release or hotfix. */
+function useFlowHandlers(repo: RepoValue): Handlers {
+  const flow = useFlowCommands();
+  const idle = (fn: () => unknown) => () => { if (!repo.busy && repo.data.status) void fn(); };
+  const current = repo.data.status?.head.branch ?? "";
+  const isFlowBranch = !!repo.data.flow && !!flowKindOf(repo.data.flow, current);
+  return {
+    flow_setup: idle(flow.setUp),
+    flow_feature: idle(() => flow.start("feature")),
+    flow_release: idle(() => flow.start("release")),
+    flow_hotfix: idle(() => flow.start("hotfix")),
+    flow_finish: idle(() => (isFlowBranch ? flow.finish(current) : repo.notifyError(`${current || "This"} isn't a feature, release or hotfix branch.`, "Can't finish"))),
+  };
+}
+
 export function useRepoCommandHandlers(onClose: () => void, togglePalette: () => void) {
   const repo = useRepo();
   const { settings, saveSettings } = useSettings();
   const actions = useRepoActionHandlers(repo);
+  const flow = useFlowHandlers(repo);
   useCommandHandlers({
     ...viewHandlers(repo),
     ...actions,
+    ...flow,
     search: togglePalette,
     close_repo: onClose,
     toggle_tree: () => void saveSettings({ ...settings, treeView: !settings.treeView }),

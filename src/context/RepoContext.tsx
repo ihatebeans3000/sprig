@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import type { Result } from "@/lib/result";
+import type { FlowConfig } from "@/lib/flowTypes";
 import { appApi } from "@/lib/apiApp";
 import type { ToastAction } from "@/hooks/useToast";
 import { confirmLeave } from "@/lib/unsavedGuard";
@@ -17,11 +18,13 @@ export interface RepoData {
   remotes: Remote[];
   worktrees: Worktree[];
   submodules: Submodule[];
+  /** Git Flow's branch rules; null until it is set up here. */
+  flow: FlowConfig | null;
   /** Used to tell a remote URL's hosting type (when the URL alone can't, e.g. self-hosted GitLab). */
   accounts: Account[];
 }
 
-const EMPTY: RepoData = { status: null, branches: [], tags: [], stashes: [], remotes: [], worktrees: [], submodules: [], accounts: [] };
+const EMPTY: RepoData = { status: null, branches: [], tags: [], stashes: [], remotes: [], worktrees: [], submodules: [], flow: null, accounts: [] };
 
 export interface RepoValue {
   repo: RepoInfo;
@@ -54,14 +57,14 @@ export interface RepoValue {
 const RepoContext = createContext<RepoValue | null>(null);
 
 async function loadRepoData(root: string): Promise<{ data: RepoData; error: string | null }> {
-  const [st, br, tg, ss, rm, wt, sm, ac] = await Promise.all([
+  const [st, br, tg, ss, rm, wt, sm, fl, ac] = await Promise.all([
     api.fetchStatus(root), api.fetchBranches(root), api.fetchTags(root), api.fetchStashes(root), api.fetchRemotes(root),
-    api.fetchWorktrees(root), api.fetchSubmodules(root), appApi.fetchAccounts(),
+    api.fetchWorktrees(root), api.fetchSubmodules(root), api.fetchFlowConfig(root), appApi.fetchAccounts(),
   ]);
   const or = <T,>(r: Result<T[]>): T[] => (r.success ? r.data : []);
   const data: RepoData = {
     status: st.success ? st.data : null,
-    branches: or(br), tags: or(tg), stashes: or(ss), remotes: or(rm), worktrees: or(wt), submodules: or(sm), accounts: or(ac),
+    branches: or(br), tags: or(tg), stashes: or(ss), remotes: or(rm), worktrees: or(wt), submodules: or(sm), flow: fl.success ? fl.data : null, accounts: or(ac),
   };
   return { data, error: st.success ? null : st.error };
 }

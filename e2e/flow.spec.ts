@@ -1,0 +1,52 @@
+// Git Flow: set up the branch rules, start a feature, finish one.
+import { expect, test, type App } from "./app";
+
+const field = (app: App, label: string) => app.page.locator(".dialog .field", { hasText: label }).locator("select, input");
+const check = (app: App, label: string) => app.page.locator(".dialog .check", { hasText: label }).locator("input");
+
+async function runCommand(app: App, text: string) {
+  await app.page.keyboard.press("Meta+t");
+  await app.page.keyboard.type(text);
+  await app.page.keyboard.press("Enter");
+}
+
+test("set up: branch rules with main and develop", async ({ app }) => {
+  await expect(app.page.locator(".tool", { hasText: "Git Flow" })).toHaveCount(0);
+  await runCommand(app, "Git Flow: set up");
+  await expect(app.page.locator(".dialog__title")).toHaveText("Set up Git Flow");
+  await expect(field(app, "Production releases branch")).toHaveValue("main");
+  await expect(field(app, "Next release development branch")).toHaveValue("develop");
+  await expect(app.page.locator(".dialog__note")).toHaveText("develop doesn't exist yet: it is made from main.");
+  await field(app, "Version tag prefix").fill("v");
+  await app.shot("flow-setup");
+  await app.dialogButton("Save");
+  await expect.poll(async () => (await app.argsOf("flow_init"))[0]?.config).toEqual(
+    { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "v" });
+});
+
+test("start a feature from the toolbar's Git Flow menu", async ({ app }) => {
+  await app.flag("__mockFlow", true);
+  await app.refresh();
+  await app.page.locator(".tool", { hasText: "Git Flow" }).click();
+  const items = app.page.locator(".ctxmenu__item");
+  await expect(items.filter({ hasText: "Finish" }).first()).toHaveText("Finish feature/offline-sync…");
+  await items.filter({ hasText: "Start feature" }).click();
+  await field(app, "Feature name").fill("offline-banner");
+  await expect(app.page.locator(".dialog__note")).toHaveText("Makes feature/offline-banner from develop and switches to it.");
+  await app.dialogButton("Start feature");
+  await expect.poll(() => app.argsOf("flow_start")).toEqual([{ repo: expect.any(String), kind: "feature", name: "offline-banner", startAt: "develop" }]);
+});
+
+test("finish a feature from its branch menu, rebased first", async ({ app }) => {
+  await app.flag("__mockFlow", true);
+  await app.refresh();
+  await app.page.locator(".side-row--current", { hasText: "offline-sync" }).click({ button: "right" });
+  await app.page.locator(".ctxmenu__item", { hasText: "Finish feature/offline-sync" }).click();
+  await check(app, "Rebase on develop").check();
+  await expect(app.page.locator(".dialog__note")).toContainText("Replays feature/offline-sync on develop, then merges it into develop");
+  await app.shot("flow-finish");
+  await app.dialogButton("Finish feature");
+  await expect.poll(async () => (await app.argsOf("flow_finish"))[0]).toMatchObject(
+    { branch: "feature/offline-sync", options: { tagMessage: "", deleteBranch: true, noFf: true, rebase: true } });
+  await expect(app.page.locator(".toast")).toContainText("Finished feature/offline-sync: merged into develop.");
+});

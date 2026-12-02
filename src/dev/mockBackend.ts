@@ -135,6 +135,15 @@ const SILENT = ["stage", "unstage", "discard", "apply_hunk", "apply_lines", "res
   "delete_tag", "stash_save", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
   "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from", "update_submodules", "add_submodule", "remove_submodule"];
 // Patches: a format-patch file of two commits, applied cleanly.
+/** window.__mockFlow = true: Git Flow is set up (main, develop, feature/, release/, hotfix/, tags v…). */
+const FLOW = { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "v" };
+const hasFlow = () => (window as unknown as { __mockFlow?: boolean }).__mockFlow === true;
+const flowHandlers: Record<string, (a: Args) => unknown> = {
+  flow_config: () => (hasFlow() ? FLOW : null),
+  flow_start: (a) => `${FLOW[a.kind as "feature" | "release" | "hotfix"]}${String(a.name)}`,
+  flow_finish: () => ({ mergedInto: ["develop"], tag: null, deleted: true }),
+  flow_init: () => null,
+};
 const patchHandlers: Record<string, (a: Args) => unknown> = { inspect_patch: () => ({ files: ["lib/sync/queue_store.dart", "test/sync/queue_store_test.dart"], commits: 2 }), apply_patch: () => ({ conflicts: [] }) };
 
 /** For measuring: set e.g. window.__mockLatency = { commit_diff: 60 } in the console to delay replies to just that command. */
@@ -148,7 +157,7 @@ export function installMockBackend() {
     const args = (payload ?? {}) as Args;
     const conflict = cmd === "read_file" ? conflictFileFor(args) : cmd === "diff_file" ? imageDiffFor(args) : undefined;
     if (conflict) return conflict;
-    const handle = patchHandlers[cmd] ?? imageHandlers[cmd] ?? switchHandlers[cmd] ?? recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
+    const handle = flowHandlers[cmd] ?? patchHandlers[cmd] ?? imageHandlers[cmd] ?? switchHandlers[cmd] ?? recoverHandlers[cmd] ?? readHandlers[cmd] ?? writeHandlers[cmd] ?? fileHandlers[cmd] ?? signInHandlers[cmd];
     if (handle) return delayed(cmd, () => handle(args));
     if (SILENT.includes(cmd)) return null;
     throw new Error(`mock: unknown command ${cmd}`);

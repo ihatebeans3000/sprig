@@ -5,6 +5,8 @@ import { useSettings } from "@/context/SettingsContext";
 import { localName, useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
+import { useFlowCommands } from "@/hooks/flowFlows";
+import { flowKindOf, type FlowConfig } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
 import { IS_MAC } from "@/lib/shortcuts";
@@ -14,6 +16,8 @@ type BranchCommands = ReturnType<typeof useBranchCommands>;
 
 interface MenuDeps {
   remotes: ReturnType<typeof useRemoteCommands>;
+  flow: ReturnType<typeof useFlowCommands>;
+  flowConfig: FlowConfig | null;
   remoteNames: string[];
   cmds: BranchCommands;
   copy: (text: string, what: string) => void;
@@ -44,6 +48,7 @@ function localOnlyItems(d: MenuDeps, b: Branch): MenuEntry[] {
   return [
     "separator",
     { label: "Push…", run: () => void d.remotes.pushBranch(b.name), disabled: d.remoteNames.length === 0 },
+    ...(d.flowConfig && flowKindOf(d.flowConfig, b.name) ? [{ label: `Finish ${b.name}…`, run: () => void d.flow.finish(b.name) }] : []),
     { label: "Rename…", run: () => void d.cmds.renameBranch(b) },
     { label: "Delete…", run: () => void d.cmds.deleteBranch(b), danger: true, disabled: b.current },
   ];
@@ -84,7 +89,7 @@ function useMenuDeps(): MenuDeps {
   const { data } = useRepo();
   const remotes = useRemoteCommands();
   return {
-    cmds, remotes, remoteNames: data.remotes.map((r) => r.name),
+    cmds, remotes, remoteNames: data.remotes.map((r) => r.name), flow: useFlowCommands(), flowConfig: data.flow,
     copy: (t, w) => void copyText(t, w), show, current: data.status?.head.branch ?? null,
   };
 }

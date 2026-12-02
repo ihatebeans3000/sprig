@@ -6,6 +6,7 @@ pub mod config;
 pub mod conflict;
 pub mod diff;
 pub mod files;
+pub mod flow;
 pub mod history;
 pub mod lines;
 pub mod log;
@@ -34,6 +35,8 @@ mod tests_ops;
 mod tests_submodule;
 #[cfg(test)]
 mod tests_patch;
+#[cfg(test)]
+mod tests_flow;
 #[cfg(test)]
 mod tests_clone;
 #[cfg(test)]

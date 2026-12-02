@@ -5,6 +5,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useHiddenRefs } from "@/hooks/useHiddenRefs";
 import { useSubmoduleCommands } from "@/hooks/submoduleFlows";
+import { useFlowMenuItems } from "@/components/flowMenu";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
@@ -36,10 +37,12 @@ export function useSidebarActions() {
   };
 }
 
+/** Submodule and Git Flow entries for the section menus. */
 function useSubmoduleActions() {
   const repo = useRepo();
   const submodules = useSubmoduleCommands();
   return {
+    flowItems: useFlowMenuItems(),
     addSubmodule: { label: "Add submodule…", run: () => void submodules.add(), disabled: !!repo.busy },
     updateSubmodules: { label: "Update all submodules", run: () => void submodules.updateAll(), disabled: !!repo.busy || repo.data.submodules.length === 0 },
   };
@@ -61,7 +64,7 @@ function stashItems(a: Actions): MenuEntry[] {
 }
 
 export function sectionItems(id: SectionId, a: Actions, onTree: (a: TreeAction) => void): MenuEntry[] {
-  if (id === "branches") return [a.newBranch, "separator", ...treeItems(onTree), ...a.unhide];
+  if (id === "branches") return [a.newBranch, "separator", ...a.flowItems, "separator", ...treeItems(onTree), ...a.unhide];
   if (id === "remotes") return [a.fetch, a.addRemote, "separator", ...treeItems(onTree), ...a.unhide];
   if (id === "tags") return [a.newTag];
   if (id === "worktrees") return [a.refresh];

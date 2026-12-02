@@ -4,7 +4,8 @@ export type CommandId =
   | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
-  | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules" | "apply_patch";
+  | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules" | "apply_patch"
+  | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish";
 
 export interface CommandSpec {
   id: CommandId;
@@ -50,6 +51,11 @@ export const COMMANDS: CommandSpec[] = [
   { id: "branch_history", label: "Branch history (undo a reset, amend or rebase)…", group: "Repository" },
   { id: "apply_patch", label: "Apply patch…", group: "Repository" },
   { id: "add_submodule", label: "Add submodule…", group: "Repository" },
+  { id: "flow_setup", label: "Git Flow: set up or change the branch rules…", group: "Repository" },
+  { id: "flow_feature", label: "Git Flow: start a feature…", group: "Repository" },
+  { id: "flow_release", label: "Git Flow: start a release…", group: "Repository" },
+  { id: "flow_hotfix", label: "Git Flow: start a hotfix…", group: "Repository" },
+  { id: "flow_finish", label: "Git Flow: finish the current branch…", group: "Repository" },
   { id: "update_submodules", label: "Update all submodules", group: "Repository" },
   { id: "delete", label: "Unstage (staged) or discard (unstaged) the selected file or lines", group: "Repository" },
 ];

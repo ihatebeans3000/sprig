@@ -1,6 +1,7 @@
 // Calls for commands that modify the repo. Callers show any confirm dialog.
 import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
+import type { FinishOptions, FinishOutcome, FlowConfig, FlowKind } from "@/lib/flowTypes";
 import type { PatchMode, PatchOutcome } from "@/lib/patchTypes";
 import type { RebaseOutcome, RebasePlan, RebaseStep } from "@/lib/rebaseTypes";
 import type { Backup } from "@/lib/recoverTypes";
@@ -65,6 +66,10 @@ export const write = {
   deleteRemoteTracking: (repo: string, name: string) => call<void>("delete_remote_tracking", { repo, name }),
   deleteAllRemoteTracking: (repo: string, remote: string) => call<number>("delete_all_remote_tracking", { repo, remote }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) => call<string>("delete_remote_branch", { repo, remote, branch }),
+  flowInit: (repo: string, config: FlowConfig) => call<void>("flow_init", { repo, config }),
+  /** Returns the new branch's name. */
+  flowStart: (repo: string, kind: FlowKind, name: string, startAt: string | null) => call<string>("flow_start", { repo, kind, name, startAt }),
+  flowFinish: (repo: string, branch: string, options: FinishOptions) => call<FinishOutcome>("flow_finish", { repo, branch, options }),
   /** mode: worktree (files only), index (and staged), commits (git am). */
   applyPatch: (repo: string, file: string, mode: PatchMode, threeWay: boolean) => call<PatchOutcome>("apply_patch", { repo, file, mode, threeWay }),
   /** path null: every submodule. Clones what's missing and checks out the recorded commits. */
