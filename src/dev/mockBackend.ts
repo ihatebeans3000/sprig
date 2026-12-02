@@ -16,6 +16,9 @@ type Args = Record<string, unknown>;
 
 /** For measuring: set window.__mockDetached = true in the console to simulate a detached HEAD (5th commit). */
 const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
+/** window.__mockGone = [paths]: those repository folders are gone (deleted or moved). */
+const gone = () => (window as unknown as { __mockGone?: string[] }).__mockGone ?? [];
+const forgotten = new Set<string>();
 /** window.__mockSubmodules = true gives the repository three submodules: set up, moved with changes, not set up. */
 const hasSubmodules = () => (window as unknown as { __mockSubmodules?: boolean }).__mockSubmodules === true;
 const DEMO_SUBMODULES = [
@@ -66,9 +69,14 @@ async function fakeClone(a: Args): Promise<string> {
 }
 
 const readHandlers: Record<string, (args: Args) => unknown> = {
-  recent_repos: () => demoRecent,
-  forget_repo: () => demoRecent.slice(1),
-  open_repo: (a) => ({ ...demoRepo, root: String(a.path ?? demoRepo.root), name: String(a.path ?? demoRepo.root).split("/").pop() ?? demoRepo.name }),
+  recent_repos: () => demoRecent.filter((p) => !forgotten.has(p)),
+  forget_repo: (a) => { forgotten.add(String(a.path)); return demoRecent.filter((p) => !forgotten.has(p)); },
+  missing_repos: (a) => (a.paths as string[]).filter((p) => gone().includes(p)),
+  open_repo: (a) => {
+    const path = String(a.path ?? demoRepo.root);
+    if (gone().includes(path)) throw new Error(`${path} is not a git repository.`);
+    return { ...demoRepo, root: path, name: path.split("/").pop() ?? demoRepo.name };
+  },
   status: () => withMockConflict(isDetached() ? { ...demoStatus, head: { ...demoStatus.head, branch: null, detached: true, oid: DEMO_COMMITS[4].oid, upstream: null, ahead: 0, behind: 0 } } : demoStatus),
   branches: () => makeDemoBranches(),
   tags: () => DEMO_TAGS,

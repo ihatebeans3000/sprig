@@ -10,6 +10,8 @@ export const api = {
   openRepo: (path: string) => runSafely(() => invoke<RepoInfo>("open_repo", { path })),
   fetchRecentRepos: () => runSafely(() => invoke<string[]>("recent_repos")),
   forgetRepo: (path: string) => runSafely(() => invoke<string[]>("forget_repo", { path })),
+  /** The ones whose folder is gone or isn't a repository anymore. */
+  missingRepos: (paths: string[]) => runSafely(() => invoke<string[]>("missing_repos", { paths })),
   fetchStatus: (repo: string) => runSafely(() => invoke<Status>("status", { repo })),
   fetchDiff: (repo: string, path: string, origPath: string | null, source: DiffSource, options: DiffOptions) =>
     runSafely(() => invoke<FileDiff>("diff_file", { repo, path, origPath, source, options })),

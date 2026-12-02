@@ -54,13 +54,16 @@ function useTrackedFiles(root: string) {
   return files;
 }
 
-/** Recent repos → this repo's worktrees → repos found in dev folders. Excludes the one open now. */
+/** Recent repos → this repo's worktrees → repos found in dev folders. Excludes the one open now and ones whose folder is gone. */
 function useProjectItems(onOpenRepo: (path: string) => void): PaletteItem[] {
   const { repo, data } = useRepo();
   const [paths, setPaths] = useState<{ recent: string[]; found: string[] }>({ recent: [], found: [] });
   useEffect(() => {
-    void Promise.all([api.fetchRecentRepos(), api.discoverRepos()]).then(([r, f]) =>
-      setPaths({ recent: r.success ? r.data : [], found: f.success ? f.data : [] }));
+    void Promise.all([api.fetchRecentRepos(), api.discoverRepos()]).then(async ([r, f]) => {
+      const recent = r.success ? r.data : [];
+      const gone = await api.missingRepos(recent);
+      setPaths({ recent: recent.filter((p) => !(gone.success && gone.data.includes(p))), found: f.success ? f.data : [] });
+    });
   }, []);
   const worktreeOf = new Map(data.worktrees.map((w) => [w.path, w]));
   const all = [...paths.recent, ...data.worktrees.map((w) => w.path), ...paths.found];

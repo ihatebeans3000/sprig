@@ -6,6 +6,9 @@ import { useSettings } from "@/context/SettingsContext";
 import { api } from "@/lib/api";
 import { matchTabNumber } from "@/lib/shortcuts";
 import { confirmLeave } from "@/lib/unsavedGuard";
+import { useAskAboutMissing, useMissingRepos } from "@/hooks/useRepoList";
+import { useDialogs } from "@/context/DialogContext";
+import { splitPath } from "@/lib/format";
 import type { RepoInfo } from "@/lib/types";
 
 /** Max recent repos taken on the first fill. */
@@ -26,29 +29,43 @@ function useTabStore() {
 
 type TabStore = ReturnType<typeof useTabStore>;
 
-/** Opens a repo. Rapid repeated clicks open only the last one. pending is the path being opened (its tab shows as active right away). */
-function useOpener(store: TabStore, showError: (text: string) => void) {
+/** On a failed open: a repository whose folder is gone gets onMissing ("skip" at startup, so the next tab opens instead), anything else the error. */
+async function reportFailure(path: string, error: string, onMissing: ((path: string) => void) | "skip", showError: (text: string) => void) {
+  const gone = await api.missingRepos([path]);
+  if (!(gone.success && gone.data.includes(path))) showError(error);
+  else if (onMissing !== "skip") onMissing(path);
+}
+
+/**
+ * Opens a repo; resolves to its root, or null. Rapid repeated clicks open only the last one. pending is the path being
+ * opened (its tab shows as active right away).
+ */
+function useOpener(store: TabStore, showError: (text: string) => void, onMissing: (path: string) => void) {
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const seq = useRef(0);
-  const open = useCallback(async (path: string) => {
-    if (!(await confirmLeave())) return;
+  const open = useCallback(async (path: string, ifMissing: "ask" | "skip" = "ask"): Promise<string | null> => {
+    if (!(await confirmLeave())) return null;
     const mine = ++seq.current;
     setPending(path);
     const res = await api.openRepo(path);
-    if (mine !== seq.current) return;
+    if (mine !== seq.current) return null;
     setPending(null);
-    if (!res.success) return showError(res.error);
+    if (!res.success) return reportFailure(path, res.error, ifMissing === "ask" ? onMissing : "skip", showError).then(() => null);
     setRepo(res.data);
     if (!store.current.current.includes(res.data.root)) store.update([...store.current.current, res.data.root]);
-  }, [store, showError]);
+    return res.data.root;
+  }, [store, showError, onMissing]);
   const close = useCallback(() => { seq.current++; setPending(null); setRepo(null); }, []);
   return { repo, pending, open, close };
 }
 
 type Opener = ReturnType<typeof useOpener>;
 
-/** Startup: once, after settings load. If tabs were never set, fills them from recent repos, then opens the most recently opened tab. */
+/**
+ * Startup: once, after settings load. If tabs were never set, fills them from recent repos, then opens the most recently
+ * opened tab; if its folder is gone, the next one (gone tabs stay, dimmed, until removed).
+ */
 function useStartup(store: TabStore, open: Opener["open"]) {
   const [isBooting, setBooting] = useState(true);
   const started = useRef(false);
@@ -59,8 +76,8 @@ function useStartup(store: TabStore, open: Opener["open"]) {
       const recent = res.success ? res.data : [];
       const tabs = store.saved ?? recent.slice(0, SEED_COUNT);
       store.update(tabs, store.saved === null);
-      const first = recent.find((p) => tabs.includes(p)) ?? tabs[0];
-      if (first) await open(first);
+      const order = [...new Set([...recent.filter((p) => tabs.includes(p)), ...tabs])];
+      for (const path of order) if (await open(path, "skip")) break;
       setBooting(false);
     });
   }, [store, open]);
@@ -126,22 +143,71 @@ function useNumberTabs(goTo: (index: number) => void) {
   }, []);
 }
 
+/** Removing a repository from Sprig (its tab and its place in the recent list; files stay) and locating a gone one. */
+function useListActions(store: TabStore, opener: Opener, close: (paths: string[]) => Promise<void>) {
+  const { missing, recheck } = useMissingRepos(store.tabs);
+  /** Bumps when a repository leaves the list, so lists outside the tabs (the welcome screen) reload. */
+  const [listVersion, setListVersion] = useState(0);
+  const bump = () => setListVersion((v) => v + 1);
+  const remove = async (path: string) => {
+    await close([path]);
+    await api.forgetRepo(path);
+    recheck();
+    bump();
+  };
+  return { missing, remove, removeAsking: useRemoveAsking(remove), locate: useLocate(store, opener, bump), listVersion };
+}
+
+function useRemoveAsking(remove: (path: string) => Promise<void>) {
+  const { confirm } = useDialogs();
+  return async (path: string) => {
+    const ok = await confirm({ title: `Remove ${splitPath(path).name} from Sprig?`, confirmLabel: "Remove",
+      message: `Its tab closes and it leaves the recent list. ${path} stays as it is on disk.` });
+    if (ok) await remove(path);
+  };
+}
+
+/** Opens the folder picked for a gone repository and puts it in the gone one's tab. */
+function useLocate(store: TabStore, opener: Opener, onChanged: () => void) {
+  return async (path: string) => {
+    const picked = await api.pickFolder();
+    const root = picked.success && typeof picked.data === "string" ? await opener.open(picked.data) : null;
+    if (!root) return;
+    store.update(store.current.current.filter((t) => t !== root).map((t) => (t === path ? root : t)));
+    await api.forgetRepo(path);
+    onChanged();
+  };
+}
+
+/** What a click on a gone repository does: asks, then removes it or locates it. */
+function useMissingHandler(ref: React.MutableRefObject<(path: string) => void>, list: ReturnType<typeof useListActions>) {
+  const ask = useAskAboutMissing();
+  ref.current = (path) => void ask(path).then((how) => (how === "remove" ? list.remove(path) : how === "locate" ? list.locate(path) : undefined));
+}
+
 export function useRepoTabs(showError: (text: string) => void) {
   const store = useTabStore();
-  const opener = useOpener(store, showError);
+  const onMissing = useRef<(path: string) => void>(() => undefined);
+  const opener = useOpener(store, showError, useCallback((p: string) => onMissing.current(p), []));
   const isBooting = useStartup(store, opener.open);
   const { active, close, cycle } = useTabActions(store, opener);
-  useCtrlTab(cycle);
-  useNumberTabs((index) => {
-    const target = store.current.current[index];
-    if (target && target !== active) void opener.open(target);
-  });
+  const list = useListActions(store, opener, close);
+  useMissingHandler(onMissing, list);
+  useTabKeys(store, opener, active, cycle);
   const pick = async () => {
     const res = await api.pickFolder();
     if (!res.success) return showError(res.error);
     if (typeof res.data === "string") await opener.open(res.data);
   };
-  return { repo: opener.repo, tabs: store.tabs, active, isBusy: isBooting || opener.pending !== null, open: opener.open, pick, close, cycle };
+  return { repo: opener.repo, tabs: store.tabs, active, isBusy: isBooting || opener.pending !== null, open: opener.open, pick, close, cycle, ...list };
+}
+
+function useTabKeys(store: TabStore, opener: Opener, active: string | null, cycle: (step: number) => void) {
+  useCtrlTab(cycle);
+  useNumberTabs((index) => {
+    const target = store.current.current[index];
+    if (target && target !== active) void opener.open(target);
+  });
 }
 
 export type RepoTabs = ReturnType<typeof useRepoTabs>;

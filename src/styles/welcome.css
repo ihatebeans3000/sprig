@@ -34,5 +34,8 @@
 .recent__name { font-weight: 560; }
 .recent__path { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent__forget { visibility: hidden; }
+.recent__item--missing .recent__name, .recent__item--missing .recent__path { color: var(--text-3); }
+.recent__item--missing > .icon { color: var(--st-modified); }
+.recent__missing { margin-left: 8px; color: var(--st-modified); font-size: 11px; font-weight: 500; }
 .recent__item:hover .recent__forget { visibility: visible; }
 .welcome__empty { padding: 24px 8px; color: var(--text-3); border-bottom: 1px solid var(--hair); }

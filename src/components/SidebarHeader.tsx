@@ -24,9 +24,11 @@ function repoEntry(path: string, current: string, hint: string, props: RepoSwitc
 async function switchItems(current: string, worktrees: Worktree[], props: RepoSwitchProps): Promise<MenuEntry[]> {
   const res = await api.fetchRecentRepos();
   const repos = res.success ? res.data : [];
+  const gone = await api.missingRepos(repos);
+  const isGone = (p: string) => gone.success && gone.data.includes(p);
   const others = worktrees.filter((w) => !repos.includes(w.path));
   return [
-    ...repos.map((path) => repoEntry(path, current, shortParent(path), props)),
+    ...repos.map((path) => repoEntry(path, current, isGone(path) ? "missing" : shortParent(path), props)),
     ...(repos.length ? ["separator" as const] : []),
     ...others.map((w) => repoEntry(w.path, current, `worktree · ${w.branch ?? "detached"}`, props)),
     ...(others.length ? ["separator" as const] : []),

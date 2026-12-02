@@ -137,6 +137,8 @@ fn option_dialog_payloads_reach_rust() {
     reaches("update_submodules", json!({ "repo": repo, "path": null }));
     reaches("add_submodule", json!({ "repo": repo, "url": "", "path": "libs/x" }));
     reaches("remove_submodule", json!({ "repo": repo, "path": "libs/x" }));
+    let missing = call(&win, "missing_repos", json!({ "paths": [repo.clone(), "/nowhere/gone"] })).unwrap();
+    assert_eq!(missing, json!(["/nowhere/gone"]), "the demo repo is there, the other isn't");
     reaches("inspect_patch", json!({ "repo": repo, "file": "/nowhere.patch" }));
     reaches("apply_patch", json!({ "repo": repo, "file": "/nowhere.patch", "mode": "index", "threeWay": true }));
     assert_eq!(call(&win, "flow_config", json!({ "repo": repo })).unwrap(), Value::Null);

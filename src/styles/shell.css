@@ -114,6 +114,9 @@
 .side-row__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .side-row__meta { font-family: var(--mono); font-size: 11px; color: var(--text-3); }
 .side-row__meta--note { color: var(--st-modified); }
+/* A tab whose folder is gone: dimmed, with a warning mark. */
+.repo-tab--missing { color: var(--text-3); }
+.repo-tab--missing .icon { flex: none; color: var(--st-modified); }
 .side-row--shown { background: var(--bg-raised); color: var(--text); }
 .side-row--current { color: var(--text); font-weight: 600; }
 .side-row--current .icon { color: var(--accent); }

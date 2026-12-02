@@ -76,6 +76,13 @@ function useCloneWindow(tabs: RepoTabs, showDone: (text: string) => void) {
   return { isOpen, open: () => setOpen(true), close: () => setOpen(false), onCloned };
 }
 
+function useAppCommands(tabs: RepoTabs, openSettings: () => void, openClone: () => void) {
+  useCommandHandlers({
+    settings: openSettings, open_repo: () => void tabs.pick(), clone_repo: openClone, next_tab: () => tabs.cycle(1), prev_tab: () => tabs.cycle(-1),
+    remove_repo: () => tabs.active && void tabs.removeAsking(tabs.active),
+  });
+}
+
 function AppBody() {
   const { toast, showError: toastError, showDone, dismissToast } = useToast();
   const errors = useErrorNotices(toastError);
@@ -85,7 +92,7 @@ function AppBody() {
   const clone = useCloneWindow(tabs, showDone);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => setSettingsOpen(true);
-  useCommandHandlers({ settings: openSettings, open_repo: () => void tabs.pick(), clone_repo: clone.open, next_tab: () => tabs.cycle(1), prev_tab: () => tabs.cycle(-1) });
+  useAppCommands(tabs, openSettings, clone.open);
   return (
     <ErrorBarProvider value={errors.value}><div className="app-frame">
       <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
@@ -112,7 +119,7 @@ function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings }: Rep
   const open = (p: string) => void tabs.open(p);
   const pick = () => void tabs.pick();
   const closeActive = () => tabs.active && tabs.close([tabs.active]);
-  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} />;
+  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} listVersion={tabs.listVersion} />;
   return (
     <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} clearError={clearError} openRepo={open} pickRepo={pick}>
       <FilesProvider>

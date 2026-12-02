@@ -35,6 +35,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands::open_repo,
         commands::recent_repos,
         commands::forget_repo,
+        commands::missing_repos,
         commands::status,
         commands::diff_file,
         commands::log,

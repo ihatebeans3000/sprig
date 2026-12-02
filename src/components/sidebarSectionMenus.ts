@@ -10,6 +10,7 @@ import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
+import { useRunCommand } from "@/context/ShortcutContext";
 import { IS_MAC, keyLabel } from "@/lib/shortcuts";
 
 export type TreeAction = "expand" | "collapse";
@@ -80,6 +81,7 @@ export function blankItems(a: Actions): MenuEntry[] {
 /** Repository header row right-click: open folder, copy path, other repositories. */
 export function useRepoItems(onPick: () => void, onClose: () => void) {
   const { repo, notifyError } = useRepo();
+  const run = useRunCommand();
   const { settings } = useSettings();
   const { copyText } = useCommitCommands();
   const editor = settings.editorCommand.trim();
@@ -92,5 +94,6 @@ export function useRepoItems(onPick: () => void, onClose: () => void) {
     "separator",
     { label: "Open repository…", run: onPick, hint: keyLabel("open_repo") },
     { label: "Close tab", run: onClose, hint: keyLabel("close_repo") },
+    { label: "Remove from Sprig…", run: () => run("remove_repo") },
   ];
 }

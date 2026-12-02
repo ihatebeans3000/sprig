@@ -5,7 +5,7 @@ export type CommandId =
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
   | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules" | "apply_patch"
-  | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish";
+  | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish" | "remove_repo";
 
 export interface CommandSpec {
   id: CommandId;
@@ -50,6 +50,7 @@ export const COMMANDS: CommandSpec[] = [
   { id: "restore_discarded", label: "Restore discarded changes…", group: "Repository" },
   { id: "branch_history", label: "Branch history (undo a reset, amend or rebase)…", group: "Repository" },
   { id: "apply_patch", label: "Apply patch…", group: "Repository" },
+  { id: "remove_repo", label: "Remove this repository from Sprig (files stay)…", group: "Repository" },
   { id: "add_submodule", label: "Add submodule…", group: "Repository" },
   { id: "flow_setup", label: "Git Flow: set up or change the branch rules…", group: "Repository" },
   { id: "flow_feature", label: "Git Flow: start a feature…", group: "Repository" },

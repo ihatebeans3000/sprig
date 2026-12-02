@@ -26,8 +26,11 @@ function tabItems(path: string, props: TabBarProps): MenuEntry[] {
     { label: "Close other tabs", run: () => tabs.close(tabs.tabs.filter((t) => t !== path)), disabled: tabs.tabs.length < 2 },
     { label: "Close tabs to the right", run: () => tabs.close(tabs.tabs.slice(at + 1)), disabled: at === tabs.tabs.length - 1 },
     "separator",
-    { label: IS_MAC ? "Reveal in Finder" : "Show in Explorer", run: () => void appApi.revealFile(path, "").then((r) => !r.success && showError(r.error)) },
+    ...(tabs.missing.has(path) ? [{ label: "Locate…", run: () => void tabs.locate(path) }]
+      : [{ label: IS_MAC ? "Reveal in Finder" : "Show in Explorer", run: () => void appApi.revealFile(path, "").then((r) => !r.success && showError(r.error)) }]),
     { label: "Copy path", run: copy },
+    "separator",
+    { label: "Remove from Sprig…", run: () => void tabs.removeAsking(path) },
   ];
 }
 
@@ -35,8 +38,10 @@ function tabItems(path: string, props: TabBarProps): MenuEntry[] {
 async function addItems(tabs: RepoTabs, clone: () => void): Promise<MenuEntry[]> {
   const res = await api.fetchRecentRepos();
   const others = (res.success ? res.data : []).filter((p) => !tabs.tabs.includes(p));
+  const gone = await api.missingRepos(others);
+  const isGone = (p: string) => gone.success && gone.data.includes(p);
   return [
-    ...others.map((p): MenuEntry => ({ label: splitPath(p).name, hint: shortParent(p), run: () => void tabs.open(p) })),
+    ...others.map((p): MenuEntry => ({ label: splitPath(p).name, hint: isGone(p) ? "missing" : shortParent(p), run: () => void tabs.open(p) })),
     ...(others.length ? ["separator" as const] : []),
     { label: "Open repository…", run: () => void tabs.pick(), hint: keyLabel("open_repo") },
     { label: "Clone repository…", run: clone },
@@ -68,7 +73,7 @@ export function TabBar(props: TabBarProps) {
     <div className={isCollapsed ? "tabbar tabbar--lead" : "tabbar"} role="tablist" aria-label="Open repositories" data-tauri-drag-region>
       {isCollapsed && <SidebarToggle />}
       {tabs.tabs.map((path, i) => (
-        <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} keys={i < 9 ? tabKeyLabel(i + 1) : ""} isActive={path === tabs.active}
+        <RepoTab key={path} path={path} hint={hints.get(path) ?? ""} keys={i < 9 ? tabKeyLabel(i + 1) : ""} isActive={path === tabs.active} isMissing={tabs.missing.has(path)}
           onSelect={() => path !== tabs.active && void tabs.open(path)} onClose={() => tabs.close([path])} onMenu={(e) => openMenu(e, tabItems(path, props))} />
       ))}
       <button className="icon-btn tabbar__add" onClick={(e) => void openAdd(e)} title="Open another repository" aria-label="Open another repository" data-keys={keyLabel("open_repo")}><Icon name="plus" size={14} /></button>
@@ -83,16 +88,21 @@ interface RepoTabProps {
   /** Shortcut that jumps here (⌃1…), shown in the tooltip. */
   keys: string;
   isActive: boolean;
+  /** The folder is gone: dimmed, and clicking asks what to do. */
+  isMissing: boolean;
   onSelect: () => void;
   onClose: () => void;
   onMenu: (e: React.MouseEvent) => void;
 }
 
-function RepoTab({ path, hint, keys, isActive, onSelect, onClose, onMenu }: RepoTabProps) {
+function RepoTab({ path, hint, keys, isActive, isMissing, onSelect, onClose, onMenu }: RepoTabProps) {
+  const cls = ["repo-tab", isActive && "repo-tab--active", isMissing && "repo-tab--missing"].filter(Boolean).join(" ");
+  const title = isMissing ? `${path}\nThe folder isn't there anymore. Click to remove it or locate it.` : keys ? `${path} (${keys})` : path;
   return (
-    <div className={isActive ? "repo-tab repo-tab--active" : "repo-tab"} role="tab" aria-selected={isActive} tabIndex={0} title={keys ? `${path} (${keys})` : path} data-keys={keys || undefined}
+    <div className={cls} role="tab" aria-selected={isActive} tabIndex={0} title={title} data-keys={keys || undefined}
       onClick={onSelect} onAuxClick={(e) => e.button === 1 && onClose()} onContextMenu={onMenu}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onSelect()}>
+      {isMissing && <Icon name="alert" size={12} />}
       <span className="repo-tab__name">{splitPath(path).name}{hint && <span className="repo-tab__hint">{hint}</span>}</span>
       <button className="repo-tab__close" tabIndex={-1} aria-label={`Close ${splitPath(path).name}`} title="Close tab"
         onClick={(e) => { e.stopPropagation(); onClose(); }}><Icon name="close" size={12} /></button>

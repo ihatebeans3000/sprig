@@ -36,6 +36,13 @@ pub async fn recent_repos<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Vec
     Ok(recent::load(&config_dir(&app)?))
 }
 
+/// Of these registered repositories, the ones whose folder is gone or no longer holds a repository (deleted, moved, on a
+/// drive that isn't connected). Only checks for the folder and its .git, so it's cheap enough for every list.
+#[tauri::command]
+pub async fn missing_repos(paths: Vec<String>) -> GitResult<Vec<String>> {
+    Ok(paths.into_iter().filter(|p| !Path::new(p).join(".git").exists()).collect())
+}
+
 #[tauri::command]
 pub async fn forget_repo<R: Runtime>(app: tauri::AppHandle<R>, path: String) -> GitResult<Vec<String>> {
     recent::forget(&config_dir(&app)?, &path)

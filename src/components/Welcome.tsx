@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { SprigMark } from "@/components/SprigMark";
 import { useRunCommand } from "@/context/ShortcutContext";
+import { useMissingRepos } from "@/hooks/useRepoList";
 import { api } from "@/lib/api";
 import { splitPath } from "@/lib/format";
 import { keyLabel } from "@/lib/shortcuts";
@@ -11,22 +12,29 @@ interface WelcomeProps {
   onOpen: (path: string) => void;
   onPick: () => void;
   onOpenSettings: () => void;
+  /** Changes when a repository was removed or located elsewhere: the list reloads. */
+  listVersion: number;
 }
 
-function useRecentRepos() {
+/** The recent list, which of them are gone, and removing one or every gone one. */
+function useRecentRepos(listVersion: number) {
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
     void api.fetchRecentRepos().then((res) => res.success && setRecent(res.data));
-  }, []);
-  const forget = async (path: string) => {
-    const res = await api.forgetRepo(path);
-    if (res.success) setRecent(res.data);
+  }, [listVersion]);
+  const { missing, recheck } = useMissingRepos(recent);
+  const forget = async (paths: string[]) => {
+    for (const path of paths) {
+      const res = await api.forgetRepo(path);
+      if (res.success) setRecent(res.data);
+    }
+    recheck();
   };
-  return { recent, forget };
+  return { recent, missing, forget };
 }
 
-export function Welcome({ onOpen, onPick, onOpenSettings }: WelcomeProps) {
-  const { recent, forget } = useRecentRepos();
+export function Welcome({ onOpen, onPick, onOpenSettings, listVersion }: WelcomeProps) {
+  const { recent, missing, forget } = useRecentRepos(listVersion);
   const run = useRunCommand();
   return (
     <main className="welcome">
@@ -35,14 +43,21 @@ export function Welcome({ onOpen, onPick, onOpenSettings }: WelcomeProps) {
         <Wordmark onOpenSettings={onOpenSettings} />
         <div className="welcome__head">
           <span className="welcome__label">Recent repositories</span>
-          <span className="welcome__actions">
-            <button className="btn" onClick={() => run("clone_repo")}>Clone…</button>
-            <button className="btn btn--primary" onClick={onPick}>Open repository… <kbd className="kbd kbd--on-primary">{keyLabel("open_repo")}</kbd></button>
-          </span>
+          <WelcomeActions missing={missing.size} onRemoveMissing={() => void forget([...missing])} onClone={() => run("clone_repo")} onPick={onPick} />
         </div>
-        <RecentList paths={recent} onOpen={onOpen} onForget={forget} />
+        <RecentList paths={recent} missing={missing} onOpen={onOpen} onForget={(p) => void forget([p])} />
       </div>
     </main>
+  );
+}
+
+function WelcomeActions({ missing, onRemoveMissing, onClone, onPick }: { missing: number; onRemoveMissing: () => void; onClone: () => void; onPick: () => void }) {
+  return (
+    <span className="welcome__actions">
+      {missing > 0 && <button className="btn btn--ghost" onClick={onRemoveMissing} title="Removes the repositories whose folder is gone from this list">Remove missing ({missing})</button>}
+      <button className="btn" onClick={onClone}>Clone…</button>
+      <button className="btn btn--primary" onClick={onPick}>Open repository… <kbd className="kbd kbd--on-primary">{keyLabel("open_repo")}</kbd></button>
+    </span>
   );
 }
 
@@ -60,31 +75,33 @@ function Wordmark({ onOpenSettings }: { onOpenSettings: () => void }) {
 
 interface RecentListProps {
   paths: string[];
+  missing: Set<string>;
   onOpen: (path: string) => void;
   onForget: (path: string) => void;
 }
 
-function RecentList({ paths, onOpen, onForget }: RecentListProps) {
+function RecentList({ paths, missing, onOpen, onForget }: RecentListProps) {
   if (paths.length === 0) {
     return <p className="welcome__empty">Open a folder that has a git repository to get started.</p>;
   }
   return (
     <ul className="recent">
-      {paths.map((path) => <RecentItem key={path} path={path} onOpen={onOpen} onForget={onForget} />)}
+      {paths.map((path) => <RecentItem key={path} path={path} isMissing={missing.has(path)} onOpen={onOpen} onForget={onForget} />)}
     </ul>
   );
 }
 
-function RecentItem({ path, onOpen, onForget }: { path: string } & Omit<RecentListProps, "paths">) {
+function RecentItem({ path, isMissing, onOpen, onForget }: { path: string; isMissing: boolean } & Omit<RecentListProps, "paths" | "missing">) {
   const forgetOnly = (e: React.MouseEvent) => {
     e.stopPropagation();
     onForget(path);
   };
   return (
-    <li className="recent__item" onClick={() => onOpen(path)} title={path}>
-      <Icon name="folder" />
+    <li className={isMissing ? "recent__item recent__item--missing" : "recent__item"} onClick={() => onOpen(path)}
+      title={isMissing ? `${path}\nThe folder isn't there anymore. Click to remove it or locate it.` : path}>
+      <Icon name={isMissing ? "alert" : "folder"} />
       <div className="recent__text">
-        <div className="recent__name">{splitPath(path).name}</div>
+        <div className="recent__name">{splitPath(path).name}{isMissing && <span className="recent__missing">missing</span>}</div>
         <div className="recent__path">{path}</div>
       </div>
       <button className="btn btn--ghost btn--small recent__forget" onClick={forgetOnly}>Remove</button>
