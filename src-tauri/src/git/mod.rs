@@ -12,6 +12,7 @@ pub mod log;
 pub mod range;
 pub mod rebase;
 pub mod ops;
+pub mod patch;
 pub mod refs;
 pub mod remote;
 pub mod repo;
@@ -31,6 +32,8 @@ mod tests;
 mod tests_ops;
 #[cfg(test)]
 mod tests_submodule;
+#[cfg(test)]
+mod tests_patch;
 #[cfg(test)]
 mod tests_clone;
 #[cfg(test)]

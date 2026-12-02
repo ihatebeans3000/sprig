@@ -4,7 +4,7 @@ mod commands_clone;
 mod commands_files;
 mod commands_github;
 mod commands_recover;
-mod commands_submodule;
+mod commands_tools;
 mod dart_packages;
 mod commands_write;
 mod account_repos;
@@ -68,10 +68,12 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::push_tag,
         commands_write::push_branch,
         commands_write::discard_and_switch,
-        commands_submodule::submodules,
-        commands_submodule::update_submodules,
-        commands_submodule::add_submodule,
-        commands_submodule::remove_submodule,
+        commands_tools::submodules,
+        commands_tools::update_submodules,
+        commands_tools::add_submodule,
+        commands_tools::remove_submodule,
+        commands_tools::inspect_patch,
+        commands_tools::apply_patch,
         commands_write::pull_from,
         commands_write::delete_remote_tag,
         commands_write::prune_remote,

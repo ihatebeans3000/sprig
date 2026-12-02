@@ -5,6 +5,8 @@ import { useCommandHandlers, type Handlers } from "@/context/ShortcutContext";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useSubmoduleCommands } from "@/hooks/submoduleFlows";
+import { useCommandContext } from "@/hooks/commandContext";
+import { applyPatch } from "@/hooks/patchFlow";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 
 function viewHandlers(repo: RepoValue): Handlers {
@@ -28,6 +30,7 @@ function useRepoActionHandlers(repo: RepoValue): Handlers {
   const work = useWorkCommands();
   const { newBranch } = useBranchCommands();
   const submodules = useSubmoduleCommands();
+  const ctx = useCommandContext();
   const idle = (fn: () => unknown) => () => { if (!repo.busy && repo.data.status) void fn(); };
   return {
     fetch: idle(remote.fetchAll),
@@ -37,6 +40,7 @@ function useRepoActionHandlers(repo: RepoValue): Handlers {
     stash: idle(work.saveStash),
     new_branch: idle(() => newBranch(null, repo.data.status?.head.branch ?? "HEAD")),
     add_submodule: idle(submodules.add),
+    apply_patch: idle(() => applyPatch(ctx)),
     update_submodules: idle(submodules.updateAll),
   };
 }
