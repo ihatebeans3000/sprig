@@ -5,7 +5,7 @@ import type { Result } from "@/lib/result";
 import { appApi } from "@/lib/apiApp";
 import type { ToastAction } from "@/hooks/useToast";
 import { confirmLeave } from "@/lib/unsavedGuard";
-import type { Account, Branch, HistoryTarget, Remote, RepoInfo, StashEntry, Status, Tag, Worktree } from "@/lib/types";
+import type { Account, Branch, HistoryTarget, Remote, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
 
 export type View = "changes" | "history" | "files";
 
@@ -16,11 +16,12 @@ export interface RepoData {
   stashes: StashEntry[];
   remotes: Remote[];
   worktrees: Worktree[];
+  submodules: Submodule[];
   /** Used to tell a remote URL's hosting type (when the URL alone can't, e.g. self-hosted GitLab). */
   accounts: Account[];
 }
 
-const EMPTY: RepoData = { status: null, branches: [], tags: [], stashes: [], remotes: [], worktrees: [], accounts: [] };
+const EMPTY: RepoData = { status: null, branches: [], tags: [], stashes: [], remotes: [], worktrees: [], submodules: [], accounts: [] };
 
 export interface RepoValue {
   repo: RepoInfo;
@@ -53,14 +54,14 @@ export interface RepoValue {
 const RepoContext = createContext<RepoValue | null>(null);
 
 async function loadRepoData(root: string): Promise<{ data: RepoData; error: string | null }> {
-  const [st, br, tg, ss, rm, wt, ac] = await Promise.all([
+  const [st, br, tg, ss, rm, wt, sm, ac] = await Promise.all([
     api.fetchStatus(root), api.fetchBranches(root), api.fetchTags(root), api.fetchStashes(root), api.fetchRemotes(root),
-    api.fetchWorktrees(root), appApi.fetchAccounts(),
+    api.fetchWorktrees(root), api.fetchSubmodules(root), appApi.fetchAccounts(),
   ]);
   const or = <T,>(r: Result<T[]>): T[] => (r.success ? r.data : []);
   const data: RepoData = {
     status: st.success ? st.data : null,
-    branches: or(br), tags: or(tg), stashes: or(ss), remotes: or(rm), worktrees: or(wt), accounts: or(ac),
+    branches: or(br), tags: or(tg), stashes: or(ss), remotes: or(rm), worktrees: or(wt), submodules: or(sm), accounts: or(ac),
   };
   return { data, error: st.success ? null : st.error };
 }

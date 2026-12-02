@@ -4,7 +4,7 @@ export type CommandId =
   | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
-  | "delete" | "stage_selected" | "restore_discarded" | "branch_history";
+  | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules";
 
 export interface CommandSpec {
   id: CommandId;
@@ -48,6 +48,8 @@ export const COMMANDS: CommandSpec[] = [
   { id: "stage_selected", label: "Stage the selected file or lines", group: "Repository" },
   { id: "restore_discarded", label: "Restore discarded changes…", group: "Repository" },
   { id: "branch_history", label: "Branch history (undo a reset, amend or rebase)…", group: "Repository" },
+  { id: "add_submodule", label: "Add submodule…", group: "Repository" },
+  { id: "update_submodules", label: "Update all submodules", group: "Repository" },
   { id: "delete", label: "Unstage (staged) or discard (unstaged) the selected file or lines", group: "Repository" },
 ];
 

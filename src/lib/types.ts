@@ -125,6 +125,17 @@ export interface StashEntry {
   authorEmail: string;
 }
 
+/** A repository inside this one. state: ok, moved (another commit than the recorded one is checked out), uninitialized, conflict. */
+export interface Submodule {
+  name: string;
+  path: string;
+  url: string;
+  recorded: string;
+  current: string | null;
+  state: "ok" | "moved" | "uninitialized" | "conflict";
+  hasChanges: boolean;
+}
+
 export interface Identity {
   name: string;
   email: string;

@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { SidebarHeader, type RepoSwitchProps } from "@/components/SidebarHeader";
 import { SidebarNav } from "@/components/SidebarNav";
 import { DetachedHeadRow, StashList, TagList, useListedWorktrees, WorktreeList } from "@/components/SidebarLists";
+import { SubmoduleList } from "@/components/SubmoduleList";
 import { blankItems, sectionItems, useSidebarActions, type SectionId, type TreeAction } from "@/components/sidebarSectionMenus";
 import { useContextMenu } from "@/context/MenuContext";
 import { useRepo } from "@/context/RepoContext";
@@ -67,8 +68,7 @@ function SidebarSections({ filter }: { filter: string }) {
   const { data } = useRepo();
   const { commands, send, menuFor, openBlank } = useSectionMenus();
   const worktrees = useListedWorktrees();
-  const local = data.branches.filter((b) => !b.remote);
-  const remote = data.branches.filter((b) => b.remote);
+  const [local, remote] = [data.branches.filter((b) => !b.remote), data.branches.filter((b) => b.remote)];
   return (
     <div className="sidebar__scroll" onContextMenu={openBlank}>
       <Section title="Worktrees" count={worktrees.length} onMenu={menuFor("worktrees")}><WorktreeList /></Section>
@@ -80,8 +80,15 @@ function SidebarSections({ filter }: { filter: string }) {
       </Section>
       <Section title="Tags" count={data.tags.length} initiallyOpen={false} onMenu={menuFor("tags")}><TagList tags={data.tags} filter={filter} /></Section>
       <Section title="Stashes" count={data.stashes.length} onMenu={menuFor("stashes")}><StashList stashes={data.stashes} /></Section>
+      {data.submodules.length > 0 && <SubmoduleSection onMenu={menuFor("submodules")} />}
     </div>
   );
+}
+
+/** Shown only when the repository has submodules (adding one is in the menus and the palette). */
+function SubmoduleSection({ onMenu }: { onMenu: (e: React.MouseEvent) => void }) {
+  const { data } = useRepo();
+  return <Section title="Submodules" count={data.submodules.length} onMenu={onMenu}><SubmoduleList submodules={data.submodules} /></Section>;
 }
 
 /** Local branches. When checked out without a branch, a HEAD row (check) goes on top. */

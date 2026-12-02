@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { runSafely, type Result } from "@/lib/result";
-import type { BlameGroup, Definition, GrepHit, Branch, Commit, CommitDetails, DiffOptions, DiffSource, FileChange, FileContent, FileDiff, FileStat, HistoryTarget, Identity, Remote, RepoFile, RepoInfo, StashEntry, Status, Tag, Worktree } from "@/lib/types";
+import type { BlameGroup, Definition, GrepHit, Branch, Commit, CommitDetails, DiffOptions, DiffSource, FileChange, FileContent, FileDiff, FileStat, HistoryTarget, Identity, Remote, RepoFile, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
 
 export const api = {
   openRepo: (path: string) => runSafely(() => invoke<RepoInfo>("open_repo", { path })),
@@ -33,6 +33,7 @@ export const api = {
     runSafely(() => invoke<Identity>("identity", { repo, scope })),
   fetchCredentialHelper: (repo: string | null) => runSafely(() => invoke<string>("credential_helper", { repo })),
   fetchWorktrees: (repo: string) => runSafely(() => invoke<Worktree[]>("worktrees", { repo })),
+  fetchSubmodules: (repo: string) => runSafely(() => invoke<Submodule[]>("submodules", { repo })),
   discoverRepos: () => runSafely(() => invoke<string[]>("discover_repos")),
   pickFolder: () => runSafely(() => open({ directory: true, multiple: false })),
   /** Clones into folder name under parent and returns its path. Progress comes as "clone-progress" events. */

@@ -19,6 +19,7 @@ pub mod runner;
 pub mod show;
 pub mod stash;
 pub mod status;
+pub mod submodule;
 pub mod switch;
 pub mod undo;
 pub mod worktree;
@@ -28,6 +29,8 @@ pub mod worktrees;
 mod tests;
 #[cfg(test)]
 mod tests_ops;
+#[cfg(test)]
+mod tests_submodule;
 #[cfg(test)]
 mod tests_clone;
 #[cfg(test)]

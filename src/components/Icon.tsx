@@ -2,7 +2,7 @@
 export type IconName =
   | "chevron" | "folder" | "branch" | "tag" | "stash" | "fetch" | "pull" | "push" | "plus"
   | "search" | "settings" | "close" | "list" | "tree" | "open" | "check" | "changes" | "history"
-  | "command" | "file" | "commit" | "user" | "key" | "theme" | "worktree" | "copy" | "eye" | "eyeOff" | "top" | "sidebar" | "alert";
+  | "command" | "file" | "commit" | "user" | "key" | "theme" | "worktree" | "copy" | "eye" | "eyeOff" | "top" | "sidebar" | "alert" | "repo";
 
 const PATHS: Record<IconName, string> = {
   chevron: "M9 6l6 6-6 6",
@@ -29,6 +29,7 @@ const PATHS: Record<IconName, string> = {
   user: "M5 20a7 7 0 0 1 14 0",
   key: "M10.6 13.4L20 4M17 7l3 3M14.5 9.5l2.5 2.5",
   worktree: "M9 9h11v11H9zM5 15H4V4h11v1",
+  repo: "M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6",
   copy: "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10a1 1 0 0 1-1-1zM5 15V5a1 1 0 0 1 1-1h10",
   alert: "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7.5v6M12 16.5v.5",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z",

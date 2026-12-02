@@ -64,6 +64,10 @@ export const write = {
   deleteRemoteTracking: (repo: string, name: string) => call<void>("delete_remote_tracking", { repo, name }),
   deleteAllRemoteTracking: (repo: string, remote: string) => call<number>("delete_all_remote_tracking", { repo, remote }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) => call<string>("delete_remote_branch", { repo, remote, branch }),
+  /** path null: every submodule. Clones what's missing and checks out the recorded commits. */
+  updateSubmodules: (repo: string, path: string | null) => call<void>("update_submodules", { repo, path }),
+  addSubmodule: (repo: string, url: string, path: string) => call<void>("add_submodule", { repo, url, path }),
+  removeSubmodule: (repo: string, path: string) => call<void>("remove_submodule", { repo, path }),
   pushTag: (repo: string, remote: string, name: string) => call<string>("push_tag", { repo, remote, name }),
   deleteRemoteTag: (repo: string, remote: string, name: string) => call<string>("delete_remote_tag", { repo, remote, name }),
   pruneRemote: (repo: string, remote: string) => call<string>("prune_remote", { repo, remote }),

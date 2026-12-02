@@ -83,6 +83,9 @@ fn repo_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .separator()
         .item(&plain(app, "restore_discarded", "Restore Discarded Changes…")?)
         .item(&plain(app, "branch_history", "Branch History…")?)
+        .separator()
+        .item(&plain(app, "add_submodule", "Add Submodule…")?)
+        .item(&plain(app, "update_submodules", "Update All Submodules")?)
         .build()
 }
 

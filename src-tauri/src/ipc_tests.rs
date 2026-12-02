@@ -110,3 +110,31 @@ fn file_view_payloads_round_trip() {
     let blame = call(&win, "blame_file", json!({ "repo": repo, "path": "b c.txt", "rev": "HEAD" }));
     assert!(blame.is_err() || blame.unwrap().is_array(), "blame answers with groups or an error, never a panic");
 }
+
+/// The JSON the option dialogs send reaches the commands: git may refuse (no remote, no such commit), but not the arguments.
+#[test]
+fn option_dialog_payloads_reach_rust() {
+    let (_tmp, repo) = demo_repo();
+    let win = app_window();
+    let reaches = |cmd: &str, args: Value| {
+        if let Err(e) = call(&win, cmd, args) {
+            let text = e.to_string();
+            assert!(!text.contains("invalid args") && !text.contains("missing required key"), "{cmd}: {text}");
+        }
+    };
+    let options = json!({ "branch": "main", "remote": "origin", "target": "", "force": false, "tags": false, "track": true });
+    reaches("push_branch", json!({ "repo": repo, "options": options }));
+    reaches("pull_from", json!({ "repo": repo, "remote": "origin", "branch": "main", "rebase": true, "autostash": true }));
+    reaches("merge_branch", json!({ "repo": repo, "name": "nope", "mode": "squash" }));
+    let apply = json!({ "recordOrigin": true, "noCommit": true, "firstParent": false });
+    reaches("cherry_pick", json!({ "repo": repo, "oid": "abcd1234", "options": apply }));
+    reaches("cherry_pick_many", json!({ "repo": repo, "oids": ["abcd1234"], "options": apply }));
+    reaches("revert_commit", json!({ "repo": repo, "oid": "abcd1234", "isMerge": false, "noCommit": true }));
+    reaches("revert_many", json!({ "repo": repo, "oids": ["abcd1234"], "noCommit": false }));
+    reaches("push_tag", json!({ "repo": repo, "remote": "origin", "name": "v1" }));
+    reaches("delete_remote_tag", json!({ "repo": repo, "remote": "origin", "name": "v1" }));
+    assert_eq!(call(&win, "submodules", json!({ "repo": repo })).unwrap(), json!([]));
+    reaches("update_submodules", json!({ "repo": repo, "path": null }));
+    reaches("add_submodule", json!({ "repo": repo, "url": "", "path": "libs/x" }));
+    reaches("remove_submodule", json!({ "repo": repo, "path": "libs/x" }));
+}

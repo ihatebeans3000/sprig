@@ -16,6 +16,13 @@ type Args = Record<string, unknown>;
 
 /** For measuring: set window.__mockDetached = true in the console to simulate a detached HEAD (5th commit). */
 const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
+/** window.__mockSubmodules = true gives the repository three submodules: set up, moved with changes, not set up. */
+const hasSubmodules = () => (window as unknown as { __mockSubmodules?: boolean }).__mockSubmodules === true;
+const DEMO_SUBMODULES = [
+  { name: "libs/charts", path: "libs/charts", url: "https://github.com/example/charts.git", recorded: "c4a1".padEnd(40, "0"), current: "c4a1".padEnd(40, "0"), state: "ok", hasChanges: false },
+  { name: "third_party/sodium", path: "third_party/sodium", url: "https://github.com/example/sodium.git", recorded: "5d10".padEnd(40, "0"), current: "5d2f".padEnd(40, "0"), state: "moved", hasChanges: true },
+  { name: "vendor/fonts", path: "vendor/fonts", url: "git@gitlab.example.com:design/fonts.git", recorded: "f017".padEnd(40, "0"), current: null, state: "uninitialized", hasChanges: false },
+];
 /** window.__mockMainStash = true adds a second stash, further down main. */
 const hasMainStash = () => (window as unknown as { __mockMainStash?: boolean }).__mockMainStash === true;
 
@@ -66,6 +73,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   branches: () => makeDemoBranches(),
   tags: () => DEMO_TAGS,
   stashes: () => (hasMainStash() ? [...demoStashes, demoMainStash] : demoStashes),
+  submodules: () => (hasSubmodules() ? DEMO_SUBMODULES : []),
   remotes: () => [{ name: "origin", url: "git@github.com:demo/field-notes.git" }, { name: "company", url: "https://git.example.co/mobile/apps/field-notes.git" }],
   worktrees: () => [
     { path: demoRepo.root, branch: "feature/offline-sync", head: "", isMain: true, isLocked: false, isPrunable: false },
@@ -125,7 +133,7 @@ const writeHandlers: Record<string, (args: Args) => unknown> = {
 const SILENT = ["stage", "unstage", "discard", "apply_hunk", "apply_lines", "resolve_conflict", "abort_operation", "continue_operation",
   "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
   "delete_tag", "stash_save", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
-  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from"];
+  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from", "update_submodules", "add_submodule", "remove_submodule"];
 
 /** For measuring: set e.g. window.__mockLatency = { commit_diff: 60 } in the console to delay replies to just that command. */
 function delayed(cmd: string, answer: () => unknown): unknown {
