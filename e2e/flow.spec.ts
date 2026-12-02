@@ -50,3 +50,34 @@ test("finish a feature from its branch menu, rebased first", async ({ app }) => 
     { branch: "feature/offline-sync", options: { tagMessage: "", deleteBranch: true, noFf: true, rebase: true } });
   await expect(app.page.locator(".toast")).toContainText("Finished feature/offline-sync: merged into develop.");
 });
+
+test("a commit's Git Flow submenu starts a feature at it and finishes the branch it is on", async ({ app }) => {
+  await app.flag("__mockFlow", true);
+  await app.refresh();
+  const tip = app.page.locator(".commit.commit--head");
+  const oid = await tip.locator(".commit__oid").textContent();
+  await tip.click({ button: "right" });
+  await app.page.locator(".ctxmenu__item", { hasText: /^Git Flow$/ }).hover();
+  await expect(app.page.locator(".ctxmenu__item", { hasText: "Finish feature/offline-sync…" })).toBeVisible();
+  await app.shot("flow-commit-menu");
+  await app.page.locator(".ctxmenu__item", { hasText: "Start feature here…" }).click();
+  await app.page.locator(".dialog .field", { hasText: "Feature name" }).locator("input").fill("from-here");
+  await expect(app.page.locator(".dialog__note")).toContainText(`from ${oid} (this commit)`);
+  await app.dialogButton("Start feature");
+  await expect.poll(async () => (await app.argsOf("flow_start"))[0]?.startAt).toMatch(new RegExp(`^${oid}`));
+});
+
+test("a commit counts as on a flow branch only if the branch it started from doesn't have it", async ({ app }) => {
+  const result = await app.page.evaluate(async () => {
+    // The dev server serves the source modules, so the page can import the function itself.
+    const modulePath = "/src/lib/flowGraph.ts";
+    const { flowBranchesWith } = (await import(/* @vite-ignore */ modulePath)) as typeof import("../src/lib/flowGraph");
+    const c = (oid: string, parents: string[]) => ({ oid, parents, refs: [], authorName: "", authorEmail: "", authorTime: 0, subject: oid });
+    const commits = [c("f2", ["f1"]), c("d2", ["d1"]), c("f1", ["d1"]), c("h1", ["m1"]), c("d1", ["m1"]), c("m1", [])];
+    const b = (name: string, oid: string) => ({ name, oid, remote: false, current: false, upstream: null, track: null, committedAt: 0 });
+    const branches = [b("develop", "d2"), b("main", "m1"), b("feature/x", "f2"), b("hotfix/1.0.1", "h1")];
+    const flow = { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "" };
+    return ["f1", "d1", "h1", "m1"].map((oid) => flowBranchesWith(commits, branches, flow, oid));
+  });
+  expect(result).toEqual([["feature/x"], [], ["hotfix/1.0.1"], []]);
+});

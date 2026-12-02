@@ -42,25 +42,32 @@ const LABELS: Record<FlowKind, { name: string; placeholder: string }> = {
   hotfix: { name: "Hotfix version", placeholder: "2.4.1" },
 };
 
-function startRequest(ctx: CommandContext, c: FlowConfig, kind: FlowKind): FormRequest {
+/** A place to start from that isn't a branch: a commit picked in the history. */
+export interface StartPoint {
+  value: string;
+  label: string;
+}
+
+function startRequest(ctx: CommandContext, c: FlowConfig, kind: FlowKind, at?: StartPoint): FormRequest {
   const base = kind === "hotfix" ? c.main : c.develop;
   const local = ctx.repoValue.data.branches.filter((b) => !b.remote).map((b) => b.name);
   const prefix = c[kind];
+  const options = [...(at ? [at] : []), ...[...new Set([base, ...local])].map((n) => ({ value: n, label: n }))];
   return {
     title: `Start a ${kind}`, confirmLabel: `Start ${kind}`,
     fields: [
       { kind: "text", key: "name", label: LABELS[kind].name, placeholder: LABELS[kind].placeholder },
-      { kind: "select", key: "startAt", label: "Start at", options: [...new Set([base, ...local])].map((n) => ({ value: n, label: n })) },
+      { kind: "select", key: "startAt", label: "Start at", options },
     ],
-    initial: { name: "", startAt: base },
-    note: (v) => `Makes ${prefix}${textOf(v, "name").trim() || "…"} from ${textOf(v, "startAt")} and switches to it.`,
+    initial: { name: "", startAt: at?.value ?? base },
+    note: (v) => `Makes ${prefix}${textOf(v, "name").trim() || "…"} from ${options.find((o) => o.value === textOf(v, "startAt"))?.label ?? textOf(v, "startAt")} and switches to it.`,
   };
 }
 
-async function start(ctx: CommandContext, kind: FlowKind) {
+async function start(ctx: CommandContext, kind: FlowKind, at?: StartPoint) {
   const c = ctx.repoValue.data.flow;
   if (!c) return setUp(ctx);
-  const values = await ctx.form(startRequest(ctx, c, kind));
+  const values = await ctx.form(startRequest(ctx, c, kind, at));
   const name = values ? textOf(values, "name").trim() : "";
   if (!values || !name) return false;
   const startAt = textOf(values, "startAt");
@@ -106,7 +113,7 @@ export function useFlowCommands() {
   const ctx = useCommandContext();
   return {
     setUp: () => setUp(ctx),
-    start: (kind: FlowKind) => start(ctx, kind),
+    start: (kind: FlowKind, at?: StartPoint) => start(ctx, kind, at),
     finish: (branch: string) => finish(ctx, branch),
   };
 }

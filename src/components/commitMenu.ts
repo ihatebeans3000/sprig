@@ -5,6 +5,7 @@ import { useRepo } from "@/context/RepoContext";
 import { useScreenDialogs } from "@/context/ScreenDialogs";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
+import { useCommitFlowMenu } from "@/components/flowMenu";
 import { shortenOid } from "@/lib/format";
 import type { Commit } from "@/lib/types";
 
@@ -30,15 +31,24 @@ export function useCommitMenuItems() {
   const rebase = useScreenDialogs();
   const branch = data.status?.head.branch ?? "HEAD";
   const browse = (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files"));
-  return (commit: Commit): MenuEntry[] => [
+  const flowMenu = useCommitFlowMenu();
+  /** loaded: the history shown, to tell which Git Flow branches the commit is on. */
+  return (commit: Commit, loaded: Commit[] = []): MenuEntry[] => [
     ...refItems(commits, branches, commit),
     { label: "Browse files at this commit", run: () => browse(commit) },
-    "separator",
-    { label: `Cherry-pick onto ${branch}`, run: () => void commits.cherryPick(commit) },
-    { label: "Revert commit…", run: () => void commits.revert(commit) },
+    ...applyItems(commits, branch, commit),
+    flowMenu(commit, loaded),
     "separator",
     { label: "Edit history from here…", run: () => rebase.openRebase(commit.oid), disabled: !data.status?.head.branch },
     ...resetItems(commits, branch, commit),
+  ];
+}
+
+function applyItems(commits: CommitCommands, branch: string, commit: Commit): MenuEntry[] {
+  return [
+    "separator",
+    { label: `Cherry-pick onto ${branch}`, run: () => void commits.cherryPick(commit) },
+    { label: "Revert commit…", run: () => void commits.revert(commit) },
   ];
 }
 
@@ -53,7 +63,7 @@ function resetItems(commits: CommitCommands, branch: string, commit: Commit): Me
 export function useCommitMenu() {
   const { openMenu } = useContextMenu();
   const itemsFor = useCommitMenuItems();
-  return (event: React.MouseEvent, commit: Commit) => openMenu(event, itemsFor(commit));
+  return (event: React.MouseEvent, commit: Commit, loaded: Commit[] = []) => openMenu(event, itemsFor(commit, loaded));
 }
 
 /** Right-click menu with several commits selected. */

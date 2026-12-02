@@ -4,6 +4,8 @@ import { ContextMenuView } from "@/components/ContextMenu";
 
 export type MenuEntry =
   | { label: string; run: () => void; hint?: string; danger?: boolean; disabled?: boolean }
+  /** A submenu: opens beside the item on hover or click. */
+  | { label: string; items: MenuEntry[]; disabled?: boolean }
   | "separator";
 
 export interface OpenMenu {

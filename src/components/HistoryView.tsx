@@ -57,7 +57,7 @@ function useStashOfRow(): (commit: Commit) => StashEntry | undefined {
  * Row click (several with ⌘/Shift), double-click (check out; a stash row applies the stash) and right-click: on one of
  * several selected commits the multi-commit menu (stash rows left out), otherwise that row's own menu (a stash's for a stash row).
  */
-function useRowActions(selection: SelectionState): RowActions {
+function useRowActions(selection: SelectionState, loaded: Commit[]): RowActions {
   const openCommitMenu = useCommitMenu();
   const openMultiMenu = useMultiCommitMenu();
   const openStashMenu = useStashMenu();
@@ -73,7 +73,7 @@ function useRowActions(selection: SelectionState): RowActions {
       selection.select(c);
       const stash = stashOf(c);
       if (stash) openStashMenu(e, stash);
-      else if (!isStashRow(c)) openCommitMenu(e, c);
+      else if (!isStashRow(c)) openCommitMenu(e, c, loaded);
     },
   };
 }
@@ -103,7 +103,7 @@ function useEscapeToClose(isOpen: boolean, close: () => void) {
 
 export function HistoryView() {
   const { historyTarget, setHistoryTarget, commits, isDone, loadNextPage, selection, jumpTo, filter } = useHistoryState();
-  const rowActions = useRowActions(selection);
+  const rowActions = useRowActions(selection, commits);
   const splitBox = useRef<HTMLDivElement>(null);
   const split = useHistorySplit(splitBox);
   const isOpen = !!selection.primary || selection.picked.length > 1;
