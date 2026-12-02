@@ -1,10 +1,9 @@
 import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { canPullWithOptions, pullWithOptions } from "@/hooks/pullFlow";
+import { FORCE_PUSH_MESSAGE, isNonFastForward, pushWithOptions } from "@/hooks/pushFlow";
 import { write } from "@/lib/apiWrite";
 import { fetchRequest, pruneRequest, pullRequest, pushRequest } from "@/lib/gitConfirm";
 import type { Remote } from "@/lib/types";
-
-const FORCE_PUSH_MESSAGE =
-  "The remote has commits you don't have. Force push only if you rewrote history on purpose. It still fails if someone else pushed meanwhile (force-with-lease).";
 
 const headOf = (ctx: CommandContext) => ctx.repoValue.data.status?.head;
 
@@ -13,18 +12,20 @@ async function fetchAll(ctx: CommandContext) {
   return ctx.runTask("Fetching", () => write.fetchRemotes(ctx.root), (msg) => `Fetched. ${msg}`);
 }
 
+/** With confirmations on, the pull dialog (remote branch, rebase, stash) is the confirmation; otherwise pulls the upstream right away. */
 async function pull(ctx: CommandContext) {
+  if (ctx.settings.confirmGitActions && canPullWithOptions(ctx)) return pullWithOptions(ctx);
   if (!(await askFirst(ctx, pullRequest(headOf(ctx), ctx.settings.pullRebase)))) return false;
   return ctx.runTask("Pulling", () => write.pullBranch(ctx.root, ctx.settings.pullRebase), (msg) => msg);
 }
 
-/** Only rejections because the remote has commits we lack (not auth or network errors). git output is LANG=C. */
-function isNonFastForward(error: string): boolean {
-  return /\[rejected\]|non-fast-forward|fetch first|stale info/i.test(error);
-}
-
-/** If rejected as non-fast-forward, asks whether to push again with force-with-lease. */
+/**
+ * With confirmations on, the push dialog (branch, remote, name, tags, force) is the confirmation; otherwise pushes the
+ * current branch right away. If rejected as non-fast-forward, asks whether to push again with force-with-lease.
+ */
 async function push(ctx: CommandContext) {
+  const branch = headOf(ctx)?.branch;
+  if (ctx.settings.confirmGitActions && branch) return pushWithOptions(ctx, branch);
   if (!(await askFirst(ctx, pushRequest(headOf(ctx), ctx.repoValue.data.remotes)))) return false;
   let isRejected = false;
   const ok = await ctx.runTask("Pushing", async () => {
@@ -99,7 +100,7 @@ async function prune(ctx: CommandContext, remote: string) {
 export function useRemoteCommands() {
   const ctx = useCommandContext();
   return {
-    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx),
+    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch),
     addRemote: () => addRemote(ctx), editRemote: (r: Remote) => editRemote(ctx, r), removeRemote: (name: string) => removeRemote(ctx, name),
     deleteOnServer: (name: string) => deleteOnServer(ctx, name), deleteLocalCopy: (name: string) => deleteLocalCopy(ctx, name),
     clearLeftovers: (remote: string, count: number) => clearLeftovers(ctx, remote, count), prune: (remote: string) => prune(ctx, remote),

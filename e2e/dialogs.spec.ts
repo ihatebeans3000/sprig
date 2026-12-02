@@ -8,7 +8,9 @@ test("push asks first, and Cancel sends nothing", async ({ app }) => {
   await app.page.locator(".dialog").waitFor();
   await app.shot("push-confirm");
   await app.dialogButton("Cancel");
-  expect(await app.calls()).not.toContain("push");
+  const calls = await app.calls();
+  expect(calls).not.toContain("push");
+  expect(calls).not.toContain("push_branch");
 });
 
 test("switching with changes in the way offers to stash them", async ({ app }) => {

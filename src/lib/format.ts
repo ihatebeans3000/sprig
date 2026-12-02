@@ -76,3 +76,7 @@ export function formatDateTime(unixSeconds: number): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
+
+/** A count out of a branch's track text ("ahead 2, behind 3"): trackCount(track, "behind") → 3. */
+export const trackCount = (track: string | null | undefined, word: "ahead" | "behind"): number =>
+  Number(new RegExp(`${word} (\\d+)`).exec(track ?? "")?.[1] ?? 0);

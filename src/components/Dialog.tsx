@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { DialogButtons, useEscapeAndEnter } from "@/components/dialogParts";
+import { FormBody } from "@/components/FormDialog";
 import type { OpenDialog, PromptRequest } from "@/context/DialogContext";
 
 interface DialogViewProps {
@@ -15,6 +17,7 @@ export function DialogView({ dialog, onClose }: DialogViewProps) {
   };
   const body = dialog.kind === "confirm" ? <ConfirmBody dialog={dialog} onClose={onClose} onCancel={cancel} />
     : dialog.kind === "choices" ? <ChoicesBody dialog={dialog} onClose={onClose} onCancel={cancel} />
+    : dialog.kind === "form" ? <FormBody dialog={dialog} onClose={onClose} onCancel={cancel} />
     : <PromptBody dialog={dialog} onClose={onClose} onCancel={cancel} />;
   return (
     <div className="overlay" onMouseDown={cancel}>
@@ -27,7 +30,7 @@ export function DialogView({ dialog, onClose }: DialogViewProps) {
   );
 }
 
-interface BodyProps<K extends OpenDialog["kind"]> {
+export interface BodyProps<K extends OpenDialog["kind"]> {
   dialog: Extract<OpenDialog, { kind: K }>;
   onClose: () => void;
   onCancel: () => void;
@@ -125,33 +128,4 @@ function ExtraField({ extra, value, onValue }: { extra: NonNullable<PromptReques
       <input className="input" value={value} placeholder={extra.placeholder} spellCheck={false} onChange={(e) => onValue(e.target.value)} />
     </label>
   );
-}
-
-interface DialogButtonsProps {
-  request: { confirmLabel: string; danger?: boolean };
-  onCancel: () => void;
-  onOk: () => void;
-  disabled?: boolean;
-  autoFocus?: boolean;
-}
-
-function DialogButtons({ request, onCancel, onOk, disabled, autoFocus }: DialogButtonsProps) {
-  return (
-    <div className="dialog__buttons">
-      <button className="btn" onClick={onCancel}>Cancel</button>
-      <button className={request.danger ? "btn btn--danger" : "btn btn--primary"} disabled={disabled}
-        autoFocus={autoFocus} onClick={onOk}>{request.confirmLabel}</button>
-    </div>
-  );
-}
-
-function useEscapeAndEnter(onEscape: () => void, onEnter: () => void) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onEscape();
-      else if (e.key === "Enter" && !e.isComposing) onEnter();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onEscape, onEnter]);
 }

@@ -34,9 +34,15 @@ export const write = {
   fetchRemotes: (repo: string) => call<string>("fetch", { repo }),
   pullBranch: (repo: string, rebase: boolean) => call<string>("pull", { repo, rebase }),
   pushBranch: (repo: string, forceWithLease: boolean) => call<string>("push", { repo, forceWithLease }),
+  pushWithOptions: (repo: string, options: PushOptions) => call<string>("push_branch", { repo, options }),
+  pullFrom: (repo: string, remote: string, branch: string, rebase: boolean, autostash: boolean) =>
+    call<string>("pull_from", { repo, remote, branch, rebase, autostash }),
   /** blocked: uncommitted changes are in the way (nothing switched). */
   checkoutBranch: (repo: string, name: string, remote: boolean) => call<SwitchOutcome>("checkout_branch", { repo, name, remote }),
   checkoutCommit: (repo: string, oid: string) => call<SwitchOutcome>("checkout_commit", { repo, oid }),
+  /** Keeps a backup of the uncommitted changes, discards them and switches. files: new files git said are in the way. */
+  discardAndSwitch: (repo: string, name: string, remote: boolean, detach: boolean, files: string[]) =>
+    call<Backup>("discard_and_switch", { repo, name, remote, detach, files }),
   /** Stashes the uncommitted changes, then switches (to a commit with detach). Returns the stash's oid. */
   stashAndSwitch: (repo: string, name: string, remote: boolean, detach: boolean, includeUntracked: boolean, message: string) =>
     call<string>("stash_and_switch", { repo, name, remote, detach, includeUntracked, message }),
@@ -44,7 +50,7 @@ export const write = {
     call<void>("create_branch", { repo, name, start, checkout }),
   deleteBranch: (repo: string, name: string, force: boolean) => call<void>("delete_branch", { repo, name, force }),
   renameBranch: (repo: string, from: string, to: string) => call<void>("rename_branch", { repo, from, to }),
-  mergeBranch: (repo: string, name: string) => call<void>("merge_branch", { repo, name }),
+  mergeBranch: (repo: string, name: string, mode: MergeMode = "default") => call<void>("merge_branch", { repo, name, mode }),
   createTag: (repo: string, name: string, oid: string, message: string | null) => call<void>("create_tag", { repo, name, oid, message }),
   deleteTag: (repo: string, name: string) => call<void>("delete_tag", { repo, name }),
   /** paths: only these files (null = all changes). */
@@ -61,16 +67,36 @@ export const write = {
   pushTag: (repo: string, remote: string, name: string) => call<string>("push_tag", { repo, remote, name }),
   deleteRemoteTag: (repo: string, remote: string, name: string) => call<string>("delete_remote_tag", { repo, remote, name }),
   pruneRemote: (repo: string, remote: string) => call<string>("prune_remote", { repo, remote }),
-  cherryPickMany: (repo: string, oids: string[]) => call<void>("cherry_pick_many", { repo, oids }),
-  revertMany: (repo: string, oids: string[]) => call<void>("revert_many", { repo, oids }),
-  cherryPick: (repo: string, oid: string) => call<void>("cherry_pick", { repo, oid }),
-  revertCommit: (repo: string, oid: string, isMerge: boolean) => call<void>("revert_commit", { repo, oid, isMerge }),
+  cherryPickMany: (repo: string, oids: string[], options?: ApplyOptions) => call<void>("cherry_pick_many", { repo, oids, options }),
+  revertMany: (repo: string, oids: string[], noCommit = false) => call<void>("revert_many", { repo, oids, noCommit }),
+  cherryPick: (repo: string, oid: string, options?: ApplyOptions) => call<void>("cherry_pick", { repo, oid, options }),
+  revertCommit: (repo: string, oid: string, isMerge: boolean, noCommit = false) => call<void>("revert_commit", { repo, oid, isMerge, noCommit }),
   resetTo: (repo: string, oid: string, mode: "soft" | "mixed" | "hard") => call<void>("reset_to", { repo, oid, mode }),
   setIdentity: (repo: string | null, scope: "global" | "local", identity: Identity) =>
     call<void>("set_identity", { repo, scope, identity }),
 };
 
 /** One picked diff line as shown. kind, text and header let the backend refuse a diff that changed since. */
+/** recordOrigin: -x (cherry-pick). noCommit: changes left staged. firstParent: merge commits relative to their first parent (-m 1). */
+export interface ApplyOptions {
+  recordOrigin: boolean;
+  noCommit: boolean;
+  firstParent: boolean;
+}
+
+/** default: fast-forward when possible. squash: changes staged, nothing committed. no-commit: stops before the merge commit. */
+export type MergeMode = "default" | "no-ff" | "ff-only" | "squash" | "no-commit";
+
+/** The push dialog's choices (see remote::PushOptions). target empty: the same name as branch. */
+export interface PushOptions {
+  branch: string;
+  remote: string;
+  target: string;
+  force: boolean;
+  tags: boolean;
+  track: boolean;
+}
+
 export interface LinePick {
   hunk: number;
   /** Index within the hunk's lines. */

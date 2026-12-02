@@ -105,6 +105,16 @@ pub async fn push(repo: String, force_with_lease: bool) -> GitResult<String> {
 }
 
 #[tauri::command]
+pub async fn push_branch(repo: String, options: git::remote::PushOptions) -> GitResult<String> {
+    blocking(move || git::remote::push_branch(Path::new(&repo), &options)).await
+}
+
+#[tauri::command]
+pub async fn pull_from(repo: String, remote: String, branch: String, rebase: bool, autostash: bool) -> GitResult<String> {
+    blocking(move || git::remote::pull_from(Path::new(&repo), &remote, &branch, rebase, autostash)).await
+}
+
+#[tauri::command]
 pub async fn checkout_branch(repo: String, name: String, remote: bool) -> GitResult<git::switch::SwitchOutcome> {
     blocking(move || git::switch::switch(Path::new(&repo), &git::switch::Target::Branch { name: &name, remote })).await
 }
@@ -120,6 +130,26 @@ pub async fn stash_and_switch(repo: String, name: String, remote: bool, detach: 
     blocking(move || {
         let target = if detach { git::switch::Target::Commit(&name) } else { git::switch::Target::Branch { name: &name, remote } };
         git::switch::stash_and_switch(Path::new(&repo), &target, &message, include_untracked)
+    })
+    .await
+}
+
+/// Keeps a backup of every changed file and the new files in the way (`files`), then switches discarding the changes.
+/// The backup is returned so the page can offer to restore it.
+#[tauri::command]
+pub async fn discard_and_switch<R: Runtime>(
+    app: tauri::AppHandle<R>, repo: String, name: String, remote: bool, detach: bool, files: Vec<String>,
+) -> GitResult<Backup> {
+    let base = config_dir(&app)?;
+    blocking(move || {
+        let r = Path::new(&repo);
+        let status = git::status::read(r)?;
+        let mut paths: Vec<String> = status.staged.iter().chain(&status.unstaged).map(|f| f.path.clone()).chain(files.iter().cloned()).collect();
+        paths.sort();
+        paths.dedup();
+        let kept = backup::save(&base, r, &paths, &format!("Before switching to {name}"))?;
+        let target = if detach { git::switch::Target::Commit(&name) } else { git::switch::Target::Branch { name: &name, remote } };
+        git::switch::discard_and_switch(r, &target, &files).map(|_| kept)
     })
     .await
 }
@@ -140,8 +170,8 @@ pub async fn rename_branch(repo: String, from: String, to: String) -> GitResult<
 }
 
 #[tauri::command]
-pub async fn merge_branch(repo: String, name: String) -> GitResult<()> {
-    blocking(move || git::refs::merge(Path::new(&repo), &name)).await
+pub async fn merge_branch(repo: String, name: String, mode: Option<String>) -> GitResult<()> {
+    blocking(move || git::refs::merge(Path::new(&repo), &name, mode.as_deref().unwrap_or("default"))).await
 }
 
 #[tauri::command]
@@ -170,13 +200,14 @@ pub async fn stash_drop(repo: String, oid: String) -> GitResult<()> {
 }
 
 #[tauri::command]
-pub async fn cherry_pick(repo: String, oid: String) -> GitResult<()> {
-    blocking(move || git::history::cherry_pick(Path::new(&repo), &oid)).await
+pub async fn cherry_pick(repo: String, oid: String, options: Option<git::history::ApplyOptions>) -> GitResult<()> {
+    blocking(move || git::history::apply_commits(Path::new(&repo), "cherry-pick", &[oid], options.unwrap_or_default())).await
 }
 
 #[tauri::command]
-pub async fn revert_commit(repo: String, oid: String, is_merge: bool) -> GitResult<()> {
-    blocking(move || git::history::revert(Path::new(&repo), &oid, is_merge)).await
+pub async fn revert_commit(repo: String, oid: String, is_merge: bool, no_commit: Option<bool>) -> GitResult<()> {
+    let options = git::history::ApplyOptions { first_parent: is_merge, no_commit: no_commit.unwrap_or(false), ..Default::default() };
+    blocking(move || git::history::apply_commits(Path::new(&repo), "revert", &[oid], options)).await
 }
 
 /// Saves the conflict editor's text (line endings and BOM kept, refused if the file changed on disk or markers remain)
@@ -280,11 +311,12 @@ pub async fn prune_remote(repo: String, remote: String) -> GitResult<String> {
 }
 
 #[tauri::command]
-pub async fn cherry_pick_many(repo: String, oids: Vec<String>) -> GitResult<()> {
-    blocking(move || git::range::cherry_pick_many(Path::new(&repo), &oids)).await
+pub async fn cherry_pick_many(repo: String, oids: Vec<String>, options: Option<git::history::ApplyOptions>) -> GitResult<()> {
+    blocking(move || git::history::apply_commits(Path::new(&repo), "cherry-pick", &oids, options.unwrap_or_default())).await
 }
 
 #[tauri::command]
-pub async fn revert_many(repo: String, oids: Vec<String>) -> GitResult<()> {
-    blocking(move || git::range::revert_many(Path::new(&repo), &oids)).await
+pub async fn revert_many(repo: String, oids: Vec<String>, no_commit: Option<bool>) -> GitResult<()> {
+    let options = git::history::ApplyOptions { no_commit: no_commit.unwrap_or(false), ..Default::default() };
+    blocking(move || git::history::apply_commits(Path::new(&repo), "revert", &oids, options)).await
 }

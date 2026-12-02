@@ -12,14 +12,15 @@ export type Answer = { value: unknown } | { error: string } | { patch: Record<st
 /** Wraps the mock backend so answers can be overridden and calls recorded (window.__e2e). */
 function installOverrides() {
   type Internals = { invoke: (cmd: string, args?: unknown, o?: unknown) => Promise<unknown>; __e2e?: boolean };
-  const w = window as unknown as { __TAURI_INTERNALS__: Internals; __e2e: { answers: Record<string, Answer>; calls: string[] } };
+  const w = window as unknown as { __TAURI_INTERNALS__: Internals; __e2e: { answers: Record<string, Answer>; calls: string[]; args: [string, unknown][] } };
   const internals = w.__TAURI_INTERNALS__;
   if (internals.__e2e) return;
   internals.__e2e = true;
-  w.__e2e = { answers: {}, calls: [] };
+  w.__e2e = { answers: {}, calls: [], args: [] };
   const original = internals.invoke.bind(internals);
   internals.invoke = (cmd, args, o) => {
     w.__e2e.calls.push(cmd);
+    w.__e2e.args.push([cmd, args]);
     const a = w.__e2e.answers[cmd];
     if (!a) return original(cmd, args, o);
     if ("error" in a) return Promise.reject(a.error);
@@ -52,6 +53,11 @@ export class App {
   /** Backend commands called since the page opened. */
   calls(): Promise<string[]> {
     return this.page.evaluate(() => (window as unknown as { __e2e: { calls: string[] } }).__e2e.calls.slice());
+  }
+  /** Arguments of each call to this command, in order. */
+  argsOf(cmd: string): Promise<Record<string, unknown>[]> {
+    return this.page.evaluate((c) => (window as unknown as { __e2e: { args: [string, Record<string, unknown>][] } }).__e2e.args
+      .filter(([name]) => name === c).map(([, a]) => a), cmd);
   }
 
   /** ⌘R: the app reloads status, branches and the rest. */

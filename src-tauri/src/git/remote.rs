@@ -2,7 +2,7 @@
 //! Never prompts (GIT_TERMINAL_PROMPT=0). On failure, returns git's message as is.
 
 use super::runner::{git, run, Access, GitError, GitResult};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -52,6 +52,49 @@ pub fn push(repo: &Path, force_with_lease: bool) -> GitResult<String> {
     }
     let out = run(repo, &args, Access::Write, None, &[0])?;
     Ok(summary(&out.stderr, "Pushed."))
+}
+
+/// The push dialog: which local branch, to which remote, under which name there, and how.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PushOptions {
+    pub branch: String,
+    pub remote: String,
+    /// The branch's name on the remote; empty means the same name.
+    pub target: String,
+    /// --force-with-lease: replaces the remote branch only if it is still what the last fetch saw.
+    pub force: bool,
+    /// Every tag too (--tags).
+    pub tags: bool,
+    /// Makes remote/target the branch's upstream (--set-upstream).
+    pub track: bool,
+}
+
+pub fn push_branch(repo: &Path, o: &PushOptions) -> GitResult<String> {
+    ensure_remote(repo, &o.remote)?;
+    super::refs::check_name(repo, &o.branch)?;
+    let target = if o.target.trim().is_empty() { o.branch.as_str() } else { o.target.trim() };
+    super::refs::check_name(repo, target)?;
+    let spec = format!("refs/heads/{}:refs/heads/{target}", o.branch);
+    let mut args = vec!["push", "--no-progress"];
+    let flags = [(o.force, "--force-with-lease"), (o.tags, "--tags"), (o.track, "--set-upstream")];
+    args.extend(flags.iter().filter(|(on, _)| *on).map(|(_, flag)| *flag));
+    args.extend([o.remote.as_str(), spec.as_str()]);
+    let out = run(repo, &args, Access::Write, None, &[0])?;
+    Ok(summary(&out.stderr, "Pushed."))
+}
+
+/// Pulls one remote branch into the current one. autostash: local changes are stashed first and put back after.
+pub fn pull_from(repo: &Path, remote: &str, branch: &str, rebase: bool, autostash: bool) -> GitResult<String> {
+    ensure_remote(repo, remote)?;
+    super::refs::check_name(repo, branch)?;
+    let mut args = vec!["pull", if rebase { "--rebase" } else { "--no-rebase" }, "--no-edit", "--no-progress"];
+    if autostash {
+        args.push("--autostash");
+    }
+    args.extend([remote, branch]);
+    let out = git(repo, &args, Access::Write)?;
+    Ok(summary(&format!("{}\n{}", out.text(), out.stderr), "Pulled."))
 }
 
 fn current_branch(repo: &Path) -> GitResult<String> {

@@ -48,18 +48,4 @@ pub fn file_diff(repo: &Path, from: &str, to: &str, path: &str, orig_path: Optio
     Ok(d)
 }
 
-/// Applies in the given order (oldest first). On conflict git stops and leaves an in-progress operation (continue/abort).
-pub fn cherry_pick_many(repo: &Path, oids: &[String]) -> GitResult<()> {
-    oids.iter().try_for_each(|o| check_oid(o))?;
-    let mut args = vec!["cherry-pick"];
-    args.extend(oids.iter().map(String::as_str));
-    git(repo, &args, Access::Write).map(|_| ())
-}
 
-/// Creates revert commits in the given order (newest first). Merge commits must be reverted one at a time.
-pub fn revert_many(repo: &Path, oids: &[String]) -> GitResult<()> {
-    oids.iter().try_for_each(|o| check_oid(o))?;
-    let mut args = vec!["revert", "--no-edit"];
-    args.extend(oids.iter().map(String::as_str));
-    git(repo, &args, Access::Write).map(|_| ())
-}

@@ -9,21 +9,31 @@ fn check_oid(oid: &str) -> GitResult<()> {
     if ok { Ok(()) } else { Err(GitError::new(format!("Not a commit id: {oid}"))) }
 }
 
-pub fn cherry_pick(repo: &Path, oid: &str) -> GitResult<()> {
-    check_oid(oid)?;
-    git(repo, &["cherry-pick", oid], Access::Write).map(|_| ())
+/// How a cherry-pick or revert applies its commits.
+#[derive(Debug, Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ApplyOptions {
+    /// Cherry-pick only: adds "(cherry picked from commit …)" to the message (-x).
+    pub record_origin: bool,
+    /// Leaves the changes staged instead of committing them (--no-commit).
+    pub no_commit: bool,
+    /// Merge commits are taken relative to their first parent (-m 1; git 2.21+ accepts it for other commits too).
+    pub first_parent: bool,
 }
 
-/// Creates the revert commit right away. Merge commits revert against the first parent (-m 1).
-pub fn revert(repo: &Path, oid: &str, is_merge: bool) -> GitResult<()> {
-    check_oid(oid)?;
-    let mut args = vec!["revert", "--no-edit"];
-    if is_merge {
+/// git cherry-pick or revert (revert never opens an editor) with the options, then the commits.
+pub fn apply_commits(repo: &Path, command: &str, oids: &[String], o: ApplyOptions) -> GitResult<()> {
+    oids.iter().try_for_each(|oid| check_oid(oid))?;
+    let mut args = vec![command];
+    let flags = [(command == "revert", "--no-edit"), (o.record_origin && command == "cherry-pick", "-x"), (o.no_commit, "--no-commit")];
+    args.extend(flags.iter().filter(|(on, _)| *on).map(|(_, flag)| *flag));
+    if o.first_parent {
         args.extend(["-m", "1"]);
     }
-    args.push(oid);
+    args.extend(oids.iter().map(String::as_str));
     git(repo, &args, Access::Write).map(|_| ())
 }
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]

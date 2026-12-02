@@ -14,5 +14,9 @@ export const switchHandlers: Record<string, (args: Args) => unknown> = {
     flags().__mockBlocked = false;
     return "5".repeat(40);
   },
+  discard_and_switch: () => {
+    flags().__mockBlocked = false;
+    return { id: "1", time: 0, reason: "Before switching", files: [] };
+  },
   stash_apply: () => ({ conflicts: flags().__mockStashConflict ? ["lib/sync/sync_service.dart"] : [] }),
 };

@@ -1,5 +1,6 @@
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { switchTo } from "@/hooks/stashFlows";
+import { mergeBranch } from "@/hooks/mergeFlow";
 import { createTag, deleteTag, pushTag } from "@/hooks/tagFlows";
 import { recoverApi } from "@/lib/apiRecover";
 import { write } from "@/lib/apiWrite";
@@ -51,13 +52,6 @@ async function deleteBranch(ctx: CommandContext, branch: Branch) {
   return isUnmerged ? forceDeleteBranch(ctx, branch) : done;
 }
 
-async function mergeBranch(ctx: CommandContext, branch: Branch, current: string) {
-  const ok = await ctx.confirm({
-    title: `Merge ${branch.name} into ${current}?`, confirmLabel: "Merge",
-    message: `Brings the commits of ${branch.name} into ${current}. If both changed the same lines, it stops at a conflict for you to resolve (or Abort).`,
-  });
-  return ok && ctx.runTask("Merging", () => write.mergeBranch(ctx.root, branch.name), () => `Merged ${branch.name}.`);
-}
 
 /** Replays the current branch onto another. The toast offers Undo (moves the branch back to where it was). */
 async function rebaseOnto(ctx: CommandContext, branch: Branch, current: string) {

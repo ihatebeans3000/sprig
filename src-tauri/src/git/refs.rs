@@ -16,27 +16,37 @@ pub fn check_name(repo: &Path, name: &str) -> GitResult<()> {
 
 /// Checks out a local branch. For a remote branch (origin/x), creates a tracking branch with the same name and checks it out.
 pub fn checkout(repo: &Path, name: &str, remote: bool) -> GitResult<()> {
+    checkout_with(repo, name, remote, false)
+}
+
+/// discard: throws away uncommitted changes that are in the way (git switch --discard-changes).
+pub fn checkout_with(repo: &Path, name: &str, remote: bool, discard: bool) -> GitResult<()> {
     check_name(repo, name)?;
-    if remote {
-        let local = name.split_once('/').map(|(_, b)| b).unwrap_or(name);
-        let exists = git(repo, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{local}")], Access::Read).is_ok();
-        if exists {
-            git(repo, &["switch", local], Access::Write)?;
-        } else {
-            git(repo, &["switch", "--track", name], Access::Write)?;
-        }
-    } else {
-        git(repo, &["switch", name], Access::Write)?;
+    let local = name.split_once('/').map(|(_, b)| b).unwrap_or(name);
+    let has_local = remote && git(repo, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{local}")], Access::Read).is_ok();
+    let mut args = vec!["switch"];
+    if discard {
+        args.push("--discard-changes");
     }
-    Ok(())
+    match (remote, has_local) {
+        (true, true) => args.push(local),
+        (true, false) => args.extend(["--track", name]),
+        (false, _) => args.push(name),
+    }
+    git(repo, &args, Access::Write).map(|_| ())
 }
 
 /// Checks out a commit hash (detached HEAD).
 pub fn checkout_commit(repo: &Path, oid: &str) -> GitResult<()> {
+    checkout_commit_with(repo, oid, false)
+}
+
+pub fn checkout_commit_with(repo: &Path, oid: &str, discard: bool) -> GitResult<()> {
     if !oid.chars().all(|c| c.is_ascii_hexdigit()) || oid.len() < 4 {
         return Err(GitError::new(format!("Not a commit id: {oid}")));
     }
-    git(repo, &["switch", "--detach", oid], Access::Write).map(|_| ())
+    let args: &[&str] = if discard { &["switch", "--discard-changes", "--detach", oid] } else { &["switch", "--detach", oid] };
+    git(repo, args, Access::Write).map(|_| ())
 }
 
 pub fn create(repo: &Path, name: &str, start: Option<&str>, switch_to: bool) -> GitResult<()> {
@@ -63,11 +73,24 @@ pub fn rename(repo: &Path, from: &str, to: &str) -> GitResult<()> {
 }
 
 /// Merges the given branch into the current one. On conflict, returns an error and the repository stays mid-merge.
-pub fn merge(repo: &Path, name: &str) -> GitResult<()> {
+/// mode: default (fast-forward when possible), no-ff (always a merge commit), ff-only, squash (changes staged, no commit),
+/// no-commit (stops before the merge commit, still mid-merge).
+pub fn merge(repo: &Path, name: &str, mode: &str) -> GitResult<()> {
     if name.starts_with('-') {
         return Err(GitError::new(format!("Not a valid name: {name}")));
     }
-    git(repo, &["merge", "--no-edit", name], Access::Write).map(|_| ())
+    let flags: &[&str] = match mode {
+        "default" => &["--no-edit"],
+        "no-ff" => &["--no-ff", "--no-edit"],
+        "ff-only" => &["--ff-only"],
+        "squash" => &["--squash"],
+        "no-commit" => &["--no-commit", "--no-ff"],
+        _ => return Err(GitError::new(format!("Unknown merge mode: {mode}"))),
+    };
+    let mut args = vec!["merge"];
+    args.extend_from_slice(flags);
+    args.extend(["--end-of-options", name]);
+    git(repo, &args, Access::Write).map(|_| ())
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

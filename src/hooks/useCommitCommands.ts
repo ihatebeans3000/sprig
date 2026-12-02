@@ -1,8 +1,8 @@
-import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { cherryPick, revert, revertMany } from "@/hooks/pickFlow";
 import { switchTo } from "@/hooks/stashFlows";
 import { write } from "@/lib/apiWrite";
 import { shortenOid } from "@/lib/format";
-import { cherryPickRequest } from "@/lib/gitConfirm";
 import { toErrorMessage } from "@/lib/result";
 import type { Commit } from "@/lib/types";
 
@@ -21,17 +21,6 @@ async function checkoutCommit(ctx: CommandContext, commit: Commit) {
     confirmLabel: "Check out",
   });
   return ok && switchTo(ctx, { label: shortenOid(commit.oid), name: commit.oid, remote: false, detach: true });
-}
-
-async function cherryPick(ctx: CommandContext, commit: Commit) {
-  if (!(await askFirst(ctx, cherryPickRequest([commit.subject], ctx.repoValue.data.status?.head.branch)))) return false;
-  return ctx.runTask("Cherry-picking", () => write.cherryPick(ctx.root, commit.oid), () => `Applied ${shortenOid(commit.oid)}.`);
-}
-
-async function revert(ctx: CommandContext, commit: Commit) {
-  const ok = await ctx.confirm({ title: "Revert this commit?", message: `A new commit will undo “${commit.subject}”.`, confirmLabel: "Revert" });
-  const isMerge = commit.parents.length > 1;
-  return ok && ctx.runTask("Reverting", () => write.revertCommit(ctx.root, commit.oid, isMerge), () => "Created a revert commit.");
 }
 
 async function reset(ctx: CommandContext, commit: Commit, mode: ResetMode) {
@@ -83,24 +72,6 @@ function checkoutHere(ctx: CommandContext, commit: Commit) {
   return switchTo(ctx, { label: local, name: pick.name, remote: pick.isRemote, detach: false });
 }
 
-/** Multiple commits: cherry-pick oldest first (the list is newest first, so reverse it). */
-async function cherryPickMany(ctx: CommandContext, newestFirst: Commit[]) {
-  const oldestFirst = [...newestFirst].reverse();
-  if (!(await askFirst(ctx, cherryPickRequest(oldestFirst.map((c) => c.subject), ctx.repoValue.data.status?.head.branch)))) return false;
-  const oids = oldestFirst.map((c) => c.oid);
-  return ctx.runTask(`Cherry-picking ${oids.length} commits`, () => write.cherryPickMany(ctx.root, oids), () => `Applied ${oids.length} commits.`);
-}
-
-/** Multiple commits: revert newest first. With merge commits mixed in, each must be reverted separately. */
-async function revertMany(ctx: CommandContext, newestFirst: Commit[]) {
-  if (newestFirst.some((c) => c.parents.length > 1)) {
-    ctx.repoValue.notifyError("A merge commit is selected. Revert merge commits one at a time.");
-    return false;
-  }
-  const ok = await ctx.confirm({ title: `Revert ${newestFirst.length} commits?`, message: "A new commit is made for each, newest first.", confirmLabel: "Revert" });
-  return ok && ctx.runTask(`Reverting ${newestFirst.length} commits`, () => write.revertMany(ctx.root, newestFirst.map((c) => c.oid)), () => `Reverted ${newestFirst.length} commits.`);
-}
-
 async function copyText(ctx: CommandContext, text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -116,9 +87,9 @@ export function useCommitCommands() {
   return {
     checkoutCommit: (c: Commit) => checkoutCommit(ctx, c),
     checkoutHere: (c: Commit) => checkoutHere(ctx, c),
-    cherryPickMany: (list: Commit[]) => cherryPickMany(ctx, list),
+    cherryPickMany: (list: Commit[]) => cherryPick(ctx, list),
     revertMany: (list: Commit[]) => revertMany(ctx, list),
-    cherryPick: (c: Commit) => cherryPick(ctx, c),
+    cherryPick: (c: Commit) => cherryPick(ctx, [c]),
     revert: (c: Commit) => revert(ctx, c),
     reset: (c: Commit, mode: ResetMode) => reset(ctx, c, mode),
     copyText: (text: string, what: string) => copyText(ctx, text, what),

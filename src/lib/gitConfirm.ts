@@ -4,7 +4,7 @@
 import type { ConfirmRequest } from "@/context/DialogContext";
 import type { HeadState, Remote } from "@/lib/types";
 
-const commits = (n: number) => `${n} ${n === 1 ? "commit" : "commits"}`;
+export const commits = (n: number) => `${n} ${n === 1 ? "commit" : "commits"}`;
 
 export function fetchRequest(remotes: Remote[]): ConfirmRequest {
   const from = remotes.length === 1 ? remotes[0].name : `${remotes.length} remotes`;

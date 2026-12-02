@@ -190,3 +190,18 @@ fn json_shapes_match_the_app() {
     let applied = stash::Applied { conflicts: vec!["a.txt".into()] };
     assert_eq!(serde_json::to_value(&applied).unwrap(), serde_json::json!({ "conflicts": ["a.txt"] }));
 }
+
+#[test]
+fn discarding_the_changes_in_the_way_switches() {
+    let tmp = two_branches();
+    let d = tmp.path();
+    put(d, FILE, "1\nmine\n3\n");
+    put(d, "new.txt", "mine, not yet added\n");
+    sh(d, &["add", "other.txt"]);
+    let blocked = switch::switch(d, &TOPIC).unwrap().blocked.expect("blocked");
+    switch::discard_and_switch(d, &TOPIC, &blocked.files).unwrap();
+    assert_eq!(head(d), "topic");
+    assert_eq!(fs::read_to_string(d.join(FILE)).unwrap(), "1\ntwo on topic\n3\n");
+    assert_eq!(fs::read_to_string(d.join("new.txt")).unwrap(), "from topic\n", "the new file in the way was overwritten");
+    assert_eq!(short_status(d), "", "nothing left over");
+}

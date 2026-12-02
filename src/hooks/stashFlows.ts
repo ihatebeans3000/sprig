@@ -1,13 +1,16 @@
 // Switching when uncommitted changes are in the way, and applying a stash that may conflict.
-// - A switch git refuses (it would overwrite uncommitted changes) offers "Stash and switch". The toast afterwards has
-//   "Pop here", which brings the changes onto the new branch.
+// - A switch git refuses (it would overwrite uncommitted changes) offers to stash the changes or to discard them (a copy is
+//   kept in Restore discarded changes). After stashing, the toast has "Pop here", which brings the changes onto the new branch.
+// - Switching to a branch that is behind its upstream (and has nothing of its own) offers "Fast-forward" in the toast.
 // - Applying a stash that conflicts says so in plain words (the stash is kept). A Pop that conflicted puts up a banner
 //   (StashConflictBanner) until the conflicts are resolved, then asks whether to drop the stash (useStashDropPrompt).
 import { useSyncExternalStore } from "react";
 import { askFirst, type CommandContext } from "@/hooks/commandContext";
 import type { DoneMessage } from "@/context/RepoContext";
 import { write } from "@/lib/apiWrite";
-import { stashRequest } from "@/lib/gitConfirm";
+import { textOf, type FormRequest } from "@/context/DialogContext";
+import { trackCount } from "@/lib/format";
+import { commits, stashRequest } from "@/lib/gitConfirm";
 import type { Result } from "@/lib/result";
 import type { Blocked, SwitchOutcome } from "@/lib/switchTypes";
 
@@ -27,16 +30,32 @@ interface StashRef {
 
 const names = (files: string[]) => (files.length <= 3 ? files.join(", ") : `${files.slice(0, 3).join(", ")} and ${files.length - 3} more`);
 
-function blockedRequest(target: SwitchTarget, blocked: Blocked) {
-  const what = blocked.untracked
-    ? `New files here would be overwritten: ${names(blocked.files)}. Stash all uncommitted changes, including every new file, and switch?`
-    : `Switching would overwrite your uncommitted changes in ${names(blocked.files)}. Stash all uncommitted changes and switch?`;
-  const message = `${what} They wait in the stash list: Pop them on ${target.label}, or come back here and Pop them.`;
-  return { title: `Stash your changes and switch to ${target.label}?`, message, confirmLabel: "Stash and switch" };
+function blockedRequest(target: SwitchTarget, blocked: Blocked): FormRequest {
+  const what = blocked.untracked ? `New files here would be overwritten: ${names(blocked.files)}.` : `Switching would overwrite your uncommitted changes in ${names(blocked.files)}.`;
+  const stashNote = `All uncommitted changes${blocked.untracked ? ", every new file included," : ""} wait in the stash list: Pop them on ${target.label}, or come back here and Pop them.`;
+  const discardNote = "All uncommitted changes are thrown away. A copy is kept in Restore discarded changes.";
+  return {
+    title: `Switch to ${target.label}?`, message: what, confirmLabel: "Switch",
+    fields: [{ kind: "select", key: "how", label: "Your uncommitted changes", options: [
+      { value: "stash", label: "Stash them, then switch" }, { value: "discard", label: "Discard them, then switch" }] }],
+    initial: { how: "stash" },
+    note: (v) => (textOf(v, "how") === "discard" ? discardNote : stashNote),
+    isDanger: (v) => textOf(v, "how") === "discard",
+  };
+}
+
+async function discardAndSwitch(ctx: CommandContext, target: SwitchTarget, blocked: Blocked) {
+  const run = () => write.discardAndSwitch(ctx.root, target.name, target.remote, target.detach, blocked.files);
+  return ctx.runTask("Discarding and switching", run, () => `Switched to ${target.label}. A copy of your changes is in Restore discarded changes.`);
+}
+
+async function whenBlocked(ctx: CommandContext, target: SwitchTarget, blocked: Blocked) {
+  const values = await ctx.form(blockedRequest(target, blocked));
+  if (!values) return false;
+  return textOf(values, "how") === "discard" ? discardAndSwitch(ctx, target, blocked) : stashAndSwitch(ctx, target, blocked);
 }
 
 async function stashAndSwitch(ctx: CommandContext, target: SwitchTarget, blocked: Blocked) {
-  if (!(await ctx.confirm(blockedRequest(target, blocked)))) return false;
   const message = `Before switching to ${target.label}`;
   const run = () => write.stashAndSwitch(ctx.root, target.name, target.remote, target.detach, blocked.untracked, message);
   return ctx.runTask("Stashing and switching", run, (oid) => ({
@@ -53,8 +72,19 @@ export async function switchTo(ctx: CommandContext, target: SwitchTarget) {
     if (res.success) blocked = res.data.blocked;
     return res;
   };
-  const ok = await ctx.runTask("Checking out", run, (o) => (o.blocked ? "" : target.detach ? `At ${target.label}.` : `Switched to ${target.label}.`));
-  return ok && blocked ? stashAndSwitch(ctx, target, blocked) : ok;
+  const ok = await ctx.runTask("Checking out", run, (o) => (o.blocked ? "" : switched(ctx, target)));
+  return ok && blocked ? whenBlocked(ctx, target, blocked) : ok;
+}
+
+/** The toast after a switch. A branch behind its upstream with nothing of its own gets a Fast-forward button. */
+function switched(ctx: CommandContext, target: SwitchTarget): DoneMessage {
+  if (target.detach) return `At ${target.label}.`;
+  const branch = ctx.repoValue.data.branches.find((b) => !b.remote && b.name === target.label);
+  const behind = trackCount(branch?.track, "behind");
+  const upstream = branch?.upstream;
+  if (!upstream || !behind || trackCount(branch.track, "ahead")) return `Switched to ${target.label}.`;
+  const fastForward = () => void ctx.runTask("Fast-forwarding", () => write.mergeBranch(ctx.root, upstream, "ff-only"), () => `Fast-forwarded to ${upstream}.`);
+  return { text: `Switched to ${target.label}. ${upstream} has ${commits(behind)} more.`, action: { label: "Fast-forward", run: fastForward } };
 }
 
 /** Apply: a toast. Pop: nothing here, the banner takes over (it stays until the conflicts are resolved). */

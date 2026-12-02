@@ -1,5 +1,7 @@
 // Shared toolkit every command function receives. Hooks just build it and pass it to each action.
-import { useDialogs, type ChoicesRequest, type ConfirmRequest, type PromptAnswer, type PromptRequest } from "@/context/DialogContext";
+import {
+  useDialogs, type ChoicesRequest, type ConfirmRequest, type FormRequest, type FormValues, type PromptAnswer, type PromptRequest,
+} from "@/context/DialogContext";
 import { useRepo, type RepoValue } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
 import type { Settings } from "@/lib/types";
@@ -10,6 +12,7 @@ export interface CommandContext {
   confirm: (request: ConfirmRequest) => Promise<boolean>;
   prompt: (request: PromptRequest) => Promise<PromptAnswer | null>;
   choose: (request: ChoicesRequest) => Promise<boolean[] | null>;
+  form: (request: FormRequest) => Promise<FormValues | null>;
   settings: Settings;
   repoValue: RepoValue;
 }
@@ -21,7 +24,7 @@ export function askFirst(ctx: CommandContext, request: ConfirmRequest): Promise<
 
 export function useCommandContext(): CommandContext {
   const repoValue = useRepo();
-  const { confirm, prompt, choose } = useDialogs();
+  const { confirm, prompt, choose, form } = useDialogs();
   const { settings } = useSettings();
-  return { root: repoValue.repo.root, runTask: repoValue.runTask, confirm, prompt, choose, settings, repoValue };
+  return { root: repoValue.repo.root, runTask: repoValue.runTask, confirm, prompt, choose, form, settings, repoValue };
 }

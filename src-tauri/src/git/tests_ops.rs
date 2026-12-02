@@ -113,7 +113,7 @@ fn branch_create_rename_delete_merge_and_tags() {
     commit_all(&d, "t");
     refs::checkout(&d, "main", false).unwrap();
     assert!(refs::delete(&d, "topic", false).is_err(), "an unmerged branch can't be deleted with -d");
-    refs::merge(&d, "topic").unwrap();
+    refs::merge(&d, "topic", "default").unwrap();
     assert!(d.join("t.txt").exists());
     refs::rename(&d, "topic", "done/topic").unwrap();
     refs::delete(&d, "done/topic", false).unwrap();
@@ -225,7 +225,7 @@ fn conflict_resolve_continue_and_abort() {
     write(&d, "c.txt", "main\n");
     commit_all(&d, "main");
 
-    let err = refs::merge(&d, "side").unwrap_err();
+    let err = refs::merge(&d, "side", "default").unwrap_err();
     assert!(err.message.contains("CONFLICT"), "merge conflict message should name the file: {}", err.message);
     let st = status::read(&d).unwrap();
     assert_eq!(st.operation, Some(Operation::Merge));
@@ -241,7 +241,7 @@ fn conflict_resolve_continue_and_abort() {
     write(&d, "c.txt", "side2\n");
     commit_all(&d, "side2");
     sh(&d, &["checkout", "-q", "main"]);
-    assert!(refs::merge(&d, "side2").is_err());
+    assert!(refs::merge(&d, "side2", "default").is_err());
     worktree::abort_operation(&d).unwrap();
     assert_eq!(status::read(&d).unwrap().operation, None);
 }
@@ -259,9 +259,9 @@ fn cherry_pick_revert_reset_search_files() {
     commit_all(&d, "pïcked commit");
     let pick = head(&d);
     sh(&d, &["checkout", "-q", "main"]);
-    history::cherry_pick(&d, &pick).unwrap();
+    history::apply_commits(&d, "cherry-pick", &[pick.clone()], Default::default()).unwrap();
     assert!(d.join("pick.txt").exists());
-    history::revert(&d, &head(&d), false).unwrap();
+    history::apply_commits(&d, "revert", &[head(&d)], Default::default()).unwrap();
     assert!(!d.join("pick.txt").exists());
 
     let first = log::read(&d, 0, 10, false, None).unwrap().last().unwrap().oid.clone();
@@ -370,11 +370,11 @@ fn range_changes_and_multi_pick() {
     assert_eq!(range::files(&d, range::EMPTY_TREE, oids[2]).unwrap().len(), 1);
     // Back on main, cherry-pick the two commits oldest first, then revert newest first
     sh(&d, &["checkout", "-q", "main"]);
-    range::cherry_pick_many(&d, &[oids[1].to_string(), oids[0].to_string()]).unwrap();
+    history::apply_commits(&d, "cherry-pick", &[oids[1].to_string(), oids[0].to_string()], Default::default()).unwrap();
     assert!(d.join("b.txt").exists());
     let head = git(&d, &["log", "--format=%H", "-2"], Access::Read).unwrap().text();
     let picked: Vec<String> = head.lines().map(str::to_string).collect();
-    range::revert_many(&d, &picked).unwrap();
+    history::apply_commits(&d, "revert", &picked, Default::default()).unwrap();
     assert!(!d.join("b.txt").exists());
     assert_eq!(fs::read_to_string(d.join("a.txt")).unwrap(), "1\n");
 }
@@ -394,4 +394,110 @@ fn push_a_tag_and_delete_it_on_the_server() {
     remote::delete_tag_on_remote(&a, "origin", "v1").expect("a tag the server doesn't have counts as deleted");
     assert!(remote::push_tag(&a, "nowhere", "v1").is_err());
     assert!(remote::push_tag(&a, "origin", "--force").is_err());
+}
+
+#[test]
+fn push_a_branch_under_another_name_with_tags_then_force() {
+    let (_t, a, b) = with_remote();
+    sh(&a, &["switch", "-q", "-c", "topic"]);
+    write(&a, "t.txt", "1\n");
+    commit_all(&a, "topic 1");
+    refs::create_tag(&a, "t1", &head(&a), None).unwrap();
+    let options = |force: bool| remote::PushOptions {
+        branch: "topic".into(), remote: "origin".into(), target: "review/topic".into(), force, tags: true, track: true,
+    };
+    remote::push_branch(&a, &options(false)).unwrap();
+    let ls = |what: &str| git(&b, &["ls-remote", "origin", what], Access::Read).unwrap().text();
+    assert!(ls("refs/heads/review/topic").contains(&head(&a)));
+    assert!(!ls("refs/tags/t1").trim().is_empty(), "tags went along");
+    assert_eq!(status::read(&a).unwrap().head.upstream.as_deref(), Some("origin/review/topic"));
+    // Rewrite and push again: refused without force, accepted with force-with-lease.
+    sh(&a, &["commit", "-q", "--amend", "-m", "topic 1 again"]);
+    assert!(remote::push_branch(&a, &options(false)).is_err());
+    remote::push_branch(&a, &options(true)).unwrap();
+    assert!(ls("refs/heads/review/topic").contains(&head(&a)));
+}
+
+#[test]
+fn pull_a_chosen_branch_with_local_changes_stashed_and_put_back() {
+    let (_t, a, b) = with_remote();
+    write(&a, "f.txt", "2\n");
+    commit_all(&a, "second");
+    sh(&a, &["push", "-q", "origin", "main"]);
+    write(&b, "local.txt", "mine\n");
+    sh(&b, &["add", "local.txt"]);
+    write(&b, "local.txt", "mine, edited\n");
+    remote::pull_from(&b, "origin", "main", true, true).unwrap();
+    assert_eq!(fs::read_to_string(b.join("f.txt")).unwrap(), "2\n");
+    assert_eq!(fs::read_to_string(b.join("local.txt")).unwrap(), "mine, edited\n", "local changes came back");
+    assert!(remote::pull_from(&b, "origin", "--upload-pack=x", false, false).is_err());
+}
+
+#[test]
+fn merge_modes() {
+    isolate_env();
+    let tmp = TempDir::new().unwrap();
+    let d = tmp.path().join("r");
+    init(&d);
+    write(&d, "a.txt", "a\n");
+    commit_all(&d, "a");
+    let topic = |name: &str, file: &str| {
+        sh(&d, &["switch", "-q", "-c", name]);
+        write(&d, file, "x\n");
+        commit_all(&d, file);
+        sh(&d, &["switch", "-q", "main"]);
+    };
+    let parents = || log::read(&d, 0, 1, false, None).unwrap()[0].parents.len();
+    topic("t1", "b.txt");
+    refs::merge(&d, "t1", "no-ff").unwrap();
+    assert_eq!(parents(), 2, "a merge commit although a fast-forward was possible");
+    topic("t2", "c.txt");
+    write(&d, "main.txt", "m\n");
+    commit_all(&d, "main moves on");
+    assert!(refs::merge(&d, "t2", "ff-only").is_err(), "diverged: no fast-forward");
+    refs::merge(&d, "t2", "squash").unwrap();
+    assert_eq!(parents(), 1, "squash commits nothing");
+    assert_eq!(status::read(&d).unwrap().staged.len(), 1, "the changes are staged");
+    sh(&d, &["commit", "-q", "-m", "squashed t2"]);
+    topic("t3", "e.txt");
+    write(&d, "main2.txt", "m\n");
+    commit_all(&d, "main moves again");
+    refs::merge(&d, "t3", "no-commit").unwrap();
+    assert_eq!(status::read(&d).unwrap().operation, Some(Operation::Merge), "stopped before the merge commit");
+    assert!(refs::merge(&d, "t3", "octopus").is_err());
+}
+
+#[test]
+fn cherry_pick_with_origin_line_or_without_committing_and_merge_commits() {
+    isolate_env();
+    let tmp = TempDir::new().unwrap();
+    let d = tmp.path().join("r");
+    init(&d);
+    write(&d, "a.txt", "a\n");
+    commit_all(&d, "a");
+    sh(&d, &["switch", "-q", "-c", "side"]);
+    write(&d, "b.txt", "b\n");
+    commit_all(&d, "b");
+    let b = head(&d);
+    sh(&d, &["switch", "-q", "main"]);
+    let x = history::ApplyOptions { record_origin: true, ..Default::default() };
+    history::apply_commits(&d, "cherry-pick", &[b.clone()], x).unwrap();
+    let message = git(&d, &["log", "-1", "--format=%B"], Access::Read).unwrap().text();
+    assert!(message.contains(&format!("(cherry picked from commit {b})")), "{message}");
+    sh(&d, &["reset", "-q", "--hard", "HEAD~1"]);
+    let staged_only = history::ApplyOptions { no_commit: true, ..Default::default() };
+    history::apply_commits(&d, "cherry-pick", &[b.clone()], staged_only).unwrap();
+    assert_eq!(log::read(&d, 0, 5, false, None).unwrap().len(), 1, "nothing committed");
+    assert_eq!(status::read(&d).unwrap().staged.len(), 1, "the change is staged");
+    sh(&d, &["reset", "-q", "--hard"]);
+    // A merge commit is picked relative to its first parent.
+    sh(&d, &["switch", "-q", "-c", "merged", "HEAD"]);
+    write(&d, "m.txt", "m\n");
+    commit_all(&d, "m");
+    sh(&d, &["merge", "-q", "--no-ff", "--no-edit", "side"]);
+    let merge = head(&d);
+    sh(&d, &["switch", "-q", "main"]);
+    assert!(history::apply_commits(&d, "cherry-pick", &[merge.clone()], Default::default()).is_err(), "a merge needs a parent");
+    history::apply_commits(&d, "cherry-pick", &[merge], history::ApplyOptions { first_parent: true, ..Default::default() }).unwrap();
+    assert!(d.join("b.txt").exists() && !d.join("m.txt").exists(), "only what the merge brought in");
 }

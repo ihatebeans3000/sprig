@@ -22,6 +22,9 @@
 .dialog__title { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .dialog__message { margin: 0 0 16px; color: var(--text-2); font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .dialog__choices { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.dialog__form { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
+.dialog__form .field { margin: 0; }
+.dialog__note { margin: -4px 0 16px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
 .dialog__buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .field__label { color: var(--text-2); font-size: 12px; }

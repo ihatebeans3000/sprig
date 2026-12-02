@@ -52,6 +52,20 @@ pub fn switch(repo: &Path, target: &Target) -> GitResult<SwitchOutcome> {
     }
 }
 
+/// Switches and throws away the uncommitted changes: tracked changes are reset, and the new files git listed as in the
+/// way (`in_the_way`) are removed first, since --discard-changes leaves new files alone. The caller keeps a backup first.
+pub fn discard_and_switch(repo: &Path, target: &Target, in_the_way: &[String]) -> GitResult<()> {
+    if !in_the_way.is_empty() {
+        let mut args = vec!["clean", "-f", "-q", "--"];
+        args.extend(in_the_way.iter().map(String::as_str));
+        git(repo, &args, Access::Write)?;
+    }
+    match target {
+        Target::Branch { name, remote } => refs::checkout_with(repo, name, *remote, true),
+        Target::Commit(oid) => refs::checkout_commit_with(repo, oid, true),
+    }
+}
+
 /// Stashes every uncommitted change (new files too with `include_untracked`), then switches. Returns the stash's
 /// oid. If the switch still fails, that stash is popped back with --index and the switch's error is returned.
 pub fn stash_and_switch(repo: &Path, target: &Target, message: &str, include_untracked: bool) -> GitResult<String> {
