@@ -156,8 +156,10 @@
 /* Commit details (info strip + files/diff) */
 /* Info strip | divider handle (zero height) | files/diff. Info strip height is the dragged value (--detail-info-height), otherwise fits the content up to 260px */
 .cdetail { display: grid; grid-template-rows: auto 0 minmax(0, 1fr); border-top: 1px solid var(--hair-strong); min-height: 0; }
+/* The band's frame: holds the scrolling .info and the close button, which therefore doesn't scroll away. */
+.info-band { position: relative; min-height: 0; }
 .info { position: relative; display: grid; grid-template-columns: 300px minmax(0, 1fr); align-content: start; gap: 24px; height: var(--detail-info-height, auto); max-height: var(--detail-info-height, 260px); overflow: auto; padding: 14px 48px 14px 16px; border-bottom: 1px solid var(--hair); background: var(--bg-deep); }
-.info__close { position: absolute; top: 10px; right: 10px; }
+.info__close { position: absolute; top: 10px; right: 14px; z-index: 1; }
 .info__people { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .person { display: flex; gap: 10px; min-width: 0; }
 .person__text { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }

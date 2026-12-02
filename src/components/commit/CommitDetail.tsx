@@ -47,14 +47,19 @@ export function SelectionDetail({ picked, childOidsOf, onJump, onClose }: Select
   );
 }
 
-/** Top info band: for one, people, SHA, parents/children | subject, body; for several, summary, actions, list. */
+/**
+ * Top info band: for one, people, SHA, parents/children | subject, body; for several, summary, actions, list.
+ * The close button sits on the band's frame, not in the part that scrolls, so it stays at the top right.
+ */
 function InfoBand({ meta, childOidsOf, onJump, onClose }: Omit<SelectionDetailProps, "picked"> & { meta: DetailMeta }) {
   const label = meta.kind === "many" ? "Clear selection" : "Close details";
   return (
-    <div className="info">
-      {meta.kind === "one"
-        ? <><CommitPeople commit={meta.commit} details={meta.details} childOids={childOidsOf(meta.commit.oid)} onJump={onJump} /><CommitMessage commit={meta.commit} details={meta.details} /></>
-        : <MultiInfo picked={meta.picked} />}
+    <div className="info-band">
+      <div className="info">
+        {meta.kind === "one"
+          ? <><CommitPeople commit={meta.commit} details={meta.details} childOids={childOidsOf(meta.commit.oid)} onJump={onJump} /><CommitMessage commit={meta.commit} details={meta.details} /></>
+          : <MultiInfo picked={meta.picked} />}
+      </div>
       <button className="icon-btn info__close" onClick={onClose} aria-label={label} title={label}><Icon name="close" size={14} /></button>
     </div>
   );
