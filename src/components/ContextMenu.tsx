@@ -57,6 +57,7 @@ function MenuItem({ item, isOpen, onHover, onClose }: MenuItemProps) {
   return (
     <button role="menuitem" aria-haspopup={isSub(item) ? "menu" : undefined} aria-expanded={isSub(item) ? isOpen : undefined} className={cls}
       disabled={item.disabled} onMouseEnter={(e) => onHover(e.currentTarget)} onClick={(e) => click(e.currentTarget)}>
+      {"image" in item && item.image && <img className="ctxmenu__image" src={item.image} alt="" />}
       <span>{item.label}</span>
       {"hint" in item && item.hint && <span className="ctxmenu__hint">{item.hint}</span>}
       {isSub(item) && <span className="ctxmenu__more"><Icon name="chevron" size={12} /></span>}

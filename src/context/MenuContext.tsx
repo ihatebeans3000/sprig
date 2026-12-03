@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { ContextMenuView } from "@/components/ContextMenu";
 
 export type MenuEntry =
-  | { label: string; run: () => void; hint?: string; danger?: boolean; disabled?: boolean }
+  /** image: a small picture before the label (an app's icon), as a URL. */
+  | { label: string; run: () => void; hint?: string; danger?: boolean; disabled?: boolean; image?: string }
   /** A submenu: opens beside the item on hover or click. */
   | { label: string; items: MenuEntry[]; disabled?: boolean }
   | "separator";

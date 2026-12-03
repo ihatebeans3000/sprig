@@ -4,6 +4,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { useRepo } from "@/context/RepoContext";
 import { useContextMenu } from "@/context/MenuContext";
 import { useFlowMenuItems } from "@/components/flowMenu";
+import { OpenInButton } from "@/components/OpenInMenu";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
@@ -40,6 +41,7 @@ export function Toolbar({ onOpenPalette, onOpenSettings }: ToolbarProps) {
       <button className="searchbox" onClick={onOpenPalette} title={`Search everywhere (${keyLabel("search")})`}>
         <Icon name="search" size={14} /><span>Search</span><kbd className="kbd">{keyLabel("search")}</kbd>
       </button>
+      <OpenInButton />
       <button className="icon-btn" onClick={onOpenSettings} title={`Settings (${keyLabel("settings")})`} aria-label="Settings" data-keys={keyLabel("settings")}>
         <Icon name="settings" />
       </button>

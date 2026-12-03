@@ -9,7 +9,6 @@ import { SidebarHeader, type RepoSwitchProps } from "@/components/SidebarHeader"
 import { SidebarNav } from "@/components/SidebarNav";
 import { DetachedHeadRow, StashList, TagList, useListedWorktrees, WorktreeList } from "@/components/SidebarLists";
 import { SubmoduleList } from "@/components/SubmoduleList";
-import { QuickLaunch } from "@/components/QuickLaunch";
 import { blankItems, sectionItems, useSidebarActions, type SectionId, type TreeAction } from "@/components/sidebarSectionMenus";
 import { useContextMenu } from "@/context/MenuContext";
 import { useRepo } from "@/context/RepoContext";
@@ -38,12 +37,9 @@ function RefsPane() {
   const [filter, setFilter] = useState("");
   return (
     <>
-      <div className="sidebar__filterrow">
-        <div className="sidebar__filter">
-          <Icon name="search" size={14} />
-          <input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter branches and tags" />
-        </div>
-        <QuickLaunch />
+      <div className="sidebar__filter">
+        <Icon name="search" size={14} />
+        <input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter branches and tags" />
       </div>
       <SidebarSections filter={filter} />
     </>

@@ -67,7 +67,6 @@ export const DEFAULT_SETTINGS: Settings = {
   blurRadius: 24,
   windowBackdrop: "acrylic",
   repoTabs: null,
-  launcherPins: null,
   sidebarCollapsed: false,
   cloneFolder: "",
   detailInfoHeight: 0,

@@ -69,8 +69,6 @@ pub struct Settings {
     pub window_backdrop: String,
     /// Open repository tabs (repository roots, in display order). None means never set yet (filled from recent repositories).
     pub repo_tabs: Option<Vec<String>>,
-    /// Apps pinned as icons next to the sidebar filter (launch.rs ids). None: the default ones.
-    pub launcher_pins: Option<Vec<String>>,
     /// Whether the sidebar is collapsed (⌘S).
     pub sidebar_collapsed: bool,
     /// Parent folder of the last clone. Empty means the parent folder of the most recent repository.
@@ -118,7 +116,6 @@ impl Default for Settings {
             blur_radius: 24,
             window_backdrop: "acrylic".into(),
             repo_tabs: None,
-            launcher_pins: None,
             sidebar_collapsed: false,
             clone_folder: String::new(),
             detail_info_height: 0,

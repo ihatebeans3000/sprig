@@ -10,12 +10,6 @@ export interface Launcher {
   icon: string | null;
 }
 
-/** Pinned when nothing was chosen yet: an editor, Android Studio and a terminal (Terminal when iTerm isn't there). */
-export function defaultPins(installed: Launcher[]): string[] {
-  const has = (id: string) => installed.some((l) => l.id === id);
-  return ["vscode", "android-studio", has("iterm") ? "iterm" : "terminal"].filter(has);
-}
-
 const PROVIDER_NAME: Partial<Record<Provider, string>> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", gitea: "Gitea", azure: "Azure DevOps" };
 
 /** The branch's page, by host kind; other hosts get the repository's home. */

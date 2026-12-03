@@ -233,8 +233,6 @@ export interface Settings {
   windowBackdrop: "acrylic" | "mica" | "solid";
   /** Open repo tabs (repo roots, in display order). null = never set yet. */
   repoTabs: string[] | null;
-  /** Apps pinned as icons next to the sidebar filter, in order. null = the default ones. */
-  launcherPins: string[] | null;
   /** Whether the sidebar is collapsed (⌘S). */
   sidebarCollapsed: boolean;
   /** Parent folder of the last clone. Empty: the most recent repo's parent folder. */

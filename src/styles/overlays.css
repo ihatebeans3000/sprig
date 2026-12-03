@@ -77,6 +77,7 @@
 .ctxmenu__hint { margin-left: auto; color: var(--text-3); font-size: 11px; }
 /* A submenu item: the arrow at the right edge, and the item stays lit while its submenu is open. */
 .ctxmenu__more { display: flex; margin-left: auto; color: var(--text-3); }
+.ctxmenu__image { flex: none; width: 16px; height: 16px; margin-right: -8px; }
 .ctxmenu__item--open { background: var(--accent-soft); }
 .ctxmenu__sep { height: 1px; margin: 4px 6px; background: var(--hair-strong); }
 
