@@ -70,5 +70,33 @@
 .commitbox__row .check { flex: none; }
 .commitbox__row .commitbox__hint { margin-left: auto; }
 .check { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; }
-.check input { accent-color: var(--accent); margin: 0; }
+/* Drawn here, not by the system: the native box turns grey while pressed and then animates into the checked
+   look, so every click jolts. This one changes once, straight from empty to checked. */
+.check input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--text) 34%, transparent);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+.check input:hover:not(:disabled) { border-color: color-mix(in srgb, var(--text) 55%, transparent); }
+.check input:checked { border-color: var(--accent); background: var(--accent); }
+.check input:checked::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bg-deep);
+  -webkit-mask: var(--checkmark) center / 10px 10px no-repeat;
+  mask: var(--checkmark) center / 10px 10px no-repeat;
+}
+.check input:disabled { opacity: 0.4; cursor: default; }
+.check input:focus-visible { outline-offset: 2px; }
+.check {
+  --checkmark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2.1 2.1L8 3' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .file--selected, .file--selected:hover { background: color-mix(in srgb, var(--accent) 22%, var(--bg-app)); }
