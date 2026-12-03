@@ -1,8 +1,11 @@
 // Submodule actions: set up / update one or all (clones what's missing, checks out the recorded commits), add one,
 // remove one. Adding and removing are staged; committing records them.
 import { textOf, type FormRequest } from "@/context/DialogContext";
+import type { DoneMessage } from "@/context/RepoContext";
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
+import { skippedNote, useRestore } from "@/hooks/useRecover";
 import { write } from "@/lib/apiWrite";
+import type { Backup } from "@/lib/recoverTypes";
 import type { Submodule } from "@/lib/types";
 
 function update(ctx: CommandContext, sub: Submodule | null) {
@@ -40,20 +43,25 @@ async function add(ctx: CommandContext) {
   return ctx.runTask("Adding submodule", () => write.addSubmodule(ctx.root, url, path), () => `Added ${path}. Commit to record it.`);
 }
 
-async function remove(ctx: CommandContext, sub: Submodule) {
+/** Uncommitted files inside are copied first, so the toast offers Restore; the commits stay in .git/modules. */
+async function remove(ctx: CommandContext, sub: Submodule, restore: (b: Backup) => void) {
   const ok = await ctx.confirm({
     title: `Remove submodule ${sub.path}?`, confirmLabel: "Remove", danger: true,
-    message: `Its folder and its entry in .gitmodules are removed, staged; commit to record it. Uncommitted work inside ${sub.path} is lost.`,
+    message: `Its folder and its entry in .gitmodules are removed, staged; commit to record it. Uncommitted files inside ${sub.path} are copied first, so Restore discarded changes can bring them back.`,
   });
-  return ok && ctx.runTask("Removing submodule", () => write.removeSubmodule(ctx.root, sub.path), () => `Removed ${sub.path}. Commit to record it.`);
+  const done = (kept: Backup | null): DoneMessage => (kept
+    ? { text: `Removed ${sub.path}; its uncommitted files were copied.${skippedNote(kept)} Commit to record it.`, action: { label: "Restore", run: () => restore(kept) } }
+    : `Removed ${sub.path}. Commit to record it.`);
+  return ok && ctx.runTask("Removing submodule", () => write.removeSubmodule(ctx.root, sub.path), done);
 }
 
 export function useSubmoduleCommands() {
   const ctx = useCommandContext();
+  const { restore } = useRestore();
   return {
     update: (sub: Submodule) => update(ctx, sub),
     updateAll: () => update(ctx, null),
     add: () => add(ctx),
-    remove: (sub: Submodule) => remove(ctx, sub),
+    remove: (sub: Submodule) => remove(ctx, sub, restore),
   };
 }

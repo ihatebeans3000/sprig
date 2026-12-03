@@ -1,10 +1,12 @@
 //! Submodules (list, set up and update, add, remove), patch files (inspect, apply) and Git Flow (settings, start, finish).
 
-use crate::commands::blocking;
+use crate::backup::Backup;
+use crate::commands::{blocking, config_dir};
 use crate::git::{
     self, flow::{FinishOptions, FinishOutcome, FlowConfig}, patch::{PatchInfo, PatchOutcome}, submodule::Submodule, GitResult,
 };
 use std::path::Path;
+use tauri::{AppHandle, Runtime};
 
 #[tauri::command]
 pub async fn submodules(repo: String) -> GitResult<Vec<Submodule>> {
@@ -22,9 +24,11 @@ pub async fn add_submodule(repo: String, url: String, path: String) -> GitResult
     blocking(move || git::submodule::add(Path::new(&repo), &url, &path)).await
 }
 
+/// Keeps a copy of the uncommitted files inside first; None when there were none.
 #[tauri::command]
-pub async fn remove_submodule(repo: String, path: String) -> GitResult<()> {
-    blocking(move || git::submodule::remove(Path::new(&repo), &path)).await
+pub async fn remove_submodule<R: Runtime>(app: AppHandle<R>, repo: String, path: String) -> GitResult<Option<Backup>> {
+    let base = config_dir(&app)?;
+    blocking(move || crate::submodule_removal::run(&base, Path::new(&repo), &path)).await
 }
 
 #[tauri::command]

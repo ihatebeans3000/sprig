@@ -42,4 +42,16 @@ test("remove a submodule after asking", async ({ app }) => {
   await app.page.locator(".ctxmenu__item", { hasText: "Remove" }).click();
   await app.dialogButton("Remove");
   await expect.poll(() => app.argsOf("remove_submodule")).toEqual([{ repo: expect.any(String), path: "third_party/sodium" }]);
+  await expect(app.page.locator(".toast")).toContainText("Removed third_party/sodium; its uncommitted files were copied.");
+  await app.page.locator(".toast button", { hasText: "Restore" }).click();
+  await expect.poll(() => app.calls()).toContain("restore_backup");
+});
+
+test("removing a clean submodule has nothing to restore", async ({ app }) => {
+  await showSubmodules(app);
+  await row(app, "libs/charts").click({ button: "right" });
+  await app.page.locator(".ctxmenu__item", { hasText: "Remove" }).click();
+  await app.dialogButton("Remove");
+  await expect(app.page.locator(".toast")).toContainText("Removed libs/charts. Commit to record it.");
+  await expect(app.page.locator(".toast button", { hasText: "Restore" })).toHaveCount(0);
 });

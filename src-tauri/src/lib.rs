@@ -14,6 +14,7 @@ mod backup;
 mod blur;
 mod discover;
 mod discard_switch;
+mod submodule_removal;
 mod file_uri;
 mod github_oauth;
 mod image;

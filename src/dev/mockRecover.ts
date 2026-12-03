@@ -45,6 +45,8 @@ export const recoverHandlers: Record<string, (args: Args) => unknown> = {
     backupOf(["lib/main.dart"], "Discard lines", 3600 * 5),
   ],
   restore_backup: () => backupOf(["lib/sync/queue_store.dart"], "Before restoring"),
+  // The mock's third_party/sodium has changes inside; the others are clean.
+  remove_submodule: (a) => (a.path === "third_party/sodium" ? backupOf(["third_party/sodium/src/crypto.c", "third_party/sodium/NOTES.md"], `Before removing submodule ${String(a.path)}`) : null),
   commit_is_pushed: () => false,
   undo_commit: () => null,
   branch_reflog: () => ({

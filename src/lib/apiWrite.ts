@@ -77,7 +77,8 @@ export const write = {
   /** path null: every submodule. Clones what's missing and checks out the recorded commits. */
   updateSubmodules: (repo: string, path: string | null) => call<void>("update_submodules", { repo, path }),
   addSubmodule: (repo: string, url: string, path: string) => call<void>("add_submodule", { repo, url, path }),
-  removeSubmodule: (repo: string, path: string) => call<void>("remove_submodule", { repo, path }),
+  /** The backup of the uncommitted files that were inside, or null when there were none. */
+  removeSubmodule: (repo: string, path: string) => call<Backup | null>("remove_submodule", { repo, path }),
   pushTag: (repo: string, remote: string, name: string) => call<string>("push_tag", { repo, remote, name }),
   deleteRemoteTag: (repo: string, remote: string, name: string) => call<string>("delete_remote_tag", { repo, remote, name }),
   pruneRemote: (repo: string, remote: string) => call<string>("prune_remote", { repo, remote }),

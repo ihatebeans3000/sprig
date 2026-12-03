@@ -124,6 +124,20 @@ pub fn add(repo: &Path, url: &str, path: &str) -> GitResult<()> {
     git(repo, &["submodule", "add", "--", url.trim(), path.trim()], Access::Write).map(|_| ())
 }
 
+/// Files with uncommitted changes inside a checked-out submodule (new files too, not ignored ones), as paths from the
+/// outer repository ("libs/lib/a.txt"). Empty when it isn't checked out: git would answer for the outer repository.
+pub fn changed_files(repo: &Path, path: &str) -> GitResult<Vec<String>> {
+    check_path(path)?;
+    let dir = repo.join(path);
+    if !dir.join(".git").exists() {
+        return Ok(Vec::new());
+    }
+    let args = ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=all"];
+    let out = git(&dir, &args, Access::Read)?.text();
+    let prefix = path.trim_end_matches(['/', '\\']);
+    Ok(out.split('\0').filter_map(|e| e.get(3..)).filter(|p| !p.is_empty()).map(|p| format!("{prefix}/{p}")).collect())
+}
+
 /// Removes a submodule: its files and its .gitmodules entry, staged; committing records it. Its clone under .git/modules
 /// stays, so adding it again doesn't download it again.
 pub fn remove(repo: &Path, path: &str) -> GitResult<()> {
