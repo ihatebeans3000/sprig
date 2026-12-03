@@ -78,6 +78,7 @@ fn frontend_payloads_match_rust_commands() {
     call(&win, "stage", json!({ "repo": repo, "paths": ["b c.txt", "a.txt"] })).expect("stage");
     let oid = call(&win, "commit", json!({ "repo": repo, "message": "Renommé", "amend": false })).expect("commit");
     assert_eq!(oid.as_str().unwrap().len(), 40);
+    assert_eq!(call(&win, "prepared_message", json!({ "repo": repo })).expect("prepared_message"), Value::Null, "no merge or squash going on");
 
     // Wrong arguments come back as an error object (message)
     let err = call(&win, "diff_file", json!({ "repo": repo, "path": "x", "origPath": null, "source": "bogus" }))
