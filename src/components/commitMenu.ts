@@ -52,12 +52,13 @@ function applyItems(commits: CommitCommands, branch: string, commit: Commit): Me
   ];
 }
 
+/** One "Reset … here" submenu: soft keeps the changes staged, mixed keeps them unstaged, hard drops them. */
 function resetItems(commits: CommitCommands, branch: string, commit: Commit): MenuEntry[] {
-  return [
-    { label: `Reset ${branch} here (soft)…`, run: () => void commits.reset(commit, "soft") },
-    { label: `Reset ${branch} here (mixed)…`, run: () => void commits.reset(commit, "mixed") },
-    { label: `Reset ${branch} here (hard)…`, run: () => void commits.reset(commit, "hard"), danger: true },
-  ];
+  return [{ label: `Reset ${branch} here`, items: [
+    { label: "Soft (keep changes staged)…", run: () => void commits.reset(commit, "soft") },
+    { label: "Mixed (keep changes unstaged)…", run: () => void commits.reset(commit, "mixed") },
+    { label: "Hard (discard changes)…", run: () => void commits.reset(commit, "hard"), danger: true },
+  ] }];
 }
 
 export function useCommitMenu() {

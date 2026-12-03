@@ -60,3 +60,16 @@ test("the detail's close button stays at the top right while the info scrolls", 
   await close.click();
   await expect(app.page.locator(".cdetail")).toHaveCount(0);
 });
+
+test("Reset is one submenu with soft, mixed and hard", async ({ app }) => {
+  await app.page.locator(".commit").nth(3).click({ button: "right" });
+  const items = app.page.locator(".ctxmenu__item");
+  await expect(items.filter({ hasText: /here \((soft|mixed|hard)\)/ })).toHaveCount(0);
+  await items.filter({ hasText: /^Reset .* here$/ }).hover();
+  await expect(items.filter({ hasText: /^(Soft|Mixed|Hard) / })).toHaveText(["Soft (keep changes staged)…", "Mixed (keep changes unstaged)…", "Hard (discard changes)…"]);
+  await app.shot("reset-submenu");
+  await items.filter({ hasText: "Hard (discard changes)…" }).click();
+  await expect(app.page.locator(".dialog__title")).toContainText("(hard)?");
+  await app.dialogButton("Cancel");
+  expect(await app.calls()).not.toContain("reset_to");
+});
