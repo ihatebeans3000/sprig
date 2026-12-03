@@ -173,3 +173,18 @@ fn is_windows_11() -> bool {
 pub fn set_window_blur<R: Runtime>(window: tauri::WebviewWindow<R>, radius: u32) -> bool {
     crate::blur::apply(&window, radius)
 }
+
+/// Developer apps installed here that can open the repository (with their icons).
+#[tauri::command]
+pub async fn list_launchers<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Vec<crate::launch::Launcher>> {
+    let home = home_dir();
+    let cache = config_dir(&app)?.join("launcher-icons");
+    blocking(move || Ok(crate::launch::list(&home, &cache))).await
+}
+
+/// Opens the repository folder in that app.
+#[tauri::command]
+pub async fn open_with(repo: String, id: String) -> GitResult<()> {
+    let home = home_dir();
+    blocking(move || crate::launch::open(&home, &id, Path::new(&repo))).await
+}

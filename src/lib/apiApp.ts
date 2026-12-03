@@ -1,6 +1,7 @@
 // App-level commands: settings, accounts, file watching, opening files.
 import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
+import type { Launcher } from "@/lib/launch";
 import type { DeviceCode, SignInPoll } from "@/lib/signInTypes";
 import type { Account, HostedRepo, Profile, Settings } from "@/lib/types";
 
@@ -23,6 +24,9 @@ export const appApi = {
   watchRepo: (repo: string) => call<void>("watch_repo", { repo }),
   unwatchRepo: () => call<void>("unwatch_repo"),
   openFile: (repo: string, path: string, editor: string) => call<void>("open_file", { repo, path, editor }),
+  /** Developer apps installed here that can open the repository, with their icons. */
+  listLaunchers: () => call<Launcher[]>("list_launchers"),
+  openWith: (repo: string, id: string) => call<void>("open_with", { repo, id }),
   revealFile: (repo: string, path: string) => call<void>("reveal_file", { repo, path }),
 };
 
@@ -63,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   blurRadius: 24,
   windowBackdrop: "acrylic",
   repoTabs: null,
+  launcherPins: null,
   sidebarCollapsed: false,
   cloneFolder: "",
   detailInfoHeight: 0,

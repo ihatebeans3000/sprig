@@ -17,6 +17,7 @@ mod discard_switch;
 mod file_uri;
 mod github_oauth;
 mod image;
+mod launch;
 mod git;
 #[cfg(target_os = "macos")]
 mod menu;
@@ -76,6 +77,8 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_tools::inspect_patch,
         commands_tools::apply_patch,
         commands_tools::open_difftool,
+        commands_app::list_launchers,
+        commands_app::open_with,
         commands_tools::flow_config,
         commands_tools::flow_init,
         commands_tools::flow_start,

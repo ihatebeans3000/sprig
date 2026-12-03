@@ -16,6 +16,15 @@ type Args = Record<string, unknown>;
 
 /** For measuring: set window.__mockDetached = true in the console to simulate a detached HEAD (5th commit). */
 const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
+/** window.__mockLaunchers = true: VS Code, Android Studio, iTerm and Xcode are installed (simple drawn icons). */
+const hasLaunchers = () => (window as unknown as { __mockLaunchers?: boolean }).__mockLaunchers === true;
+const appIcon = (color: string, letter: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="14" fill="${color}"/><text x="32" y="42" font-size="30" text-anchor="middle" fill="white" font-family="sans-serif">${letter}</text></svg>`)}`;
+const DEMO_LAUNCHERS = [
+  { id: "vscode", name: "VS Code", kind: "editor", icon: appIcon("#2f80ed", "C") },
+  { id: "android-studio", name: "Android Studio", kind: "ide", icon: appIcon("#3ddc84", "A") },
+  { id: "xcode", name: "Xcode", kind: "ide", icon: appIcon("#1c7cf4", "X") },
+  { id: "iterm", name: "iTerm", kind: "terminal", icon: appIcon("#222222", ">") },
+];
 /** window.__mockGone = [paths]: those repository folders are gone (deleted or moved). */
 const gone = () => (window as unknown as { __mockGone?: string[] }).__mockGone ?? [];
 const forgotten = new Set<string>();
@@ -82,6 +91,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   tags: () => DEMO_TAGS,
   stashes: () => (hasMainStash() ? [...demoStashes, demoMainStash] : demoStashes),
   submodules: () => (hasSubmodules() ? DEMO_SUBMODULES : []),
+  list_launchers: () => (hasLaunchers() ? DEMO_LAUNCHERS : []),
   remotes: () => [{ name: "origin", url: "git@github.com:demo/field-notes.git" }, { name: "company", url: "https://git.example.co/mobile/apps/field-notes.git" }],
   worktrees: () => [
     { path: demoRepo.root, branch: "feature/offline-sync", head: "", isMain: true, isLocked: false, isPrunable: false },
@@ -141,7 +151,7 @@ const writeHandlers: Record<string, (args: Args) => unknown> = {
 const SILENT = ["stage", "unstage", "discard", "apply_hunk", "apply_lines", "resolve_conflict", "abort_operation", "continue_operation",
   "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
   "delete_tag", "stash_save", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
-  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from", "update_submodules", "add_submodule", "remove_submodule", "open_difftool"];
+  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from", "update_submodules", "add_submodule", "remove_submodule", "open_difftool", "open_with"];
 // Patches: a format-patch file of two commits, applied cleanly.
 /** window.__mockFlow = true: Git Flow is set up (main, develop, feature/, release/, hotfix/, tags v…). */
 const FLOW = { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "v" };
