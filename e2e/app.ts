@@ -92,14 +92,31 @@ export class App {
   }
 }
 
+/**
+ * Anything the Content Security Policy refused, kept on the Node side so reloads don't lose it. The dev server sends no
+ * policy; vite preview sends the app's (vite.config.ts), so running the suite against it tests the policy.
+ */
+async function watchPolicy(page: Page): Promise<string[]> {
+  const refused: string[] = [];
+  await page.exposeFunction("__cspRefused", (what: string) => { refused.push(what); });
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (e) =>
+      void (window as unknown as { __cspRefused: (w: string) => Promise<void> }).__cspRefused(`${e.violatedDirective} ${e.blockedURI.slice(0, 80)}${e.sample ? ` "${e.sample}"` : ""}`));
+  });
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) refused.push(m.text().slice(0, 160)); });
+  return refused;
+}
+
 export const test = base.extend<{ app: App }>({
   app: async ({ page, baseURL }, use) => {
+    const refused = await watchPolicy(page);
     await page.route("**/*", (r) => (r.request().url().startsWith(baseURL ?? "") ? r.continue() : r.abort()));
     await page.clock.setFixedTime(NOW);
     await page.goto("/");
     await page.locator(".toolbar").waitFor();
     await page.evaluate(installOverrides);
     await use(new App(page));
+    expect(refused, "refused by the Content Security Policy").toEqual([]);
   },
 });
 

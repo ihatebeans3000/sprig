@@ -4,7 +4,16 @@ import react from "@vitejs/plugin-react";
 import process from "node:process";
 // @ts-expect-error type error without @types/node package
 import { fileURLToPath } from "node:url";
+// @ts-expect-error type error without @types/node package
+import { readFileSync } from "node:fs";
 const host = process.env.TAURI_DEV_HOST;
+
+/** The app's Content Security Policy (tauri.conf.json), or SPRIG_CSP to try another. vite preview sends it, so the
+ *  golden tests can run against a build under the same policy (see e2e/README.md). */
+function appPolicy(): string {
+  const conf = JSON.parse(readFileSync(new URL("./src-tauri/tauri.conf.json", import.meta.url), "utf8"));
+  return process.env.SPRIG_CSP ?? conf.app.security.csp ?? "";
+}
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
@@ -18,6 +27,7 @@ export default defineConfig(() => ({
   // 1. prevent Vite from obscuring rust errors
   clearScreen: false,
   // 2. tauri expects a fixed port, fail if that port is not available
+  preview: { headers: { "Content-Security-Policy": appPolicy() } },
   server: {
     port: 1420,
     strictPort: true,
