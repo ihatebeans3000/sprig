@@ -36,7 +36,6 @@ export const appApi = {
 
 export const DEFAULT_SETTINGS: Settings = {
   gitPath: "",
-  useBundledGit: false,
   historyScope: "all",
   diffContext: 3,
   ignoreWhitespace: false,

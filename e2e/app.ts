@@ -60,6 +60,14 @@ export class App {
       .filter(([name]) => name === c).map(([, a]) => a), cmd);
   }
 
+  /** Starts the app again with something set before its code runs (a mock flag the first backend call reads). */
+  async restart(before: () => void) {
+    await this.page.addInitScript(before);
+    await this.page.reload();
+    await this.page.waitForFunction(() => "__TAURI_INTERNALS__" in window);
+    await this.page.evaluate(installOverrides);
+  }
+
   /** ⌘R: the app reloads status, branches and the rest. */
   async refresh() {
     await this.page.keyboard.press("Meta+R");

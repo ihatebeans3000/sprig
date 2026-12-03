@@ -17,21 +17,16 @@ pub async fn get_settings<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Set
 #[tauri::command]
 pub async fn save_settings<R: Runtime>(app: tauri::AppHandle<R>, settings: Settings) -> GitResult<Settings> {
     settings::save(&config_dir(&app)?, &settings)?;
-    git::program::configure(&settings.git_path, settings.use_bundled_git);
+    git::program::configure(&settings.git_path);
     Ok(settings)
 }
 
-/// Applies the saved git choice and window blur at startup. The included git sits in the app's resource folder
-/// (SPRIG_BUNDLED_GIT points at another copy, for a dev build).
+/// Applies the saved git path and window blur at startup.
 pub fn apply_saved_settings<R: Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
-    let bundled = std::env::var_os("SPRIG_BUNDLED_GIT").map(PathBuf::from).or_else(|| app.path().resource_dir().ok().map(|r| r.join("git")));
-    if let Some(root) = bundled {
-        git::program::set_bundled_root(root);
-    }
     if let Ok(dir) = config_dir(app) {
         let saved = settings::load(&dir);
-        git::program::configure(&saved.git_path, saved.use_bundled_git);
+        git::program::configure(&saved.git_path);
         if let Some(window) = app.get_webview_window("main") {
             crate::blur::apply(&window, saved.blur_radius);
         }
@@ -46,8 +41,6 @@ pub struct GitInfo {
     path: Option<String>,
     version: Option<String>,
     error: Option<String>,
-    /// This build carries a git of its own that the user can choose.
-    bundled_available: bool,
     /// macOS without the developer tools: Apple's installer can be opened.
     can_install_tools: bool,
 }
@@ -63,7 +56,6 @@ pub async fn git_info() -> GitResult<GitInfo> {
             path: found.then(|| choice.program.display().to_string()),
             error: version.as_ref().err().map(|e| e.message.clone()),
             version: version.ok(),
-            bundled_available: git::program::has_bundled(),
             can_install_tools: cfg!(target_os = "macos") && !git::missing::tools_installed(),
         })
     })

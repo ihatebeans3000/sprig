@@ -12,23 +12,14 @@ static STUB_SEEN: AtomicBool = AtomicBool::new(false);
 const LEAD: &str = "Git isn't installed.";
 
 pub fn error() -> GitError {
-    GitError::new(message(super::program::has_bundled()))
+    GitError::new(format!("{LEAD} {HOW}"))
 }
 
 #[cfg(target_os = "macos")]
-fn message(has_bundled: bool) -> String {
-    let how = if has_bundled {
-        "Use the git included with Sprig, or install Apple's Command Line Tools: both are on the start screen and in Settings > Git."
-    } else {
-        "Install Apple's Command Line Tools (on the start screen, or run xcode-select --install in Terminal), or set where git is in Settings > Git."
-    };
-    format!("{LEAD} {how}")
-}
+const HOW: &str = "Install Apple's Command Line Tools (run xcode-select --install in Terminal), or set where git is in Settings > Git.";
 
 #[cfg(not(target_os = "macos"))]
-fn message(_has_bundled: bool) -> String {
-    format!("{LEAD} Install Git from git-scm.com, or set where it is in Settings > Git.")
-}
+const HOW: &str = "Install Git from git-scm.com, or set where it is in Settings > Git.";
 
 /// Whether this error says git isn't installed (so callers pass it on instead of wrapping it).
 pub fn is_missing(e: &GitError) -> bool {

@@ -16,10 +16,9 @@ export function useGitInfo(key: unknown = null) {
   return { info, reload };
 }
 
-/** "Using git version 2.56.1, included with Sprig" or "Using git version 2.50.1 (/usr/bin/git)". */
+/** "Using git version 2.50.1 (/usr/bin/git)". */
 export function describeGit(info: GitInfo | null): string {
   if (!info) return "Checking…";
   if (!info.version) return info.error ?? "Git didn't answer.";
-  if (info.source === "bundled") return `Using ${info.version}, included with Sprig`;
   return info.path ? `Using ${info.version} (${info.path})` : `Using ${info.version}`;
 }

@@ -62,13 +62,12 @@ export function GitTab() {
 }
 
 function GitRows({ settings, patch }: Patch) {
-  const { info } = useGitInfo(`${settings.gitPath}\n${settings.useBundledGit}`);
+  const { info } = useGitInfo(settings.gitPath);
   return (
     <>
       <Row label="Git executable" help={describeGit(info)}>
         <TextSetting value={settings.gitPath} placeholder="git (from PATH)" label="Git executable" onSave={(gitPath) => void patch({ gitPath })} />
       </Row>
-      {info?.bundledAvailable && <IncludedGitRow settings={settings} patch={patch} />}
       <Row label="Pull with rebase" help="Replays your local commits on top of the remote instead of creating a merge commit.">
         <Toggle checked={settings.pullRebase} label="Pull with rebase" onChange={(pullRebase) => void patch({ pullRebase })} />
       </Row>
@@ -76,15 +75,6 @@ function GitRows({ settings, patch }: Patch) {
         <NumberSetting value={settings.autoFetchMinutes} min={0} max={120} label="Minutes between fetches" onSave={(autoFetchMinutes) => void patch({ autoFetchMinutes })} />
       </Row>
     </>
-  );
-}
-
-/** Shown when this build carries a git of its own. */
-function IncludedGitRow({ settings, patch }: Pick<Patch, "settings" | "patch">) {
-  return (
-    <Row label="Use the git included with Sprig" help="Only when this machine has no git of its own. Once it has one, Sprig uses that instead.">
-      <Toggle checked={settings.useBundledGit} label="Use the git included with Sprig" onChange={(useBundledGit) => void patch({ useBundledGit })} />
-    </Row>
   );
 }
 

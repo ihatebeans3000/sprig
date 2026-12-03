@@ -5,8 +5,6 @@ import { SprigMark } from "@/components/SprigMark";
 import { useRunCommand } from "@/context/ShortcutContext";
 import { useMissingRepos } from "@/hooks/useRepoList";
 import { api } from "@/lib/api";
-import { useGitInfo } from "@/hooks/useGitInfo";
-import { GitMissing } from "@/components/GitMissing";
 import { splitPath } from "@/lib/format";
 import { keyLabel } from "@/lib/shortcuts";
 
@@ -14,7 +12,6 @@ interface WelcomeProps {
   onOpen: (path: string) => void;
   onPick: () => void;
   onOpenSettings: () => void;
-  onOpenGitSettings: () => void;
   /** Changes when a repository was removed or located elsewhere: the list reloads. */
   listVersion: number;
 }
@@ -36,16 +33,14 @@ function useRecentRepos(listVersion: number) {
   return { recent, missing, forget };
 }
 
-export function Welcome({ onOpen, onPick, onOpenSettings, onOpenGitSettings, listVersion }: WelcomeProps) {
+export function Welcome({ onOpen, onPick, onOpenSettings, listVersion }: WelcomeProps) {
   const { recent, missing, forget } = useRecentRepos(listVersion);
-  const git = useGitInfo();
   const run = useRunCommand();
   return (
     <main className="welcome">
       <div className="titlebar-drag" data-tauri-drag-region />
       <div className="welcome__inner">
         <Wordmark onOpenSettings={onOpenSettings} />
-        {git.info?.source === "none" && <GitMissing info={git.info} onChanged={git.reload} onOpenGitSettings={onOpenGitSettings} />}
         <div className="welcome__head">
           <span className="welcome__label">Recent repositories</span>
           <WelcomeActions missing={missing.size} onRemoveMissing={() => void forget([...missing])} onClone={() => run("clone_repo")} onPick={onPick} />
@@ -66,7 +61,7 @@ function WelcomeActions({ missing, onRemoveMissing, onClone, onPick }: { missing
   );
 }
 
-function Wordmark({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function Wordmark({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
     <div className="wordmark">
       <SprigMark size={36} />

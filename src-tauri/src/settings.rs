@@ -11,8 +11,6 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     /// Empty means git on PATH.
     pub git_path: String,
-    /// The user agreed to use the git included with Sprig when this machine has none of its own.
-    pub use_bundled_git: bool,
     /// "current" or "all".
     pub history_scope: String,
     pub diff_context: u32,
@@ -27,9 +25,9 @@ pub struct Settings {
     pub tree_view: bool,
     /// Command for opening files (e.g. code, cursor, idea). Empty means the OS default app.
     pub editor_command: String,
-    /// macOS window opacity (%). Sidebar, toolbar, start screen. Lower lets more of the blurred background show through.
+    /// macOS window opacity (%). Sidebar, toolbar and tab bar. Lower lets more of the blurred background show through.
     pub chrome_opacity: u32,
-    /// macOS window opacity (%). Change list, diff, history.
+    /// macOS window opacity (%). Change list, diff, history and the start screen.
     pub content_opacity: u32,
     /// Theme preset id (sprig-night, graphite, midnight, paper).
     pub theme: String,
@@ -83,7 +81,6 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             git_path: String::new(),
-            use_bundled_git: false,
             history_scope: "all".into(),
             diff_context: 3,
             ignore_whitespace: false,

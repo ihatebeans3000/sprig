@@ -18,6 +18,9 @@ type Args = Record<string, unknown>;
 const isDetached = () => (window as unknown as { __mockDetached?: boolean }).__mockDetached === true;
 /** window.__mockLaunchers = true: VS Code, Android Studio, iTerm and Xcode are installed (simple drawn icons). */
 const hasLaunchers = () => (window as unknown as { __mockLaunchers?: boolean }).__mockLaunchers === true;
+/** window.__mockNoGit = true: this machine has no git, so the app asks for it before anything else. */
+const hasNoGit = () => (window as unknown as { __mockNoGit?: boolean }).__mockNoGit === true;
+const NO_GIT = { source: "none", path: null, version: null, error: "Git isn't installed.", canInstallTools: true };
 const appIcon = (color: string, letter: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="14" fill="${color}"/><text x="32" y="42" font-size="30" text-anchor="middle" fill="white" font-family="sans-serif">${letter}</text></svg>`)}`;
 const DEMO_LAUNCHERS = [
   { id: "vscode", name: "VS Code", kind: "editor", icon: appIcon("#2f80ed", "C") },
@@ -124,7 +127,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   identity: (a) => (a.scope === "global" ? { name: "Minji Park", email: "minji@example.com" } : { name: "", email: "" }),
   credential_helper: () => "osxkeychain",
   get_settings: () => demoSettings,
-  git_info: () => ({ source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, bundledAvailable: true, canInstallTools: false }),
+  git_info: () => (hasNoGit() ? NO_GIT : { source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, canInstallTools: false }),
   install_command_line_tools: () => null,
   list_accounts: () => demoAccounts,
   list_account_repos: async () => {

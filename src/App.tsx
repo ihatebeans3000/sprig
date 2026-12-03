@@ -1,4 +1,4 @@
-// App shell: wraps settings, shortcuts, dialogs and menus around the open repository view (welcome screen if none). Repository tabs sit at the very top of the content (above the toolbar).
+// App shell: wraps settings, shortcuts, dialogs and menus around the open repository view (welcome screen if none, git setup on a machine without git). Repository tabs sit at the very top of the content (above the toolbar).
 import { listen } from "@tauri-apps/api/event";
 import { recoverApi } from "@/lib/apiRecover";
 import { IS_TAURI, IS_WINDOWS_APP } from "@/lib/shortcuts";
@@ -17,7 +17,8 @@ import { OperationBanner } from "@/components/OperationBanner";
 import { StashConflictBanner } from "@/components/StashConflictBanner";
 import { ErrorBarProvider, useErrorNotices } from "@/context/ErrorBarContext";
 import { Palette } from "@/components/Palette";
-import { SettingsDialog, type TabId } from "@/components/settings/SettingsDialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { GitGate } from "@/components/GitSetup";
 import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { Toast } from "@/components/Toast";
@@ -55,7 +56,7 @@ export default function App() {
       <ShortcutProvider>
         <DialogProvider>
           <MenuProvider>
-            <AppBody />
+            <GitGate><AppBody /></GitGate>
             <ShortcutHints />
           </MenuProvider>
         </DialogProvider>
@@ -90,14 +91,14 @@ function AppBody() {
   const tabs = useRepoTabs(showError);
   useEffect(() => errors.clear(), [tabs.repo?.root, errors.clear]);
   const clone = useCloneWindow(tabs, showDone);
-  const [settingsTab, setSettingsTab] = useState<TabId | null>(null);
-  const openSettings = () => setSettingsTab("general");
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const openSettings = () => setSettingsOpen(true);
   useAppCommands(tabs, openSettings, clone.open);
   return (
     <ErrorBarProvider value={errors.value}><div className="app-frame">
-      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} onOpenGitSettings={() => setSettingsTab("git")} />
+      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
       {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
-      {settingsTab && <SettingsDialog repoRoot={tabs.repo?.root ?? null} initialTab={settingsTab} onClose={() => setSettingsTab(null)} />}
+      {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
       <Toast toast={toast} onDismiss={dismissToast} />
       {IS_WINDOWS_APP && <WindowControls />}
     </div></ErrorBarProvider>
@@ -110,17 +111,16 @@ interface RepoAreaProps {
   clearError: () => void;
   showDone: (text: string) => void;
   onOpenSettings: () => void;
-  onOpenGitSettings: () => void;
 }
 
 /** Open repository view. Welcome screen if none; blank background while opening (startup, tab switch) so the welcome screen doesn't flash. */
-function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings, onOpenGitSettings }: RepoAreaProps) {
+function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings }: RepoAreaProps) {
   const { settings } = useSettings();
   const { repo } = tabs;
   const open = (p: string) => void tabs.open(p);
   const pick = () => void tabs.pick();
   const closeActive = () => tabs.active && tabs.close([tabs.active]);
-  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} onOpenGitSettings={onOpenGitSettings} listVersion={tabs.listVersion} />;
+  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} listVersion={tabs.listVersion} />;
   return (
     <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} clearError={clearError} openRepo={open} pickRepo={pick}>
       <FilesProvider>

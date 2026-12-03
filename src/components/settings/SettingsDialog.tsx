@@ -6,7 +6,7 @@ import { GeneralTab, GitTab } from "@/components/settings/PreferenceTabs";
 import { ShortcutsTab } from "@/components/settings/ShortcutsTab";
 import { ThemeTab } from "@/components/settings/ThemeTab";
 
-export type TabId = "general" | "theme" | "git" | "accounts" | "shortcuts";
+type TabId = "general" | "theme" | "git" | "accounts" | "shortcuts";
 
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: "general", label: "General", icon: "settings" },
@@ -19,7 +19,7 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
 interface SettingsDialogProps {
   /** With a repository open, its repository-only name and email can be edited too. */
   repoRoot: string | null;
-  /** The tab shown first (the start screen opens Git when there's no git). */
+  /** The tab shown first (the git setup screen opens Git). */
   initialTab?: TabId;
   onClose: () => void;
 }
