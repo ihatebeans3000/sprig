@@ -195,6 +195,8 @@ export interface Settings {
   confirmDiscard: boolean;
   /** Ask before fetch, pull, push, applying a stash, cherry-pick and prune. */
   confirmGitActions: boolean;
+  /** Look for a newer release now and then (release builds only). */
+  autoUpdate: boolean;
   treeView: boolean;
   editorCommand: string;
   /** macOS window opacity (%): sidebar, toolbar, welcome screen. */

@@ -1,5 +1,6 @@
 // General and Git tabs in settings.
 import { NumberSetting, Row, Select, TextSetting, Toggle, useSettingPatch } from "@/components/settings/fields";
+import { UpdateRows } from "@/components/settings/UpdateRows";
 import { describeGit, useGitInfo } from "@/hooks/useGitInfo";
 
 type Patch = ReturnType<typeof useSettingPatch>;
@@ -11,6 +12,7 @@ export function GeneralTab() {
       <h2 className="settings__title">General</h2>
       <AppearanceRows {...pref} />
       <BehaviorRows {...pref} />
+      <UpdateRows {...pref} />
       {pref.error && <p className="pref__error">{pref.error}</p>}
     </section>
   );

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export interface ToastAction {
   label: string;
   run: () => void;
+  /** Keeps the toast until it's pressed or closed, for offers that still matter later (a downloaded update). */
+  stays?: boolean;
 }
 
 export interface ToastMessage {
@@ -25,6 +27,7 @@ export function useToast() {
   const showToast = useCallback((text: string, tone: ToastMessage["tone"], action?: ToastAction) => {
     window.clearTimeout(timer.current);
     setToast({ text, tone, action });
+    if (action?.stays) return;
     timer.current = window.setTimeout(() => setToast(null), action ? ACTION_MS : tone === "error" ? ERROR_MS : OK_MS);
   }, []);
 

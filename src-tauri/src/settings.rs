@@ -22,6 +22,8 @@ pub struct Settings {
     pub confirm_discard: bool,
     /// Ask before fetch, pull, push, applying a stash, cherry-pick and prune (automatic fetch never asks).
     pub confirm_git_actions: bool,
+    /// Look for a newer release now and then (release builds only).
+    pub auto_update: bool,
     pub tree_view: bool,
     /// Command for opening files (e.g. code, cursor, idea). Empty means the OS default app.
     pub editor_command: String,
@@ -89,6 +91,7 @@ impl Default for Settings {
             font_size: 13,
             confirm_discard: true,
             confirm_git_actions: true,
+            auto_update: true,
             tree_view: false,
             editor_command: String::new(),
             chrome_opacity: 55,

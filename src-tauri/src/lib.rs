@@ -15,6 +15,7 @@ mod blur;
 mod discover;
 mod discard_switch;
 mod submodule_removal;
+mod update;
 mod file_uri;
 mod github_oauth;
 mod image;
@@ -158,6 +159,10 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_app::unwatch_repo,
         commands_app::open_file,
         commands_app::reveal_file,
+        update::app_version,
+        update::ready_update,
+        update::check_update,
+        update::install_update,
     ])
 }
 
@@ -171,6 +176,8 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::PendingUpdate::default())
         .manage(watcher::WatchState(Default::default()))
         .manage(git::clone::CloneControl::default())
         .manage(commands_recover::UnsavedEdits::default())

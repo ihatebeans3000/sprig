@@ -34,5 +34,15 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMzN0IyMDBBQ0Y1Nzk5NDUKUldSRm1WZlBDaUI3TXdWTVhuQ1NQRVZRbW5FNjcvVnd3NHQ3c1J2MU9wMHdtNS9kdEhoOE1uMHQK",
+      "requireSignedVersion": true,
+      "endpoints": [
+        "https://github.com/ihatebeans3000/sprig/releases/latest/download/latest.json",
+        "https://github.com/ihatebeans3000/sprig-releases/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

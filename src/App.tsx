@@ -39,6 +39,7 @@ import { useSidebarToggle } from "@/hooks/useSidebarToggle";
 import { useRepoSync } from "@/hooks/useRepoSync";
 import { useStashDropPrompt } from "@/hooks/useStashDropPrompt";
 import { useToast } from "@/hooks/useToast";
+import { useUpdates } from "@/hooks/useUpdates";
 
 /** ⌘Q with unsaved edits: the backend asks the page ("quit-requested"); quit once the edits are saved or dropped. */
 function useQuitGuard() {
@@ -87,16 +88,16 @@ function useAppCommands(tabs: RepoTabs, openSettings: () => void, openClone: () 
 function AppBody() {
   const { toast, showError: toastError, showDone, dismissToast } = useToast();
   const errors = useErrorNotices(toastError);
-  const showError = errors.show;
-  const tabs = useRepoTabs(showError);
+  const tabs = useRepoTabs(errors.show);
   useEffect(() => errors.clear(), [tabs.repo?.root, errors.clear]);
   const clone = useCloneWindow(tabs, showDone);
+  useUpdates(showDone, toastError);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const openSettings = () => setSettingsOpen(true);
   useAppCommands(tabs, openSettings, clone.open);
   return (
     <ErrorBarProvider value={errors.value}><div className="app-frame">
-      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
+      <RepoArea tabs={tabs} showError={errors.show} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
       {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
       {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
       <Toast toast={toast} onDismiss={dismissToast} />

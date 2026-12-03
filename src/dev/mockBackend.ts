@@ -129,6 +129,10 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   get_settings: () => demoSettings,
   git_info: () => (hasNoGit() ? NO_GIT : { source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, canInstallTools: false }),
   install_command_line_tools: () => null,
+  app_version: () => ({ version: "0.2.0", releaseBuild: true }),
+  ready_update: () => null,
+  check_update: () => ({ state: "upToDate" }),
+  install_update: () => null,
   list_accounts: () => demoAccounts,
   list_account_repos: async () => {
     await wait(300);

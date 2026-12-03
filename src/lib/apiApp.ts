@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fontSize: 13,
   confirmDiscard: true,
   confirmGitActions: true,
+  autoUpdate: true,
   treeView: false,
   editorCommand: "",
   chromeOpacity: 55,
