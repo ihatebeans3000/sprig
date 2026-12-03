@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { runSafely } from "@/lib/result";
 import type { Launcher } from "@/lib/launch";
 import type { DeviceCode, SignInPoll } from "@/lib/signInTypes";
+import type { GitInfo } from "@/lib/gitInfo";
 import type { Account, HostedRepo, Profile, Settings } from "@/lib/types";
 
 const call = <T>(cmd: string, args: Record<string, unknown> = {}) => runSafely(() => invoke<T>(cmd, args));
@@ -10,7 +11,10 @@ const call = <T>(cmd: string, args: Record<string, unknown> = {}) => runSafely((
 export const appApi = {
   fetchSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
-  fetchGitVersion: () => call<string>("git_version"),
+  /** Which git runs and its version, looked up again each time. */
+  fetchGitInfo: () => call<GitInfo>("git_info"),
+  /** Opens Apple's installer for the Command Line Tools (macOS). */
+  installCommandLineTools: () => call<null>("install_command_line_tools"),
   fetchAccounts: () => call<Account[]>("list_accounts"),
   addAccount: (account: Account, token: string) => call<Account[]>("add_account", { account, token }),
   verifyAccount: (account: Account, token: string) => call<Profile>("verify_account", { account, token }),
@@ -32,6 +36,7 @@ export const appApi = {
 
 export const DEFAULT_SETTINGS: Settings = {
   gitPath: "",
+  useBundledGit: false,
   historyScope: "all",
   diffContext: 3,
   ignoreWhitespace: false,

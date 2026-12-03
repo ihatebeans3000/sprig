@@ -1,26 +1,38 @@
 //! When git isn't installed.
 //!
-//! On macOS, /usr/bin/git is a stub until the Command Line Tools are installed: each run prints "No developer tools were
-//! found" and opens the system's install window. After the first such failure git isn't run again until the tools are
-//! there, so that window opens once, not on every action. On other systems a git that can't be started just says so.
+//! Which git runs is decided in `program`, which doesn't run the macOS stub (/usr/bin/git without the developer tools).
+//! This is the safety net for a stub reached anyway (a path set by hand): its output becomes the not-installed message,
+//! and git isn't run again until the tools are there, so the system's install window opens once at most.
 
 use super::runner::GitError;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static STUB_SEEN: AtomicBool = AtomicBool::new(false);
 
-#[cfg(target_os = "macos")]
-const MESSAGE: &str = "Git isn't installed. macOS offers to install the Command Line Tools, which include git: choose Install in that window, then try again. If you closed it, run xcode-select --install in Terminal. If git is somewhere else, set it in Settings > Git.";
-#[cfg(not(target_os = "macos"))]
-const MESSAGE: &str = "Git isn't installed or isn't on PATH. Install Git from git-scm.com, or set where it is in Settings > Git.";
+const LEAD: &str = "Git isn't installed.";
 
 pub fn error() -> GitError {
-    GitError::new(MESSAGE)
+    GitError::new(message(super::program::has_bundled()))
+}
+
+#[cfg(target_os = "macos")]
+fn message(has_bundled: bool) -> String {
+    let how = if has_bundled {
+        "Use the git included with Sprig, or install Apple's Command Line Tools: both are on the start screen and in Settings > Git."
+    } else {
+        "Install Apple's Command Line Tools (on the start screen, or run xcode-select --install in Terminal), or set where git is in Settings > Git."
+    };
+    format!("{LEAD} {how}")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn message(_has_bundled: bool) -> String {
+    format!("{LEAD} Install Git from git-scm.com, or set where it is in Settings > Git.")
 }
 
 /// Whether this error says git isn't installed (so callers pass it on instead of wrapping it).
 pub fn is_missing(e: &GitError) -> bool {
-    e.message == MESSAGE
+    e.message.starts_with(LEAD)
 }
 
 /// Before running git: refuses while the stub was seen and the tools still aren't installed.
@@ -64,7 +76,7 @@ fn is_stub_output(stderr: &str) -> bool {
 /// Whether the active developer folder (Command Line Tools or Xcode) now has git. Asking xcode-select for the folder
 /// doesn't open the install window; running the stub would.
 #[cfg(target_os = "macos")]
-fn tools_installed() -> bool {
+pub fn tools_installed() -> bool {
     let out = std::process::Command::new("/usr/bin/xcode-select").arg("-p").stdin(std::process::Stdio::null()).output();
     let Ok(out) = out else { return false };
     if !out.status.success() {
@@ -75,7 +87,7 @@ fn tools_installed() -> bool {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn tools_installed() -> bool {
+pub fn tools_installed() -> bool {
     true
 }
 

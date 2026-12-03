@@ -5,7 +5,8 @@ import { SprigMark } from "@/components/SprigMark";
 import { useRunCommand } from "@/context/ShortcutContext";
 import { useMissingRepos } from "@/hooks/useRepoList";
 import { api } from "@/lib/api";
-import { appApi } from "@/lib/apiApp";
+import { useGitInfo } from "@/hooks/useGitInfo";
+import { GitMissing } from "@/components/GitMissing";
 import { splitPath } from "@/lib/format";
 import { keyLabel } from "@/lib/shortcuts";
 
@@ -13,6 +14,7 @@ interface WelcomeProps {
   onOpen: (path: string) => void;
   onPick: () => void;
   onOpenSettings: () => void;
+  onOpenGitSettings: () => void;
   /** Changes when a repository was removed or located elsewhere: the list reloads. */
   listVersion: number;
 }
@@ -34,25 +36,16 @@ function useRecentRepos(listVersion: number) {
   return { recent, missing, forget };
 }
 
-/** Asks git for its version once. When git can't run, the start screen says so before the first clone or open. */
-function useGitProblem(): string | null {
-  const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    void appApi.fetchGitVersion().then((res) => setProblem(res.success ? null : res.error));
-  }, []);
-  return problem;
-}
-
-export function Welcome({ onOpen, onPick, onOpenSettings, listVersion }: WelcomeProps) {
+export function Welcome({ onOpen, onPick, onOpenSettings, onOpenGitSettings, listVersion }: WelcomeProps) {
   const { recent, missing, forget } = useRecentRepos(listVersion);
-  const gitProblem = useGitProblem();
+  const git = useGitInfo();
   const run = useRunCommand();
   return (
     <main className="welcome">
       <div className="titlebar-drag" data-tauri-drag-region />
       <div className="welcome__inner">
         <Wordmark onOpenSettings={onOpenSettings} />
-        {gitProblem && <p className="welcome__notice" role="alert">{gitProblem}</p>}
+        {git.info?.source === "none" && <GitMissing info={git.info} onChanged={git.reload} onOpenGitSettings={onOpenGitSettings} />}
         <div className="welcome__head">
           <span className="welcome__label">Recent repositories</span>
           <WelcomeActions missing={missing.size} onRemoveMissing={() => void forget([...missing])} onClone={() => run("clone_repo")} onPick={onPick} />

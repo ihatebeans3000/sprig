@@ -1,8 +1,9 @@
-// When git can't run, and when a picked folder isn't a repository: Sprig says the real reason.
+// A machine without git: the start screen asks what to do. A picked folder that isn't a repository says so.
 import { expect, test, type App } from "./app";
 
-const NOT_INSTALLED = "Git isn't installed. macOS offers to install the Command Line Tools, which include git: choose Install in that window, then try again. If you closed it, run xcode-select --install in Terminal. If git is somewhere else, set it in Settings > Git.";
 const DOCUMENTS = "/Users/demo/Documents";
+const NO_GIT = { source: "none", path: null, version: null, error: "Git isn't installed.", bundledAvailable: true, canInstallTools: true };
+const INCLUDED = { source: "bundled", path: "/Applications/Sprig.app/Contents/Resources/git/bin/git", version: "git version 2.56.1", error: null, bundledAvailable: true, canInstallTools: true };
 
 async function closeAllTabs(app: App) {
   await app.page.locator(".repo-tab", { hasText: "field-notes" }).click({ button: "right" });
@@ -10,11 +11,33 @@ async function closeAllTabs(app: App) {
   await app.page.getByRole("button", { name: "Close field-notes" }).click();
 }
 
-test("the start screen says when git isn't installed", async ({ app }) => {
-  await app.answer({ git_version: { error: NOT_INSTALLED } });
+test("without git the start screen offers the included git, Apple's tools or a path", async ({ app }) => {
+  await app.answer({ git_info: { value: NO_GIT } });
   await closeAllTabs(app);
-  await expect(app.page.locator(".welcome__notice")).toHaveText(NOT_INSTALLED);
+  const card = app.page.locator(".gitmissing");
+  await expect(card).toContainText("Git isn't installed");
   await app.shot("welcome-no-git");
+  await card.getByRole("button", { name: "Install Apple's Command Line Tools" }).click();
+  await expect(card).toContainText("Finish in Apple's installer window");
+  expect(await app.argsOf("install_command_line_tools")).toHaveLength(1);
+});
+
+test("choosing the included git saves it and the question goes away", async ({ app }) => {
+  await app.answer({ git_info: { value: NO_GIT } });
+  await closeAllTabs(app);
+  await app.answer({ git_info: { value: INCLUDED } });
+  await app.page.getByRole("button", { name: "Use the git included with Sprig" }).click();
+  await expect(app.page.locator(".gitmissing")).toHaveCount(0);
+  const lastSaved = async () => ((await app.argsOf("save_settings")).at(-1)?.settings as { useBundledGit?: boolean } | undefined)?.useBundledGit;
+  await expect.poll(lastSaved).toBe(true);
+});
+
+test("Settings > Git says which git runs and offers the included one", async ({ app }) => {
+  await app.answer({ git_info: { value: INCLUDED } });
+  await app.page.getByRole("button", { name: "Settings" }).click();
+  await app.page.locator(".settings__tab", { hasText: "Git" }).click();
+  await expect(app.page.locator(".settings")).toContainText("Using git version 2.56.1, included with Sprig");
+  await expect(app.page.getByRole("checkbox", { name: "Use the git included with Sprig" })).toBeAttached();
 });
 
 test("a picked folder that isn't a repository says so, not that it was moved or deleted", async ({ app }) => {

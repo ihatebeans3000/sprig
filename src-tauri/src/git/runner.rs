@@ -66,29 +66,12 @@ impl GitOutput {
     }
 }
 
-static GIT_PATH: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
-
-/// git executable chosen in settings. Empty string means git from PATH.
-pub fn set_git_program(path: &str) {
-    if let Ok(mut p) = GIT_PATH.write() {
-        *p = path.trim().to_string();
-    }
-    super::missing::forget();
-}
-
-/// git executable to use. Order: setting → `SPRIG_GIT` → git from PATH.
-fn git_program() -> String {
-    let configured = GIT_PATH.read().map(|p| p.clone()).unwrap_or_default();
-    if !configured.is_empty() {
-        return configured;
-    }
-    std::env::var("SPRIG_GIT").unwrap_or_else(|_| "git".to_string())
-}
-
-/// Common base for every git call: executable, working directory, shared -c options, prompts off, C locale, hidden console window (Windows).
-/// The caller adds the subcommand, arguments and I/O wiring.
-pub(crate) fn base_command(dir: &Path) -> Command {
-    let mut cmd = Command::new(git_program());
+/// Common base for every git call: the chosen git (see `program`), working directory, shared -c options, prompts off,
+/// C locale, hidden console window (Windows). The caller adds the subcommand, arguments and I/O wiring.
+/// Refuses when there is no git to run, so the macOS stub is never started from here.
+pub(crate) fn base_command(dir: &Path) -> GitResult<Command> {
+    missing::check()?;
+    let mut cmd = super::program::command()?;
     cmd.current_dir(dir)
         .arg("--no-pager")
         .args(["-c", "core.quotepath=off", "-c", "color.ui=false"])
@@ -106,7 +89,7 @@ pub(crate) fn base_command(dir: &Path) -> Command {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd
+    Ok(cmd)
 }
 
 /// Plain call; only exit code 0 counts as success.
@@ -116,8 +99,7 @@ pub fn git(repo: &Path, args: &[&str], access: Access) -> GitResult<GitOutput> {
 
 /// A writing call with extra environment variables (e.g. the editors a rebase must not open).
 pub fn run_env(repo: &Path, args: &[&str], env: &[(&str, String)]) -> GitResult<GitOutput> {
-    missing::check()?;
-    let mut cmd = base_command(repo);
+    let mut cmd = base_command(repo)?;
     cmd.args(args).envs(env.iter().map(|(k, v)| (*k, v.as_str()))).stdin(Stdio::null());
     let out = cmd.output().map_err(missing::spawn_error)?;
     let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
@@ -135,8 +117,7 @@ pub fn run(
     stdin: Option<&[u8]>,
     ok_codes: &[i32],
 ) -> GitResult<GitOutput> {
-    missing::check()?;
-    let mut cmd = base_command(repo);
+    let mut cmd = base_command(repo)?;
     cmd.args(args)
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())

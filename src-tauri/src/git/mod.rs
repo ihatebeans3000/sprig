@@ -16,6 +16,7 @@ pub mod range;
 pub mod rebase;
 pub mod ops;
 pub mod patch;
+pub mod program;
 pub mod refs;
 pub mod remote;
 pub mod repo;

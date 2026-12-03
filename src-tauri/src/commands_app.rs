@@ -17,29 +17,71 @@ pub async fn get_settings<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Set
 #[tauri::command]
 pub async fn save_settings<R: Runtime>(app: tauri::AppHandle<R>, settings: Settings) -> GitResult<Settings> {
     settings::save(&config_dir(&app)?, &settings)?;
-    git::runner::set_git_program(&settings.git_path);
+    git::program::configure(&settings.git_path, settings.use_bundled_git);
     Ok(settings)
 }
 
-/// Applies the saved git path and window blur at startup.
+/// Applies the saved git choice and window blur at startup. The included git sits in the app's resource folder
+/// (SPRIG_BUNDLED_GIT points at another copy, for a dev build).
 pub fn apply_saved_settings<R: Runtime>(app: &tauri::AppHandle<R>) {
     use tauri::Manager;
+    let bundled = std::env::var_os("SPRIG_BUNDLED_GIT").map(PathBuf::from).or_else(|| app.path().resource_dir().ok().map(|r| r.join("git")));
+    if let Some(root) = bundled {
+        git::program::set_bundled_root(root);
+    }
     if let Ok(dir) = config_dir(app) {
         let saved = settings::load(&dir);
-        git::runner::set_git_program(&saved.git_path);
+        git::program::configure(&saved.git_path, saved.use_bundled_git);
         if let Some(window) = app.get_webview_window("main") {
             crate::blur::apply(&window, saved.blur_radius);
         }
     }
 }
 
+/// Which git Sprig runs and its version, looked up again (the developer tools may have been installed meanwhile).
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GitInfo {
+    source: git::program::Source,
+    path: Option<String>,
+    version: Option<String>,
+    error: Option<String>,
+    /// This build carries a git of its own that the user can choose.
+    bundled_available: bool,
+    /// macOS without the developer tools: Apple's installer can be opened.
+    can_install_tools: bool,
+}
+
 #[tauri::command]
-pub async fn git_version() -> GitResult<String> {
+pub async fn git_info() -> GitResult<GitInfo> {
     blocking(|| {
-        let out = git::runner::git(&home_dir(), &["--version"], git::runner::Access::Read)?;
-        Ok(out.text().trim().to_string())
+        let choice = git::program::refresh();
+        let found = choice.source != git::program::Source::None;
+        let version = git::runner::git(&home_dir(), &["--version"], git::runner::Access::Read).map(|o| o.text().trim().to_string());
+        Ok(GitInfo {
+            source: choice.source,
+            path: found.then(|| choice.program.display().to_string()),
+            error: version.as_ref().err().map(|e| e.message.clone()),
+            version: version.ok(),
+            bundled_available: git::program::has_bundled(),
+            can_install_tools: cfg!(target_os = "macos") && !git::missing::tools_installed(),
+        })
     })
     .await
+}
+
+/// Opens Apple's installer for the Command Line Tools (which include git). It finishes in its own window.
+#[tauri::command]
+pub async fn install_command_line_tools() -> GitResult<()> {
+    if !cfg!(target_os = "macos") {
+        return Err(GitError::new("The Command Line Tools are for macOS."));
+    }
+    let out = std::process::Command::new("/usr/bin/xcode-select").arg("--install").stdin(std::process::Stdio::null()).output()?;
+    let said = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    if out.status.success() || said.contains("install requested") {
+        return Ok(());
+    }
+    Err(GitError::new(if said.is_empty() { "The installer didn't open.".to_string() } else { said }))
 }
 
 #[tauri::command]

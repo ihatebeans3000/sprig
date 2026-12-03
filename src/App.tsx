@@ -17,7 +17,7 @@ import { OperationBanner } from "@/components/OperationBanner";
 import { StashConflictBanner } from "@/components/StashConflictBanner";
 import { ErrorBarProvider, useErrorNotices } from "@/context/ErrorBarContext";
 import { Palette } from "@/components/Palette";
-import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { SettingsDialog, type TabId } from "@/components/settings/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { Toast } from "@/components/Toast";
@@ -90,14 +90,14 @@ function AppBody() {
   const tabs = useRepoTabs(showError);
   useEffect(() => errors.clear(), [tabs.repo?.root, errors.clear]);
   const clone = useCloneWindow(tabs, showDone);
-  const [isSettingsOpen, setSettingsOpen] = useState(false);
-  const openSettings = () => setSettingsOpen(true);
+  const [settingsTab, setSettingsTab] = useState<TabId | null>(null);
+  const openSettings = () => setSettingsTab("general");
   useAppCommands(tabs, openSettings, clone.open);
   return (
     <ErrorBarProvider value={errors.value}><div className="app-frame">
-      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} />
+      <RepoArea tabs={tabs} showError={showError} clearError={errors.clear} showDone={showDone} onOpenSettings={openSettings} onOpenGitSettings={() => setSettingsTab("git")} />
       {clone.isOpen && <CloneDialog onClose={clone.close} onCloned={clone.onCloned} />}
-      {isSettingsOpen && <SettingsDialog repoRoot={tabs.repo?.root ?? null} onClose={() => setSettingsOpen(false)} />}
+      {settingsTab && <SettingsDialog repoRoot={tabs.repo?.root ?? null} initialTab={settingsTab} onClose={() => setSettingsTab(null)} />}
       <Toast toast={toast} onDismiss={dismissToast} />
       {IS_WINDOWS_APP && <WindowControls />}
     </div></ErrorBarProvider>
@@ -110,16 +110,17 @@ interface RepoAreaProps {
   clearError: () => void;
   showDone: (text: string) => void;
   onOpenSettings: () => void;
+  onOpenGitSettings: () => void;
 }
 
 /** Open repository view. Welcome screen if none; blank background while opening (startup, tab switch) so the welcome screen doesn't flash. */
-function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings }: RepoAreaProps) {
+function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings, onOpenGitSettings }: RepoAreaProps) {
   const { settings } = useSettings();
   const { repo } = tabs;
   const open = (p: string) => void tabs.open(p);
   const pick = () => void tabs.pick();
   const closeActive = () => tabs.active && tabs.close([tabs.active]);
-  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} listVersion={tabs.listVersion} />;
+  if (!repo) return tabs.isBusy ? <div className="app-frame__blank" /> : <Welcome onOpen={open} onPick={pick} onOpenSettings={onOpenSettings} onOpenGitSettings={onOpenGitSettings} listVersion={tabs.listVersion} />;
   return (
     <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} clearError={clearError} openRepo={open} pickRepo={pick}>
       <FilesProvider>

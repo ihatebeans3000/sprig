@@ -15,17 +15,17 @@
   margin-bottom: 32px;
 }
 .wordmark__name { font-size: 28px; font-weight: 640; letter-spacing: -0.02em; }
-.welcome__notice {
+.gitmissing {
   margin: -16px 0 24px;
-  padding: 10px 12px;
+  padding: 14px 16px;
   border: 1px solid color-mix(in srgb, var(--st-modified) 40%, transparent);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--st-modified) 8%, var(--bg-panel));
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.5;
-  user-select: text;
 }
+.gitmissing__title { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.gitmissing__text { margin: 0 0 12px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.gitmissing__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.gitmissing__note { margin: 10px 0 0; color: var(--text-2); font-size: 12px; line-height: 1.5; user-select: text; }
 .welcome__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .welcome__label { color: var(--text-3); font-size: 12px; }
 .welcome__actions { display: flex; gap: 8px; }

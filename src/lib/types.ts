@@ -186,6 +186,8 @@ export interface Account {
 
 export interface Settings {
   gitPath: string;
+  /** The user agreed to the git included with Sprig when the machine has none. */
+  useBundledGit: boolean;
   historyScope: "current" | "all";
   diffContext: number;
   ignoreWhitespace: boolean;

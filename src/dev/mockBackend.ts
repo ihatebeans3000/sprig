@@ -124,7 +124,8 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   identity: (a) => (a.scope === "global" ? { name: "Minji Park", email: "minji@example.com" } : { name: "", email: "" }),
   credential_helper: () => "osxkeychain",
   get_settings: () => demoSettings,
-  git_version: () => "git version 2.50.1",
+  git_info: () => ({ source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, bundledAvailable: true, canInstallTools: false }),
+  install_command_line_tools: () => null,
   list_accounts: () => demoAccounts,
   list_account_repos: async () => {
     await wait(300);

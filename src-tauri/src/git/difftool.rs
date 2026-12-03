@@ -19,7 +19,7 @@ pub fn open(repo: &Path, path: &str, staged: bool) -> GitResult<()> {
     let tool = configured(repo).ok_or_else(|| {
         GitError::new("No external diff tool is set in git. Set one, for example: git config --global diff.tool opendiff (FileMerge on macOS).")
     })?;
-    let mut cmd = base_command(repo);
+    let mut cmd = base_command(repo)?;
     cmd.args(["difftool", "--no-prompt", "--tool", &tool]);
     if staged {
         cmd.arg("--cached");

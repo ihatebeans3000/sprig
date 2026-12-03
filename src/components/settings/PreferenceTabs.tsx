@@ -1,7 +1,6 @@
 // General and Git tabs in settings.
-import { useEffect, useState } from "react";
 import { NumberSetting, Row, Select, TextSetting, Toggle, useSettingPatch } from "@/components/settings/fields";
-import { appApi } from "@/lib/apiApp";
+import { describeGit, useGitInfo } from "@/hooks/useGitInfo";
 
 type Patch = ReturnType<typeof useSettingPatch>;
 
@@ -50,18 +49,6 @@ function BehaviorRows({ settings, patch }: Patch) {
   );
 }
 
-function useGitVersion(gitPath: string) {
-  const [version, setVersion] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void appApi.fetchGitVersion().then((res) => {
-      setVersion(res.success ? res.data : null);
-      setError(res.success ? null : res.error);
-    });
-  }, [gitPath]);
-  return { version, error };
-}
-
 export function GitTab() {
   const pref = useSettingPatch();
   return (
@@ -75,12 +62,13 @@ export function GitTab() {
 }
 
 function GitRows({ settings, patch }: Patch) {
-  const git = useGitVersion(settings.gitPath);
+  const { info } = useGitInfo(`${settings.gitPath}\n${settings.useBundledGit}`);
   return (
     <>
-      <Row label="Git executable" help={git.version ? `Using ${git.version}` : git.error ?? "Checking…"}>
+      <Row label="Git executable" help={describeGit(info)}>
         <TextSetting value={settings.gitPath} placeholder="git (from PATH)" label="Git executable" onSave={(gitPath) => void patch({ gitPath })} />
       </Row>
+      {info?.bundledAvailable && <IncludedGitRow settings={settings} patch={patch} />}
       <Row label="Pull with rebase" help="Replays your local commits on top of the remote instead of creating a merge commit.">
         <Toggle checked={settings.pullRebase} label="Pull with rebase" onChange={(pullRebase) => void patch({ pullRebase })} />
       </Row>
@@ -88,6 +76,15 @@ function GitRows({ settings, patch }: Patch) {
         <NumberSetting value={settings.autoFetchMinutes} min={0} max={120} label="Minutes between fetches" onSave={(autoFetchMinutes) => void patch({ autoFetchMinutes })} />
       </Row>
     </>
+  );
+}
+
+/** Shown when this build carries a git of its own. */
+function IncludedGitRow({ settings, patch }: Pick<Patch, "settings" | "patch">) {
+  return (
+    <Row label="Use the git included with Sprig" help="Only when this machine has no git of its own. Once it has one, Sprig uses that instead.">
+      <Toggle checked={settings.useBundledGit} label="Use the git included with Sprig" onChange={(useBundledGit) => void patch({ useBundledGit })} />
+    </Row>
   );
 }
 

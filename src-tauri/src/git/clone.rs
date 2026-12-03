@@ -166,8 +166,7 @@ pub fn clone(control: &CloneControl, url: &str, target: &Path, submodules: bool,
     }
     let existed = target.exists();
     let parent = target.parent().ok_or_else(|| GitError::new("Choose an existing folder to clone into."))?;
-    missing::check()?;
-    let mut cmd = base_command(parent);
+    let mut cmd = base_command(parent)?;
     cmd.args(["clone", "--progress"]);
     if submodules {
         cmd.arg("--recurse-submodules");

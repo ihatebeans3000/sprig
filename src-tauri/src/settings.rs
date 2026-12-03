@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     /// Empty means git on PATH.
     pub git_path: String,
+    /// The user agreed to use the git included with Sprig when this machine has none of its own.
+    pub use_bundled_git: bool,
     /// "current" or "all".
     pub history_scope: String,
     pub diff_context: u32,
@@ -81,6 +83,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             git_path: String::new(),
+            use_bundled_git: false,
             history_scope: "all".into(),
             diff_context: 3,
             ignore_whitespace: false,
