@@ -39,6 +39,7 @@
   min-width: 0;
 }
 .input:focus { border-color: var(--accent); }
+.input--multiline { height: auto; padding: 6px 10px; resize: vertical; font: inherit; line-height: 1.45; }
 .input::placeholder { color: var(--text-3); }
 .btn--danger { background: #e5534b; border-color: transparent; color: #fff; font-weight: 600; }
 .btn--danger:hover:not(:disabled) { background: #f26b63; }

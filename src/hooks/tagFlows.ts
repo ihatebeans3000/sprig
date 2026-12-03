@@ -16,12 +16,13 @@ export async function createTag(ctx: CommandContext, oid: string) {
   const remote = defaultRemote(ctx);
   const answer = await ctx.prompt({
     title: "New tag", label: "Tag name", placeholder: "v1.2.0", confirmLabel: "Create tag",
+    extra: { label: "Message", placeholder: "Optional. With a message the tag is annotated: it records who tagged it and when.", optional: true, multiline: true },
     option: remote ? { label: `Push it to ${remote}`, initial: false } : undefined,
   });
   if (!answer) return false;
   const name = answer.value;
   const isPushed = answer.option && remote !== null;
-  const made = await ctx.runTask("Creating tag", () => write.createTag(ctx.root, name, oid, null), () => (isPushed ? "" : `Tagged ${name}.`));
+  const made = await ctx.runTask("Creating tag", () => write.createTag(ctx.root, name, oid, answer.extra || null), () => (isPushed ? "" : `Tagged ${name}.`));
   if (!made || !isPushed) return made;
   return ctx.runTask(`Pushing ${name}`, () => write.pushTag(ctx.root, remote, name), () => `Tagged ${name} and pushed it to ${remote}.`);
 }

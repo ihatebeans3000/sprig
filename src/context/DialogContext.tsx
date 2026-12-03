@@ -15,8 +15,8 @@ export interface PromptRequest extends ConfirmRequest {
   placeholder?: string;
   /** One checkbox (e.g. "Check out after creating"). */
   option?: { label: string; initial: boolean };
-  /** Second input field (e.g. remote URL). Required when present. */
-  extra?: { label: string; initial?: string; placeholder?: string };
+  /** Second input field (e.g. remote URL). Required unless optional; multiline takes several lines (⌘↵ confirms there). */
+  extra?: { label: string; initial?: string; placeholder?: string; optional?: boolean; multiline?: boolean };
 }
 
 /** A confirmation with checkboxes (e.g. "Also delete it on origin"). Answers with each box's state, or null if cancelled. */

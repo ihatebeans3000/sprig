@@ -72,7 +72,7 @@ function usePromptState(request: PromptRequest) {
   const [extra, setExtra] = useState(request.extra?.initial ?? "");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.select(); }, []);
-  const isReady = !!value.trim() && (!request.extra || !!extra.trim());
+  const isReady = !!value.trim() && (!request.extra || request.extra.optional || !!extra.trim());
   return { value, setValue, option, setOption, extra, setExtra, input, isReady };
 }
 
@@ -87,8 +87,8 @@ function PromptBody({ dialog, onClose, onCancel }: BodyProps<"prompt">) {
   useEscapeAndEnter(onCancel, ok);
   return (
     <>
-      <PromptFields request={request} input={input} value={value} onValue={setValue} option={option} onOption={setOption} />
-      {request.extra && <ExtraField extra={request.extra} value={extra} onValue={setExtra} />}
+      <PromptFields request={request} input={input} value={value} onValue={setValue} option={option} onOption={setOption}
+        extraField={request.extra && <ExtraField extra={request.extra} value={extra} onValue={setExtra} />} />
       <DialogButtons request={request} onCancel={onCancel} onOk={ok} disabled={!isReady} />
     </>
   );
@@ -101,9 +101,11 @@ interface PromptFieldsProps {
   onValue: (v: string) => void;
   option: boolean;
   onOption: (v: boolean) => void;
+  /** Goes between the first field and the checkbox. */
+  extraField?: React.ReactNode;
 }
 
-function PromptFields({ request, input, value, onValue, option, onOption }: PromptFieldsProps) {
+function PromptFields({ request, input, value, onValue, option, onOption, extraField }: PromptFieldsProps) {
   return (
     <>
       <label className="field">
@@ -111,6 +113,7 @@ function PromptFields({ request, input, value, onValue, option, onOption }: Prom
         <input ref={input} className="input" value={value} placeholder={request.placeholder}
           autoFocus spellCheck={false} onChange={(e) => onValue(e.target.value)} />
       </label>
+      {extraField}
       {request.option && (
         <label className="check">
           <input type="checkbox" checked={option} onChange={(e) => onOption(e.target.checked)} />
@@ -125,7 +128,9 @@ function ExtraField({ extra, value, onValue }: { extra: NonNullable<PromptReques
   return (
     <label className="field">
       <span className="field__label">{extra.label}</span>
-      <input className="input" value={value} placeholder={extra.placeholder} spellCheck={false} onChange={(e) => onValue(e.target.value)} />
+      {extra.multiline
+        ? <textarea className="input input--multiline" rows={3} value={value} placeholder={extra.placeholder} spellCheck={false} onChange={(e) => onValue(e.target.value)} />
+        : <input className="input" value={value} placeholder={extra.placeholder} spellCheck={false} onChange={(e) => onValue(e.target.value)} />}
     </label>
   );
 }

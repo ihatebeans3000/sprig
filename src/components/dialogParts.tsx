@@ -19,11 +19,14 @@ export function DialogButtons({ request, onCancel, onOk, disabled, autoFocus }: 
   );
 }
 
+/** Enter in a several-line field starts a new line there; ⌘↵ (Ctrl+↵) still confirms. */
+const isNewLine = (e: KeyboardEvent) => e.target instanceof HTMLTextAreaElement && !e.metaKey && !e.ctrlKey;
+
 export function useEscapeAndEnter(onEscape: () => void, onEnter: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onEscape();
-      else if (e.key === "Enter" && !e.isComposing) onEnter();
+      else if (e.key === "Enter" && !e.isComposing && !isNewLine(e)) onEnter();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

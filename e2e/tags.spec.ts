@@ -45,3 +45,25 @@ test("a new tag can be pushed right away", async ({ app }) => {
   await app.dialogButton("Create tag");
   await expect.poll(() => commandsOf(app, ["create_tag", "push_tag"])).toEqual(["create_tag", "push_tag"]);
 });
+
+test("a new tag with a message is annotated; Enter in the message starts a new line", async ({ app }) => {
+  await app.page.locator(".commit").nth(2).click({ button: "right" });
+  await app.page.locator(".ctxmenu__item", { hasText: "New tag here" }).click();
+  await app.page.locator(".dialog input.input").fill("v9.9.9");
+  const message = app.page.locator(".dialog textarea");
+  await message.fill("Release 9.9.9");
+  await message.press("Enter");
+  await message.pressSequentially("Fixes the sync queue.");
+  await expect(app.page.locator(".dialog")).toHaveCount(1);
+  await app.shot("tag-new-annotated");
+  await message.press("Meta+Enter");
+  await expect.poll(async () => (await app.argsOf("create_tag"))[0]?.message).toBe("Release 9.9.9\nFixes the sync queue.");
+});
+
+test("a new tag without a message stays lightweight", async ({ app }) => {
+  await app.page.locator(".commit").nth(2).click({ button: "right" });
+  await app.page.locator(".ctxmenu__item", { hasText: "New tag here" }).click();
+  await app.page.locator(".dialog input.input").fill("v9.9.9");
+  await app.page.keyboard.press("Enter");
+  await expect.poll(async () => (await app.argsOf("create_tag"))[0]).toMatchObject({ name: "v9.9.9", message: null });
+});
