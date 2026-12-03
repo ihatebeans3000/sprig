@@ -2,10 +2,10 @@
 import { useEffect, useState } from "react";
 import type { IconName } from "@/components/Icon";
 import { useShowInHistory } from "@/components/sidebarMenus";
+import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
 import { useRunCommand } from "@/context/ShortcutContext";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
-import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { api } from "@/lib/api";
 import { formatRelativeTime, shortParent, shortenOid, splitPath } from "@/lib/format";
 import { rankItems, scoreMatch } from "@/lib/fuzzy";
@@ -105,16 +105,25 @@ function useRefItems(): Pick<Sources, "Branches" | "Tags"> {
   };
 }
 
+/**
+ * ↵ shows the file's code in the Files view (the working tree version: the list is the working tree's files).
+ * ⌘↵ shows its history.
+ */
 function useFileItems(root: string): PaletteItem[] {
-  const files = useTrackedFiles(root);
+  const paths = useTrackedFiles(root);
   const { setHistoryTarget, setView } = useRepo();
-  const { openFile } = useWorkCommands();
-  return files.map((path) => {
+  const files = useFiles();
+  const showCode = (path: string) => {
+    if (files.rev === null) files.openFile(path);
+    else void files.browseAt(null, path);
+    files.setTab("content");
+    setView("files");
+  };
+  return paths.map((path) => {
     const { dir, name } = splitPath(path);
     return {
-      key: `f:${path}`, group: "Files", title: name, detail: dir, icon: "file", searchText: path,
-      run: () => { setHistoryTarget({ all: false, rev: null, path }); setView("history"); },
-      alt: { label: "open in editor", run: () => void openFile(path) },
+      key: `f:${path}`, group: "Files", title: name, detail: dir, icon: "file", searchText: path, run: () => showCode(path),
+      alt: { label: "history", run: () => { setHistoryTarget({ all: false, rev: null, path }); setView("history"); } },
     };
   });
 }
