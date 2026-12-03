@@ -11,6 +11,7 @@ pub mod flow;
 pub mod history;
 pub mod lines;
 pub mod log;
+pub mod missing;
 pub mod range;
 pub mod rebase;
 pub mod ops;

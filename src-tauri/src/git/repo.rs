@@ -13,6 +13,18 @@ pub struct RepoInfo {
     pub is_linked_worktree: bool,
 }
 
+/// Why a folder didn't open: git isn't installed, the folder has no repository, or git's own reason.
+fn open_error(path: &Path, e: GitError) -> GitError {
+    if super::missing::is_missing(&e) {
+        return e;
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+    if e.message.contains("not a git repository") {
+        return GitError::new(format!("{name} isn't a git repository. Open a folder that has one, or clone one."));
+    }
+    GitError::new(format!("Couldn't open {name}: {}", e.message))
+}
+
 /// Checks that the path is a git repository with a working tree and returns its top-level path.
 pub fn open(path: &Path) -> GitResult<RepoInfo> {
     if !path.is_dir() {
@@ -23,7 +35,7 @@ pub fn open(path: &Path) -> GitResult<RepoInfo> {
         &["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir"],
         Access::Read,
     )
-    .map_err(|e| GitError::new(format!("Not a git repository: {}", e.message)))?;
+    .map_err(|e| open_error(path, e))?;
 
     let text = out.text();
     let mut lines = text.lines();

@@ -2,6 +2,7 @@
 //! Only one runs at a time. Cancelling sends git a termination signal and deletes the folder if this clone created it
 //! (a pre-existing empty folder is left alone).
 
+use super::missing;
 use super::runner::{base_command, GitError, GitResult};
 use serde::Serialize;
 use std::io::Read;
@@ -165,13 +166,14 @@ pub fn clone(control: &CloneControl, url: &str, target: &Path, submodules: bool,
     }
     let existed = target.exists();
     let parent = target.parent().ok_or_else(|| GitError::new("Choose an existing folder to clone into."))?;
+    missing::check()?;
     let mut cmd = base_command(parent);
     cmd.args(["clone", "--progress"]);
     if submodules {
         cmd.arg("--recurse-submodules");
     }
     cmd.arg("--").arg(url).arg(target).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| GitError::new(format!("Could not run git: {e}")))?;
+    let mut child = cmd.spawn().map_err(missing::spawn_error)?;
     control.begin(child.id());
     let tail = child.stderr.take().map(|err| read_lines(err, &mut on_progress)).unwrap_or_default();
     let status = child.wait();
@@ -182,5 +184,8 @@ pub fn clone(control: &CloneControl, url: &str, target: &Path, submodules: bool,
     if !existed && target.exists() {
         let _ = std::fs::remove_dir_all(target);
     }
-    Err(GitError::new(if was_cancelled { "Clone cancelled.".to_string() } else { failure_message(&tail) }))
+    if was_cancelled {
+        return Err(GitError::new("Clone cancelled."));
+    }
+    Err(missing::from_output(&tail.join("\n")).unwrap_or_else(|| GitError::new(failure_message(&tail))))
 }

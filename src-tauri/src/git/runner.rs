@@ -13,6 +13,8 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use super::missing;
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GitError {
@@ -71,6 +73,7 @@ pub fn set_git_program(path: &str) {
     if let Ok(mut p) = GIT_PATH.write() {
         *p = path.trim().to_string();
     }
+    super::missing::forget();
 }
 
 /// git executable to use. Order: setting → `SPRIG_GIT` → git from PATH.
@@ -113,14 +116,15 @@ pub fn git(repo: &Path, args: &[&str], access: Access) -> GitResult<GitOutput> {
 
 /// A writing call with extra environment variables (e.g. the editors a rebase must not open).
 pub fn run_env(repo: &Path, args: &[&str], env: &[(&str, String)]) -> GitResult<GitOutput> {
+    missing::check()?;
     let mut cmd = base_command(repo);
     cmd.args(args).envs(env.iter().map(|(k, v)| (*k, v.as_str()))).stdin(Stdio::null());
-    let out = cmd.output().map_err(|e| GitError::new(format!("Could not run git: {e}")))?;
+    let out = cmd.output().map_err(missing::spawn_error)?;
     let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
     if out.status.success() {
         return Ok(GitOutput { stdout: out.stdout, stderr, code: out.status.code() });
     }
-    Err(GitError { message: failure_message(args, &out.stdout, stderr, out.status.code()), code: out.status.code() })
+    Err(failure(args, &out.stdout, stderr, out.status.code()))
 }
 
 /// Call with stdin and allowed exit codes.
@@ -131,6 +135,7 @@ pub fn run(
     stdin: Option<&[u8]>,
     ok_codes: &[i32],
 ) -> GitResult<GitOutput> {
+    missing::check()?;
     let mut cmd = base_command(repo);
     cmd.args(args)
         .stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() })
@@ -141,9 +146,7 @@ pub fn run(
         cmd.env("GIT_OPTIONAL_LOCKS", "0");
     }
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| GitError::new(format!("Could not run git: {e}")))?;
+    let mut child = cmd.spawn().map_err(missing::spawn_error)?;
 
     if let Some(input) = stdin {
         if let Some(mut pipe) = child.stdin.take() {
@@ -158,9 +161,16 @@ pub fn run(
     if code.is_some_and(|c| ok_codes.contains(&c)) {
         Ok(GitOutput { stdout: out.stdout, stderr, code })
     } else {
-        let message = failure_message(args, &out.stdout, stderr, code);
-        Err(GitError { message, code })
+        Err(failure(args, &out.stdout, stderr, code))
     }
+}
+
+/// The error for a failed call: git isn't installed (the macOS stub answered), or git's own reason.
+fn failure(args: &[&str], stdout: &[u8], stderr: String, code: Option<i32>) -> GitError {
+    if let Some(e) = missing::from_output(&stderr) {
+        return e;
+    }
+    GitError { message: failure_message(args, stdout, stderr, code), code }
 }
 
 /// Failure reason. If stderr is empty, uses stdout's CONFLICT lines (merge/cherry-pick conflict) or its last few lines.

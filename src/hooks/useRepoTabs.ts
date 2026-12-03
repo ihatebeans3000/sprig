@@ -30,7 +30,10 @@ function useTabStore() {
 type TabStore = ReturnType<typeof useTabStore>;
 
 /** On a failed open: a repository whose folder is gone gets onMissing ("skip" at startup, so the next tab opens instead), anything else the error. */
-async function reportFailure(path: string, error: string, onMissing: ((path: string) => void) | "skip", showError: (text: string) => void) {
+/** A folder that didn't open. A known repository that's gone gets the remove-or-locate question ("ask") or stays
+ *  quietly dimmed ("skip"); a folder just picked always shows git's reason ("report"), since it plainly exists. */
+async function reportFailure(path: string, error: string, onMissing: ((path: string) => void) | "skip" | "report", showError: (text: string) => void) {
+  if (onMissing === "report") return showError(error);
   const gone = await api.missingRepos([path]);
   if (!(gone.success && gone.data.includes(path))) showError(error);
   else if (onMissing !== "skip") onMissing(path);
@@ -44,14 +47,14 @@ function useOpener(store: TabStore, showError: (text: string) => void, onMissing
   const [repo, setRepo] = useState<RepoInfo | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const seq = useRef(0);
-  const open = useCallback(async (path: string, ifMissing: "ask" | "skip" = "ask"): Promise<string | null> => {
+  const open = useCallback(async (path: string, ifMissing: "ask" | "skip" | "report" = "ask"): Promise<string | null> => {
     if (!(await confirmLeave())) return null;
     const mine = ++seq.current;
     setPending(path);
     const res = await api.openRepo(path);
     if (mine !== seq.current) return null;
     setPending(null);
-    if (!res.success) return reportFailure(path, res.error, ifMissing === "ask" ? onMissing : "skip", showError).then(() => null);
+    if (!res.success) return reportFailure(path, res.error, ifMissing === "ask" ? onMissing : ifMissing, showError).then(() => null);
     setRepo(res.data);
     if (!store.current.current.includes(res.data.root)) store.update([...store.current.current, res.data.root]);
     return res.data.root;
@@ -171,7 +174,7 @@ function useRemoveAsking(remove: (path: string) => Promise<void>) {
 function useLocate(store: TabStore, opener: Opener, onChanged: () => void) {
   return async (path: string) => {
     const picked = await api.pickFolder();
-    const root = picked.success && typeof picked.data === "string" ? await opener.open(picked.data) : null;
+    const root = picked.success && typeof picked.data === "string" ? await opener.open(picked.data, "report") : null;
     if (!root) return;
     store.update(store.current.current.filter((t) => t !== root).map((t) => (t === path ? root : t)));
     await api.forgetRepo(path);
@@ -197,7 +200,7 @@ export function useRepoTabs(showError: (text: string) => void) {
   const pick = async () => {
     const res = await api.pickFolder();
     if (!res.success) return showError(res.error);
-    if (typeof res.data === "string") await opener.open(res.data);
+    if (typeof res.data === "string") await opener.open(res.data, "report");
   };
   return { repo: opener.repo, tabs: store.tabs, active, isBusy: isBooting || opener.pending !== null, open: opener.open, pick, close, cycle, move: moveTab(store), ...list };
 }

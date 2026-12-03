@@ -256,7 +256,8 @@ fn linked_worktree_is_recognized() {
 fn not_a_repo_is_an_error() {
     isolate_env();
     let tmp = TempDir::new().unwrap();
-    assert!(repo::open(tmp.path()).is_err());
+    let err = repo::open(tmp.path()).unwrap_err();
+    assert!(err.message.ends_with("isn't a git repository. Open a folder that has one, or clone one."), "{}", err.message);
 }
 
 #[test]

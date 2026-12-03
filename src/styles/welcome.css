@@ -15,6 +15,17 @@
   margin-bottom: 32px;
 }
 .wordmark__name { font-size: 28px; font-weight: 640; letter-spacing: -0.02em; }
+.welcome__notice {
+  margin: -16px 0 24px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--st-modified) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--st-modified) 8%, var(--bg-panel));
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+}
 .welcome__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .welcome__label { color: var(--text-3); font-size: 12px; }
 .welcome__actions { display: flex; gap: 8px; }
