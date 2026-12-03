@@ -6,15 +6,23 @@ import type { Backup } from "@/lib/recoverTypes";
 import { listChangePaths } from "@/lib/api";
 import { appApi } from "@/lib/apiApp";
 import { write } from "@/lib/apiWrite";
-import { discardLocally, stageLocally } from "@/lib/statusGuess";
+import { discardLocally, stageLocally, unstageLocally } from "@/lib/statusGuess";
 import type { FileChange, StashEntry } from "@/lib/types";
 
+/** Stages everything; with nothing left to stage, unstages everything instead (⌘⌥⇧S). */
 function stageAll(ctx: CommandContext) {
   const st = ctx.repoValue.data.status;
   const files = [...(st?.unstaged ?? []), ...(st?.conflicted ?? [])];
-  if (files.length === 0) return Promise.resolve(false);
+  if (files.length === 0) return unstageAll(ctx);
   ctx.repoValue.patchStatus((s) => stageLocally(s, files));
   return ctx.runTask("Staging", () => write.stagePaths(ctx.root, files.flatMap(listChangePaths)));
+}
+
+function unstageAll(ctx: CommandContext) {
+  const files = ctx.repoValue.data.status?.staged ?? [];
+  if (files.length === 0) return Promise.resolve(false);
+  ctx.repoValue.patchStatus((s) => unstageLocally(s, files));
+  return ctx.runTask("Unstaging", () => write.unstagePaths(ctx.root, files.flatMap(listChangePaths)));
 }
 
 async function discard(ctx: CommandContext, files: FileChange[], done: (what: string) => (b: Backup | null) => DoneMessage) {

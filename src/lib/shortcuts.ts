@@ -5,7 +5,8 @@ export type CommandId =
   | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
   | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules" | "apply_patch"
-  | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish" | "remove_repo";
+  | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish" | "remove_repo"
+  | "commit" | "commit_push" | "copy_selection" | "external_diff";
 
 export interface CommandSpec {
   id: CommandId;
@@ -29,7 +30,7 @@ export const COMMANDS: CommandSpec[] = [
   { id: "view_changes", label: "Show changes", group: "View", key: "1" },
   { id: "view_history", label: "Show history", group: "View", key: "2" },
   { id: "view_files", label: "Show files", group: "View", key: "3" },
-  { id: "toggle_sidebar", label: "Show or hide sidebar", group: "View", key: "s" },
+  { id: "toggle_sidebar", label: "Show or hide sidebar", group: "View", key: "s", alt: true },
   { id: "find", label: "Find in files", group: "View", key: "f", shift: true },
   { id: "find_in_file", label: "Find in this file / filter commits", group: "View", key: "f" },
   { id: "go_back", label: "Go back (after jumping to a definition)", group: "View", key: "[" },
@@ -37,16 +38,20 @@ export const COMMANDS: CommandSpec[] = [
   { id: "history_all", label: "History of all branches", group: "View" },
   { id: "toggle_tree", label: "Show files as tree or list", group: "View", key: "t", shift: true },
   { id: "refresh", label: "Refresh", group: "View", key: "r" },
-  { id: "open_file", label: "Open selected file in editor", group: "View", key: "o", shift: true },
+  { id: "open_file", label: "Open selected file in editor", group: "View", key: "o", shift: true, alt: true },
   { id: "fetch", label: "Fetch", group: "Repository", key: "f", alt: true },
   { id: "pull", label: "Pull", group: "Repository", key: "l", shift: true },
   { id: "push", label: "Push", group: "Repository", key: "p", shift: true },
-  { id: "stage_all", label: "Stage all", group: "Repository", key: "a", shift: true },
+  { id: "stage_all", label: "Stage all (or unstage all when nothing is left to stage)", group: "Repository", key: "s", shift: true, alt: true },
   { id: "stash", label: "Stash changes", group: "Repository", key: "s", shift: true },
   { id: "new_branch", label: "New branch", group: "Repository", key: "b", shift: true },
-  // ⌘↵ and ⌘⌫ (Windows: Ctrl+Enter, Ctrl+Backspace) are wired by their own listener, not here: in text fields they
-  // must keep committing and deleting text.
-  { id: "stage_selected", label: "Stage the selected file or lines", group: "Repository" },
+  // ⌘↵, ⌘⇧↵, ⌘⌫, ⌘C, ↵ and ⌫ are context keys (ShortcutContext), not here: text fields keep their own meaning.
+  // Changes view: ⌘S and ↵ stage or unstage, ⌘⇧D and ⌫ discard, ⌘D opens the external diff tool. ⌘↵ and
+  // ⌘⇧↵ commit (and push) from anywhere in the view. In the code editor ⌘S saves.
+  { id: "stage_selected", label: "Stage or unstage the selected file or lines", group: "Repository", key: "s" },
+  { id: "external_diff", label: "Open the selected file in the external diff tool", group: "Repository", key: "d" },
+  { id: "commit", label: "Commit", group: "Repository" },
+  { id: "commit_push", label: "Commit and push", group: "Repository" },
   { id: "restore_discarded", label: "Restore discarded changes…", group: "Repository" },
   { id: "branch_history", label: "Branch history (undo a reset, amend or rebase)…", group: "Repository" },
   { id: "apply_patch", label: "Apply patch…", group: "Repository" },
@@ -58,7 +63,7 @@ export const COMMANDS: CommandSpec[] = [
   { id: "flow_hotfix", label: "Git Flow: start a hotfix…", group: "Repository" },
   { id: "flow_finish", label: "Git Flow: finish the current branch…", group: "Repository" },
   { id: "update_submodules", label: "Update all submodules", group: "Repository" },
-  { id: "delete", label: "Unstage (staged) or discard (unstaged) the selected file or lines", group: "Repository" },
+  { id: "delete", label: "Discard the selected file or lines (unstage staged ones)", group: "Repository", key: "d", shift: true },
 ];
 
 export const IS_MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");

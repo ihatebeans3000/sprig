@@ -1,6 +1,6 @@
 // File editor (CodeMirror 6). The editor holds the document, not React state; only "is it edited" goes up to React.
 // When docKey changes (another file, reloaded content), builds a new editor. Languages load and plug in on first use.
-// With focus in the editor, ⌘S saves instead of collapsing the sidebar (raises the command layer only then).
+// With focus in the editor, ⌘S saves instead of staging (raises the command layer only then).
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit } from "@codemirror/language";
@@ -177,7 +177,7 @@ export function CodeEditor(props: CodeEditorProps) {
     jumpToLine(view.current, jump, props.focusOnJump !== false);
     props.onJumped?.(jump.seq);
   }, [props.jumpTo?.seq, props.docKey, view]); // eslint-disable-line react-hooks/exhaustive-deps
-  useCommandLayer({ toggle_sidebar: () => props.onSave?.() }, isFocused && props.isEditable && !!props.onSave);
+  useCommandLayer({ stage_selected: () => props.onSave?.() }, isFocused && props.isEditable && !!props.onSave);
   return (
     <div className="code-editor" ref={host} onFocus={() => setFocused(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)} />

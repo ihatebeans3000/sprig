@@ -66,6 +66,8 @@ export const write = {
   deleteRemoteTracking: (repo: string, name: string) => call<void>("delete_remote_tracking", { repo, name }),
   deleteAllRemoteTracking: (repo: string, remote: string) => call<number>("delete_all_remote_tracking", { repo, remote }),
   deleteRemoteBranch: (repo: string, remote: string, branch: string) => call<string>("delete_remote_branch", { repo, remote, branch }),
+  /** staged: the staged change, else the working tree's. Uses the diff tool set in git (diff.guitool / diff.tool). */
+  openDifftool: (repo: string, path: string, staged: boolean) => call<void>("open_difftool", { repo, path, staged }),
   flowInit: (repo: string, config: FlowConfig) => call<void>("flow_init", { repo, config }),
   /** Returns the new branch's name. */
   flowStart: (repo: string, kind: FlowKind, name: string, startAt: string | null) => call<string>("flow_start", { repo, kind, name, startAt }),

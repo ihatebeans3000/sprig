@@ -17,7 +17,6 @@ import { write } from "@/lib/apiWrite";
 import { labelOfKind } from "@/lib/format";
 import { changesSides } from "@/lib/images";
 import { isAppKeyTarget, isPlainKey } from "@/lib/keyGuard";
-import { IS_MAC } from "@/lib/shortcuts";
 import type { FileDiff, FileSelection, HunkAction } from "@/lib/types";
 
 const SOURCE_LABEL = { unstaged: "Working tree", staged: "Staged", untracked: "New file" } as const;
@@ -137,13 +136,14 @@ type LineActs = ReturnType<typeof useLineActions>;
 /** Keys while lines are picked. Letters are read by position (e.code) so they work with a Korean keyboard layout too. */
 function useLineKeys(mode: LineMode | null, lines: LineSelection, act: LineActs) {
   const isActive = !!mode && lines.count > 0;
-  useCommandLayer({ delete: () => (mode === "unstaged" ? act.discard() : act.unstage()), stage_selected: () => mode === "unstaged" && act.stage() }, isActive);
+  // ↵ / ⌘S stage or unstage the picked lines, ⌫ / ⌘⇧D / ⌘⌫ discard (or unstage), ⌘C copies them (context keys).
+  const toggle = () => (mode === "unstaged" ? act.stage() : act.unstage());
+  useCommandLayer({ delete: () => (mode === "unstaged" ? act.discard() : act.unstage()), stage_selected: toggle, copy_selection: act.copy }, isActive);
   useEffect(() => {
     if (!isActive) return;
     const onKey = (e: KeyboardEvent) => {
       if (!isAppKeyTarget(e)) return;
-      const copy = (IS_MAC ? e.metaKey : e.ctrlKey) && e.code === "KeyC" && !e.shiftKey && !e.altKey;
-      const run = copy ? act.copy : !isPlainKey(e) ? null
+      const run = !isPlainKey(e) ? null
         : e.key === "Escape" ? lines.clear : e.code === "KeyS" && mode === "unstaged" ? act.stage : e.code === "KeyU" && mode === "staged" ? act.unstage : null;
       if (!run) return;
       e.preventDefault();

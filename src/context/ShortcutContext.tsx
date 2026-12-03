@@ -9,7 +9,8 @@ export type Handlers = Partial<Record<CommandId, () => void>>;
 
 interface ShortcutValue {
   register: (layer: Handlers) => () => void;
-  run: (id: CommandId) => void;
+  /** true if a screen handled it. */
+  run: (id: CommandId) => boolean;
 }
 
 const ShortcutContext = createContext<ShortcutValue | null>(null);
@@ -28,19 +29,30 @@ function useKeyboard(run: (id: CommandId) => void) {
   }, [run]);
 }
 
-/** Keys that act on the current selection, outside text fields only. */
-const SELECTION_KEYS: Record<string, CommandId> = { Backspace: "delete", Enter: "stage_selected" };
+/**
+ * Context keys: they act only where a screen handles them (Changes: ↵ stages, ⌫ discards, ⌘↵ commits…), outside text
+ * fields, dialogs and menus, and are left alone otherwise. Not menu shortcuts, so a text field keeps its own ⌘↵, ⌘⌫ and ↵,
+ * and a focused button keeps ↵. ⌘C only takes over with no text selected.
+ */
+function contextCommand(e: KeyboardEvent): CommandId | null {
+  const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+  if (e.altKey || e.isComposing) return null;
+  if (!mod && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+    if (e.target instanceof Element && e.target.closest("button, a, [role='tab'], [role='menuitem']")) return null;
+    return e.key === "Enter" ? "stage_selected" : e.key === "Backspace" ? "delete" : null;
+  }
+  if (!mod) return null;
+  if (e.key === "Enter") return e.shiftKey ? "commit_push" : "commit";
+  if (e.shiftKey) return null;
+  if (e.key === "Backspace") return "delete";
+  return e.code === "KeyC" && !window.getSelection()?.toString() ? "copy_selection" : null;
+}
 
-/** ⌘⌫ runs "delete" and ⌘↵ runs "stage_selected" (Windows: Ctrl); each screen decides what they do. Not menu shortcuts,
- *  so text fields keep their own ⌘⌫ (delete to line start) and ⌘↵ (commit in the message box). */
-function useSelectionKeys(run: (id: CommandId) => void) {
+function useContextKeys(run: (id: CommandId) => boolean) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      const id = SELECTION_KEYS[e.key];
-      if (!mod || !id || e.altKey || e.shiftKey || e.isComposing || !isAppKeyTarget(e)) return;
-      e.preventDefault();
-      run(id);
+      const id = isAppKeyTarget(e) ? contextCommand(e) : null;
+      if (id && run(id)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -77,6 +89,7 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
   const run = useCallback((id: CommandId) => {
     const layer = [...layers.current].reverse().find((l) => l[id]);
     layer?.[id]?.();
+    return !!layer;
   }, []);
   const register = useCallback((layer: Handlers) => {
     layers.current = [...layers.current, layer];
@@ -84,13 +97,13 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
   }, []);
   const openSearch = useCallback(() => run("search"), [run]);
   useKeyboard(run);
-  useSelectionKeys(run);
+  useContextKeys(run);
   useMenuEvents(run);
   useDoubleShift(openSearch);
   return <ShortcutContext.Provider value={{ register, run }}>{children}</ShortcutContext.Provider>;
 }
 
-export function useRunCommand(): (id: CommandId) => void {
+export function useRunCommand(): (id: CommandId) => boolean {
   const value = useContext(ShortcutContext);
   if (!value) throw new Error("useRunCommand needs ShortcutProvider");
   return value.run;

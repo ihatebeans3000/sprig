@@ -17,7 +17,8 @@ function viewHandlers(repo: RepoValue): Handlers {
     repo.setView("history");
   };
   return {
-    view_changes: () => repo.setView("changes"),
+    // A second ⌘1 in the Changes view goes to the commit message.
+    view_changes: () => (repo.view === "changes" ? document.querySelector<HTMLTextAreaElement>(".commitbox__input")?.focus() : repo.setView("changes")),
     view_history: () => repo.setView("history"),
     view_files: () => repo.setView("files"),
     history_all: () => showHistory(true),

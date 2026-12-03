@@ -1,6 +1,8 @@
-// Commit message input. ⌘/Ctrl+Enter commits; with Shift (or "Push too" ticked) it pushes right after. Amending the last
+// Commit message input. ⌘↵ commits; ⌘⇧↵ (or "Push too" ticked) pushes right after, from anywhere in the Changes view.
+// While ⇧⌘ is held, "Push too" shows ticked and the button says "& push". Windows uses Ctrl. Amending the last
 // commit only for commits not yet pushed.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useCommandHandlers } from "@/context/ShortcutContext";
 import { useRepo } from "@/context/RepoContext";
 import { useUndoCommit } from "@/hooks/useRecover";
 import { api } from "@/lib/api";
@@ -23,14 +25,29 @@ function undoableDone(head: HeadState | undefined, amend: boolean, undo: (made: 
   return (made: string) => ({ text: amend ? "Amended the last commit." : "Committed.", action: { label: "Undo", run: () => void undo(made, before) } });
 }
 
-/** Push right after committing: possible on a branch, with a remote. */
+/** Whether ⇧⌘ (Windows: Shift+Ctrl) is held right now; let go, or the window loses focus, and it's off. */
+function usePushKeysHeld(): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const read = (e: KeyboardEvent) => setHeld(e.shiftKey && (IS_MAC ? e.metaKey : e.ctrlKey));
+    const off = () => setHeld(false);
+    window.addEventListener("keydown", read);
+    window.addEventListener("keyup", read);
+    window.addEventListener("blur", off);
+    return () => { window.removeEventListener("keydown", read); window.removeEventListener("keyup", read); window.removeEventListener("blur", off); };
+  }, []);
+  return held;
+}
+
+/** Push right after committing: possible on a branch, with a remote. Ticked, or ⇧⌘ held. */
 function usePushToo() {
   const { data } = useRepo();
   const remote = useRemoteCommands();
   const [wantsPush, setWantsPush] = useState(false);
+  const isHeld = usePushKeysHeld();
   const head = data.status?.head;
   const canPush = data.remotes.length > 0 && !!head?.branch && !head.detached;
-  return { pushToo: wantsPush && canPush, setPushToo: setWantsPush, canPush, pushNow: remote.pushNow };
+  return { pushToo: (wantsPush || isHeld) && canPush, isTicked: wantsPush && canPush, setPushToo: setWantsPush, canPush, pushNow: remote.pushNow };
 }
 
 /** Input state and whether a commit is possible. Turning on amend fills in the last message. Clears on success. */
@@ -66,12 +83,14 @@ function useCommitForm() {
 
 export function CommitBox() {
   const form = useCommitForm();
+  // ⌘↵ / ⌘⇧↵ with the focus elsewhere in the Changes view (the message box handles its own).
+  useCommandHandlers({ commit: () => void form.submit(form.isTicked), commit_push: () => void form.submit(true) });
   return (
     <div className="commitbox">
       <textarea className="commitbox__input" value={form.message} spellCheck={false} aria-label="Commit message"
         placeholder={form.amend ? "Leave empty to keep the last message" : "Commit message"}
         onChange={(e) => form.setMessage(e.target.value)}
-        onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void form.submit(e.shiftKey || form.pushToo)} />
+        onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void form.submit(e.shiftKey || form.isTicked)} />
       <CommitActions form={form} />
     </div>
   );
@@ -97,7 +116,7 @@ function CommitActions({ form }: { form: ReturnType<typeof useCommitForm> }) {
         Push too
       </label>
       <span className="commitbox__hint" title={`${KEYS.commit} commits, ${KEYS.push} commits and pushes`}><kbd className="kbd">{KEYS.commit}</kbd></span>
-      <button className="btn btn--primary" disabled={!form.canCommit} onClick={() => void form.submit()}>{buttonLabel(form)}</button>
+      <button className="btn btn--primary" disabled={!form.canCommit} onClick={(e) => void form.submit(form.isTicked || (e.shiftKey && (IS_MAC ? e.metaKey : e.ctrlKey)))}>{buttonLabel(form)}</button>
     </div>
   );
 }

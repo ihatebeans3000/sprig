@@ -59,3 +59,9 @@ pub async fn flow_start(repo: String, kind: String, name: String, start_at: Opti
 pub async fn flow_finish(repo: String, branch: String, options: FinishOptions) -> GitResult<FinishOutcome> {
     blocking(move || git::flow::finish(Path::new(&repo), &branch, &options)).await
 }
+
+/// Opens the file's change (staged, or in the working tree) in the diff tool set in git.
+#[tauri::command]
+pub async fn open_difftool(repo: String, path: String, staged: bool) -> GitResult<()> {
+    blocking(move || git::difftool::open(Path::new(&repo), &path, staged)).await
+}

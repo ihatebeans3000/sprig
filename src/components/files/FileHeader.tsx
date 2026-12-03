@@ -75,7 +75,7 @@ export function FileHeader({ path, label, rev, content, isDirty, onSave }: FileH
       {isDirty && <span className="filebar__dirty">Edited</span>}
       <span className="filebar__gap" />
       {!label && <TabSwitch path={path} />}
-      {canSave && <button className="btn btn--small btn--primary" disabled={!isDirty} onClick={onSave}>Save <kbd className="kbd kbd--on-primary">{keyLabel("toggle_sidebar")}</kbd></button>}
+      {canSave && <button className="btn btn--small btn--primary" disabled={!isDirty} onClick={onSave}>Save <kbd className="kbd kbd--on-primary">{keyLabel("stage_selected")}</kbd></button>}
       {!rev && !label && <OpenInEditor path={path} />}
     </div>
   );

@@ -5,6 +5,7 @@ pub mod commit_details;
 pub mod config;
 pub mod conflict;
 pub mod diff;
+pub mod difftool;
 pub mod files;
 pub mod flow;
 pub mod history;
