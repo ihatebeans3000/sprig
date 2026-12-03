@@ -27,6 +27,11 @@ async function push(ctx: CommandContext) {
   const branch = headOf(ctx)?.branch;
   if (ctx.settings.confirmGitActions && branch) return pushWithOptions(ctx, branch);
   if (!(await askFirst(ctx, pushRequest(headOf(ctx), ctx.repoValue.data.remotes)))) return false;
+  return pushNow(ctx);
+}
+
+/** Pushes the current branch without asking (Commit & push, where choosing it was the ask). Rejected: offers force-with-lease. */
+async function pushNow(ctx: CommandContext) {
   let isRejected = false;
   const ok = await ctx.runTask("Pushing", async () => {
     const res = await write.pushBranch(ctx.root, false);
@@ -100,7 +105,7 @@ async function prune(ctx: CommandContext, remote: string) {
 export function useRemoteCommands() {
   const ctx = useCommandContext();
   return {
-    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch),
+    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch), pushNow: () => pushNow(ctx),
     addRemote: () => addRemote(ctx), editRemote: (r: Remote) => editRemote(ctx, r), removeRemote: (name: string) => removeRemote(ctx, name),
     deleteOnServer: (name: string) => deleteOnServer(ctx, name), deleteLocalCopy: (name: string) => deleteLocalCopy(ctx, name),
     clearLeftovers: (remote: string, count: number) => clearLeftovers(ctx, remote, count), prune: (remote: string) => prune(ctx, remote),

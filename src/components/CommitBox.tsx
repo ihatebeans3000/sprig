@@ -1,9 +1,11 @@
-// Commit message input. ⌘/Ctrl+Enter commits. Amending the last commit only for commits not yet pushed.
+// Commit message input. ⌘/Ctrl+Enter commits; with Shift (or "Push too" ticked) it pushes right after. Amending the last
+// commit only for commits not yet pushed.
 import { useState } from "react";
 import { useRepo } from "@/context/RepoContext";
 import { useUndoCommit } from "@/hooks/useRecover";
 import { api } from "@/lib/api";
 import { write } from "@/lib/apiWrite";
+import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { IS_MAC } from "@/lib/shortcuts";
 import type { HeadState } from "@/lib/types";
 
@@ -21,24 +23,45 @@ function undoableDone(head: HeadState | undefined, amend: boolean, undo: (made: 
   return (made: string) => ({ text: amend ? "Amended the last commit." : "Committed.", action: { label: "Undo", run: () => void undo(made, before) } });
 }
 
+/** Push right after committing: possible on a branch, with a remote. */
+function usePushToo() {
+  const { data } = useRepo();
+  const remote = useRemoteCommands();
+  const [wantsPush, setWantsPush] = useState(false);
+  const head = data.status?.head;
+  const canPush = data.remotes.length > 0 && !!head?.branch && !head.detached;
+  return { pushToo: wantsPush && canPush, setPushToo: setWantsPush, canPush, pushNow: remote.pushNow };
+}
+
 /** Input state and whether a commit is possible. Turning on amend fills in the last message. Clears on success. */
-function useCommitForm() {
-  const { repo, data, busy, runTask } = useRepo();
-  const undo = useUndoCommit();
-  const [message, setMessage] = useState("");
+/** Amend: only when the last commit isn't pushed. Turning it on fills in the last message if none is typed. */
+function useAmend(message: string, setMessage: (m: string) => void) {
+  const { repo, data } = useRepo();
   const [wantsAmend, setWantsAmend] = useState(false);
   const head = data.status?.head;
   const canAmend = !!head && canAmendHead(head);
-  const amend = wantsAmend && canAmend;
+  const setAmend = (on: boolean) => { setWantsAmend(on); if (on && !message.trim() && head?.oid) void api.fetchCommitMessage(repo.root, head.oid).then((r) => r.success && setMessage(r.data.trim())); };
+  return { amend: wantsAmend && canAmend, canAmend, setAmend };
+}
+
+function useCommitForm() {
+  const { repo, data, busy, runTask } = useRepo();
+  const undo = useUndoCommit();
+  const push = usePushToo();
+  const [message, setMessage] = useState("");
+  const { amend, canAmend, setAmend } = useAmend(message, setMessage);
+  const head = data.status?.head;
   const stagedCount = data.status?.staged.length ?? 0;
   const canCommit = !busy && (amend || (stagedCount > 0 && message.trim().length > 0));
-  const setAmend = (on: boolean) => { setWantsAmend(on); if (on && !message.trim() && head?.oid) void api.fetchCommitMessage(repo.root, head.oid).then((r) => r.success && setMessage(r.data.trim())); };
-  const submit = async () => {
+  /** andPush: push after a successful commit (then the push's toast replaces the commit's Undo). */
+  const submit = async (andPush = push.pushToo) => {
     if (!canCommit) return;
-    const ok = await runTask(amend ? "Amending" : "Committing", () => write.commitChanges(repo.root, message, amend), undoableDone(head, amend, undo));
-    if (ok) { setMessage(""); setWantsAmend(false); }
+    const willPush = andPush && push.canPush;
+    const ok = await runTask(amend ? "Amending" : "Committing", () => write.commitChanges(repo.root, message, amend), willPush ? undefined : undoableDone(head, amend, undo));
+    if (ok) { setMessage(""); setAmend(false); }
+    if (ok && willPush) await push.pushNow();
   };
-  return { message, setMessage, amend, setAmend, canAmend, canCommit, submit, stagedCount };
+  return { message, setMessage, amend, setAmend, canAmend, canCommit, submit, stagedCount, ...push };
 }
 
 export function CommitBox() {
@@ -48,23 +71,33 @@ export function CommitBox() {
       <textarea className="commitbox__input" value={form.message} spellCheck={false} aria-label="Commit message"
         placeholder={form.amend ? "Leave empty to keep the last message" : "Commit message"}
         onChange={(e) => form.setMessage(e.target.value)}
-        onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void form.submit()} />
+        onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && void form.submit(e.shiftKey || form.pushToo)} />
       <CommitActions form={form} />
     </div>
   );
 }
 
+const KEYS = IS_MAC ? { commit: "⌘↵", push: "⌘⇧↵" } : { commit: "Ctrl+↵", push: "Ctrl+Shift+↵" };
+
+function buttonLabel(form: ReturnType<typeof useCommitForm>): string {
+  const what = form.amend ? "Amend" : form.stagedCount > 0 ? `Commit ${form.stagedCount}` : "Commit";
+  return form.pushToo ? `${what} & push` : what;
+}
+
 function CommitActions({ form }: { form: ReturnType<typeof useCommitForm> }) {
+  const pushTitle = form.canPush ? `Push the branch right after committing (${KEYS.push} does it once)` : "Needs a branch and a remote";
   return (
     <div className="commitbox__row">
-      <label className="check" title={form.canAmend ? undefined : AMEND_LOCKED}>
+      <label className="check" title={form.canAmend ? "Amend the last commit" : AMEND_LOCKED}>
         <input type="checkbox" checked={form.amend} disabled={!form.canAmend} onChange={(e) => form.setAmend(e.target.checked)} />
-        Amend last commit
+        Amend
       </label>
-      <span className="commitbox__hint"><kbd className="kbd">{IS_MAC ? "⌘↵" : "Ctrl+↵"}</kbd></span>
-      <button className="btn btn--primary" disabled={!form.canCommit} onClick={() => void form.submit()}>
-        {form.amend ? "Amend" : form.stagedCount > 0 ? `Commit ${form.stagedCount}` : "Commit"}
-      </button>
+      <label className="check" title={pushTitle}>
+        <input type="checkbox" checked={form.pushToo} disabled={!form.canPush} onChange={(e) => form.setPushToo(e.target.checked)} />
+        Push too
+      </label>
+      <span className="commitbox__hint" title={`${KEYS.commit} commits, ${KEYS.push} commits and pushes`}><kbd className="kbd">{KEYS.commit}</kbd></span>
+      <button className="btn btn--primary" disabled={!form.canCommit} onClick={() => void form.submit()}>{buttonLabel(form)}</button>
     </div>
   );
 }

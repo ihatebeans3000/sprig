@@ -67,7 +67,8 @@
 .commitbox__input:focus { border-color: var(--accent); }
 .commitbox__input::placeholder { color: var(--text-3); }
 .commitbox__row { display: flex; align-items: center; gap: 8px; }
-.commitbox__row .check { flex: 1; }
+.commitbox__row .check { flex: none; }
+.commitbox__row .commitbox__hint { margin-left: auto; }
 .check { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; }
 .check input { accent-color: var(--accent); margin: 0; }
 .file--selected, .file--selected:hover { background: color-mix(in srgb, var(--accent) 22%, var(--bg-app)); }
