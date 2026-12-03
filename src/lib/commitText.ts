@@ -1,5 +1,5 @@
 // Commit message prettifying: rejoins lines hard-wrapped at 72 chars into paragraphs (list and code lines kept), links issue numbers and URLs.
-import { parseRemoteUrl, detectProvider } from "@/lib/provider";
+import { detectProvider, hostUrlOf, parseRemoteUrl } from "@/lib/provider";
 import type { Account, Remote } from "@/lib/types";
 
 export type Block = { kind: "para" | "list" | "pre"; lines: string[] };
@@ -32,8 +32,8 @@ export type IssueLinker = (id: string, sign: "#" | "!") => string | null;
 /** #123 uses the URL template from settings (else the GitHub remote's issues), !123 the GitLab remote's merge request. */
 export function makeIssueLinker(template: string, remotes: Remote[], accounts: Account[]): IssueLinker {
   const remote = remotes.find((r) => r.name === "origin") ?? remotes[0];
-  const parsed = remote ? parseRemoteUrl(remote.url) : null;
-  const provider = remote ? detectProvider(remote.url, accounts) : "git";
+  const parsed = remote ? parseRemoteUrl(hostUrlOf(remote)) : null;
+  const provider = remote ? detectProvider(hostUrlOf(remote), accounts) : "git";
   const project = parsed?.path.replace(/\.git$/, "").replace(/\/$/, "");
   return (id, sign) => {
     if (sign === "#" && template.includes("{id}")) return template.replaceAll("{id}", id);

@@ -37,9 +37,12 @@ export function detectProvider(url: string, accounts: Account[]): Provider {
   return depth >= 3 ? "gitlab" : "git";
 }
 
+/** The address to read the host from: an SSH alias (git@github-work:…) resolved to the real host. */
+export const hostUrlOf = (remote: Remote): string => remote.resolvedUrl ?? remote.url;
+
 /** Remote name → { provider, host }. null for remotes not in the list (leftover branches of a deleted remote). */
 export function remoteInfo(name: string, remotes: Remote[], accounts: Account[]) {
   const remote = remotes.find((r) => r.name === name);
   if (!remote) return null;
-  return { provider: detectProvider(remote.url, accounts), host: parseRemoteUrl(remote.url)?.host ?? "" };
+  return { provider: detectProvider(hostUrlOf(remote), accounts), host: parseRemoteUrl(hostUrlOf(remote))?.host ?? "" };
 }

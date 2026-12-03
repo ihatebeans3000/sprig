@@ -20,6 +20,7 @@ pub mod remote;
 pub mod repo;
 pub mod runner;
 pub mod show;
+pub mod ssh_alias;
 pub mod stash;
 pub mod status;
 pub mod submodule;

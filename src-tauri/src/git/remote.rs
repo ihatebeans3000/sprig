@@ -10,6 +10,8 @@ use std::path::Path;
 pub struct Remote {
     pub name: String,
     pub url: String,
+    /// The URL with an SSH host alias (~/.ssh/config Host) replaced by the real host name; None when it has none.
+    pub resolved_url: Option<String>,
 }
 
 pub fn list(repo: &Path) -> GitResult<Vec<Remote>> {
@@ -19,7 +21,7 @@ pub fn list(repo: &Path) -> GitResult<Vec<Remote>> {
         let mut parts = line.split_whitespace();
         let (Some(name), Some(url)) = (parts.next(), parts.next()) else { continue };
         if !remotes.iter().any(|r| r.name == name) {
-            remotes.push(Remote { name: name.to_string(), url: url.to_string() });
+            remotes.push(Remote { name: name.to_string(), url: url.to_string(), resolved_url: super::ssh_alias::resolved_url(url) });
         }
     }
     Ok(remotes)

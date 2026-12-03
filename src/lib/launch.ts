@@ -1,5 +1,5 @@
 // Opening the repository elsewhere: developer apps installed here (see launch.rs) and the remote's web page.
-import { detectProvider, parseRemoteUrl, type Provider } from "@/lib/provider";
+import { detectProvider, hostUrlOf, parseRemoteUrl, type Provider } from "@/lib/provider";
 import type { Account, HeadState, Remote } from "@/lib/types";
 
 export interface Launcher {
@@ -26,9 +26,9 @@ function branchPath(provider: Provider, branch: string): string {
 export function remoteWebPage(remotes: Remote[], head: HeadState | undefined, accounts: Account[]): { url: string; label: string } | null {
   const upstream = head?.upstream ?? "";
   const remote = remotes.find((r) => upstream.startsWith(`${r.name}/`)) ?? remotes.find((r) => r.name === "origin") ?? remotes[0];
-  const parsed = remote && parseRemoteUrl(remote.url);
+  const parsed = remote && parseRemoteUrl(hostUrlOf(remote));
   if (!remote || !parsed) return null;
-  const provider = detectProvider(remote.url, accounts);
+  const provider = detectProvider(hostUrlOf(remote), accounts);
   const home = `https://${parsed.host}/${parsed.path.replace(/\.git$/, "").replace(/\/+$/, "")}`;
   const branch = upstream.startsWith(`${remote.name}/`) ? upstream.slice(remote.name.length + 1) : null;
   return { url: branch ? home + branchPath(provider, branch) : home, label: `Open on ${PROVIDER_NAME[provider] ?? "the web"}` };

@@ -107,6 +107,8 @@ export type Operation = "merge" | "rebase" | "cherry-pick" | "revert";
 export interface Remote {
   name: string;
   url: string;
+  /** url with an SSH host alias (~/.ssh/config Host) replaced by the real host name; null when it has none. */
+  resolvedUrl?: string | null;
 }
 
 export interface Tag {

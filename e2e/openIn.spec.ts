@@ -39,3 +39,14 @@ test("without apps, ⋯ still has the web page, Finder and Copy path", async ({ 
   await openMenu(app);
   await expect(items(app)).toHaveText(["Open on GitHub", "Reveal in Finder", "Copy path"]);
 });
+
+test("an SSH host alias opens on the real host's web page", async ({ app }) => {
+  const page = await app.page.evaluate(async () => {
+    const modulePath = "/src/lib/launch.ts";
+    const { remoteWebPage } = (await import(/* @vite-ignore */ modulePath)) as typeof import("../src/lib/launch");
+    const remote = { name: "origin", url: "git@github-work:team/app.git", resolvedUrl: "git@github.com:team/app.git" };
+    const head = { branch: "main", upstream: "origin/main", ahead: 0, behind: 0, detached: false, unborn: false, oid: null };
+    return remoteWebPage([remote], head as never, []);
+  });
+  expect(page).toEqual({ url: "https://github.com/team/app/tree/main", label: "Open on GitHub" });
+});

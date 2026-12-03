@@ -182,12 +182,12 @@ pub fn email_hash(email: String) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Remote URLs. The remote the current branch tracks, then origin, then the rest.
+/// Remote URLs (SSH host aliases resolved). The remote the current branch tracks, then origin, then the rest.
 fn remote_urls_in_order(repo: &Path) -> Vec<String> {
     let mut remotes = git::remote::list(repo).unwrap_or_default();
     let first = git::remote::current_remote(repo);
     remotes.sort_by_key(|r| (Some(&r.name) != first.as_ref(), r.name != "origin"));
-    remotes.into_iter().map(|r| r.url).collect()
+    remotes.into_iter().map(|r| r.resolved_url.unwrap_or(r.url)).collect()
 }
 
 /// Author avatar (data URL). Uses only ones registered on this repository's remotes (GitLab, GitHub), cached by the app. None: the frontend falls back to Gravatar or initials.
