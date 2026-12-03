@@ -44,6 +44,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands::commit_files,
         commands::commit_diff,
         commands::commit_message,
+        commands::prepared_message,
         commands::remotes,
         commands::tags,
         commands::stashes,

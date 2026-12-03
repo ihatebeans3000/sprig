@@ -30,3 +30,18 @@ test("with Push too ticked the button commits and pushes", async ({ app }) => {
   await button.click();
   await expect.poll(() => order(app)).toEqual(["commit", "push"]);
 });
+
+test("after a squash merge the message git prepared fills the empty box once", async ({ app }) => {
+  await app.view("Changes");
+  const box = app.page.getByLabel("Commit message");
+  await expect(box).toHaveValue("");
+  await app.flag("__mockPrepared", "Squashed commit of the following:\n\n    Retry failed uploads");
+  await app.refresh();
+  await expect(box).toHaveValue("Squashed commit of the following:\n\n    Retry failed uploads");
+  await box.fill("");
+  await app.refresh();
+  await expect(box).toHaveValue("");
+  await box.fill("Retry failed uploads with backoff");
+  await app.page.keyboard.press("Meta+Enter");
+  await expect.poll(async () => (await app.argsOf("commit"))[0]?.message).toBe("Retry failed uploads with backoff");
+});

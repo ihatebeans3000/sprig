@@ -29,6 +29,8 @@ const DEMO_LAUNCHERS = [
 const gone = () => (window as unknown as { __mockGone?: string[] }).__mockGone ?? [];
 const forgotten = new Set<string>();
 /** window.__mockSubmodules = true gives the repository three submodules: set up, moved with changes, not set up. */
+/** window.__mockPrepared = "…": the message git prepared for the next commit (after a squash merge). */
+const preparedMessage = () => (window as unknown as { __mockPrepared?: string }).__mockPrepared ?? null;
 const hasSubmodules = () => (window as unknown as { __mockSubmodules?: boolean }).__mockSubmodules === true;
 const DEMO_SUBMODULES = [
   { name: "libs/charts", path: "libs/charts", url: "https://github.com/example/charts.git", recorded: "c4a1".padEnd(40, "0"), current: "c4a1".padEnd(40, "0"), state: "ok", hasChanges: false },
@@ -116,6 +118,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   }),
   commit_diff: () => demoDiff,
   commit_message: (a) => `${DEMO_COMMITS.find((c) => c.oid === a.oid)?.subject ?? ""}\n\nThe queue keeps one job per document so a slow network\ndoes not replay stale edits.`,
+  prepared_message: preparedMessage,
   tracked_files: () => demoTracked,
   search_commits: demoSearch,
   identity: (a) => (a.scope === "global" ? { name: "Minji Park", email: "minji@example.com" } : { name: "", email: "" }),

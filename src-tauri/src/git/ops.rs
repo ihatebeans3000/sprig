@@ -50,3 +50,21 @@ pub fn commit(repo: &Path, message: &str, amend: bool) -> GitResult<String> {
     let out = git(repo, &["rev-parse", "HEAD"], Access::Read)?;
     Ok(out.text().trim().to_string())
 }
+
+/// The message git prepared for the next commit: MERGE_MSG (a merge, revert or cherry-pick stopped before committing,
+/// often on a conflict) or SQUASH_MSG (a squash merge). Comment lines, like the list of conflicts, are left out. None
+/// when there is none, or during a rebase (its Continue writes the message).
+pub fn prepared_message(repo: &Path) -> GitResult<Option<String>> {
+    if matches!(super::worktree::operation(repo)?, Some(super::worktree::Operation::Rebase)) {
+        return Ok(None);
+    }
+    let dir = git(repo, &["rev-parse", "--absolute-git-dir"], Access::Read)?.text().trim().to_string();
+    for name in ["MERGE_MSG", "SQUASH_MSG"] {
+        let Ok(text) = std::fs::read_to_string(Path::new(&dir).join(name)) else { continue };
+        let message = text.lines().filter(|l| !l.starts_with('#')).collect::<Vec<_>>().join("\n").trim().to_string();
+        if !message.is_empty() {
+            return Ok(Some(message));
+        }
+    }
+    Ok(None)
+}

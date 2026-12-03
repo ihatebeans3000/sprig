@@ -458,12 +458,16 @@ fn merge_modes() {
     refs::merge(&d, "t2", "squash").unwrap();
     assert_eq!(parents(), 1, "squash commits nothing");
     assert_eq!(status::read(&d).unwrap().staged.len(), 1, "the changes are staged");
-    sh(&d, &["commit", "-q", "-m", "squashed t2"]);
+    let squash = super::ops::prepared_message(&d).unwrap().expect("git prepares a squash message");
+    assert!(squash.starts_with("Squashed commit of the following:") && squash.contains("c.txt"), "{squash}");
+    super::ops::commit(&d, "squashed t2", false).unwrap();
+    assert_eq!(super::ops::prepared_message(&d).unwrap(), None, "committing uses up the prepared message");
     topic("t3", "e.txt");
     write(&d, "main2.txt", "m\n");
     commit_all(&d, "main moves again");
     refs::merge(&d, "t3", "no-commit").unwrap();
     assert_eq!(status::read(&d).unwrap().operation, Some(Operation::Merge), "stopped before the merge commit");
+    assert_eq!(super::ops::prepared_message(&d).unwrap().as_deref(), Some("Merge branch 't3'"));
     worktree::continue_operation(&d).unwrap();
     assert_eq!(parents(), 2, "Continue makes the merge commit");
     assert!(refs::merge(&d, "t3", "octopus").is_err());

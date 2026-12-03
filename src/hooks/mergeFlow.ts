@@ -28,7 +28,7 @@ const DONE: Record<MergeMode, (from: string) => string> = {
   "default": (from) => `Merged ${from}.`,
   "no-ff": (from) => `Merged ${from}.`,
   "ff-only": (from) => `Fast-forwarded to ${from}.`,
-  "squash": (from) => `${from}'s changes are staged. Commit them in Changes.`,
+  "squash": (from) => `${from}'s changes are staged, with git's message in the commit box. Commit them in Changes.`,
   "no-commit": (from) => `Merged ${from} without committing. Continue commits it.`,
 };
 

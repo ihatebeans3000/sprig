@@ -28,6 +28,8 @@ export const api = {
   fetchRangeDiff: (repo: string, from: string, to: string, file: FileChange, options: DiffOptions) =>
     runSafely(() => invoke<FileDiff>("range_diff", { repo, from, to, path: file.path, origPath: file.origPath, options })),
   fetchCommitMessage: (repo: string, oid: string) => runSafely(() => invoke<string>("commit_message", { repo, oid })),
+  /** git's message for the next commit after a squash merge, or a merge, revert or cherry-pick stopped before committing. */
+  fetchPreparedMessage: (repo: string) => runSafely(() => invoke<string | null>("prepared_message", { repo })),
   fetchRemotes: (repo: string) => runSafely(() => invoke<Remote[]>("remotes", { repo })),
   fetchTags: (repo: string) => runSafely(() => invoke<Tag[]>("tags", { repo })),
   fetchStashes: (repo: string) => runSafely(() => invoke<StashEntry[]>("stashes", { repo })),

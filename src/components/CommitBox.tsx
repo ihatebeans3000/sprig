@@ -1,7 +1,7 @@
 // Commit message input. ⌘↵ commits; ⌘⇧↵ (or "Push too" ticked) pushes right after, from anywhere in the Changes view.
 // While ⇧⌘ is held, "Push too" shows ticked and the button says "& push". Windows uses Ctrl. Amending the last
 // commit only for commits not yet pushed.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCommandHandlers } from "@/context/ShortcutContext";
 import { useRepo } from "@/context/RepoContext";
 import { useUndoCommit } from "@/hooks/useRecover";
@@ -61,12 +61,31 @@ function useAmend(message: string, setMessage: (m: string) => void) {
   return { amend: wantsAmend && canAmend, canAmend, setAmend };
 }
 
+/** After a squash merge, or a merge, revert or cherry-pick that stopped before committing, git has the message ready:
+ *  an empty box starts with it. Each prepared message fills the box once, so clearing it sticks. */
+function usePreparedMessage(isEmpty: boolean, setMessage: (m: string) => void) {
+  const { repo, reloadKey } = useRepo();
+  const used = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isEmpty) return;
+    let isStale = false;
+    void api.fetchPreparedMessage(repo.root).then((r) => {
+      const key = r.success && r.data ? `${repo.root}\n${r.data}` : null;
+      if (isStale || !r.success || !r.data || key === used.current) return;
+      used.current = key;
+      setMessage(r.data);
+    });
+    return () => { isStale = true; };
+  }, [repo.root, reloadKey, isEmpty, setMessage]);
+}
+
 function useCommitForm() {
   const { repo, data, busy, runTask } = useRepo();
   const undo = useUndoCommit();
   const push = usePushToo();
   const [message, setMessage] = useState("");
   const { amend, canAmend, setAmend } = useAmend(message, setMessage);
+  usePreparedMessage(!message.trim(), setMessage);
   const head = data.status?.head;
   const stagedCount = data.status?.staged.length ?? 0;
   const canCommit = !busy && (amend || (stagedCount > 0 && message.trim().length > 0));

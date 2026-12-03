@@ -110,6 +110,12 @@ pub async fn commit_message(repo: String, oid: String) -> GitResult<String> {
     blocking(move || git::show::message(Path::new(&repo), &oid)).await
 }
 
+/// The message git prepared after a squash merge, or a merge, revert or cherry-pick that stopped before committing.
+#[tauri::command]
+pub async fn prepared_message(repo: String) -> GitResult<Option<String>> {
+    blocking(move || git::ops::prepared_message(Path::new(&repo))).await
+}
+
 #[tauri::command]
 pub async fn remotes(repo: String) -> GitResult<Vec<Remote>> {
     blocking(move || git::remote::list(Path::new(&repo))).await
