@@ -97,7 +97,7 @@ export function WindowRows({ edit }: { edit: ThemeEdit }) {
           onPreview={(chromeOpacity) => preview({ chromeOpacity })} onSave={(chromeOpacity) => save({ chromeOpacity })} />
       </Row>}
       {!IS_WINDOWS_APP && <BlurRow edit={edit} />}
-      {isSeeThrough && <Row label="Content opacity" help="Changes, diffs and history. Below about 70% diff colors get harder to read.">
+      {isSeeThrough && <Row label="Content opacity" help="Changes, diffs, history and the start screen. Below about 70% diff colors get harder to read.">
         <RangeSetting value={s.contentOpacity} min={20} max={100} label="Content opacity"
           onPreview={(contentOpacity) => preview({ contentOpacity })} onSave={(contentOpacity) => save({ contentOpacity })} />
       </Row>}

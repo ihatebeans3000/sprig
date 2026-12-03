@@ -21,7 +21,9 @@
 .is-win-app .titlebar-drag { display: block; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 1; }
 
 .is-translucent, .is-translucent body, .is-translucent #root { background: transparent; }
-.is-translucent .sidebar, .is-translucent .toolbar, .is-translucent .welcome, .is-translucent .tabbar {
+/* The start screen is mostly text, so it keeps the content opacity (opaque by default): at the sidebar's 55% a bright
+   window behind it washed its labels out. */
+.is-translucent .sidebar, .is-translucent .toolbar, .is-translucent .tabbar {
   --bg-deep: var(--chrome-bg-deep);
   --bg-app: var(--chrome-bg-app);
   /* Hover and selection on translucent surfaces add a light wash of the text color instead of a fill (so they show in light themes too) */
