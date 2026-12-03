@@ -74,6 +74,30 @@ test("cherry-pick can note the original commit, revert can leave the undo uncomm
   await expect.poll(async () => (await app.argsOf("revert_commit"))[0]).toMatchObject({ isMerge: false, noCommit: true });
 });
 
+async function stopAsking(app: App) {
+  await app.page.getByRole("button", { name: "Settings" }).click();
+  const toggle = app.page.getByLabel("Ask before fetch, pull and push");
+  await app.page.locator(".switch", { has: toggle }).click();
+  await expect(toggle).not.toBeChecked();
+  await app.page.keyboard.press("Escape");
+}
+
+test("with asking turned off, Pull and Push go at once and ⌥-click still opens the options", async ({ app }) => {
+  await stopAsking(app);
+  await app.tool("Pull");
+  await expect.poll(() => app.calls()).toContain("pull");
+  await expect(app.page.locator(".dialog")).toHaveCount(0);
+  await app.page.locator(".toolbar button", { hasText: "Pull" }).click({ modifiers: ["Alt"] });
+  await expect(app.page.locator(".dialog")).toContainText("Pull into feature/offline-sync");
+  await app.page.keyboard.press("Escape");
+  await app.page.locator(".toolbar button", { hasText: "Push" }).click({ modifiers: ["Alt"] });
+  await expect(field(app, "Branch")).toHaveValue("feature/offline-sync");
+  await app.page.keyboard.press("Escape");
+  await app.page.keyboard.press("Meta+Alt+Shift+KeyP");
+  await expect(field(app, "To")).toHaveValue("origin");
+  expect(await app.calls()).not.toContain("push_branch");
+});
+
 const mainRow = (app: App) => app.page.locator(".side-row[role=treeitem]:not(.side-row--current)", { has: app.page.locator(".side-row__name", { hasText: /^main$/ }) });
 
 test("a switch blocked by changes can discard them instead (a copy is kept)", async ({ app }) => {

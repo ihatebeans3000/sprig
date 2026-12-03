@@ -2,7 +2,7 @@
 export type CommandId =
   | "settings" | "open_repo" | "close_repo" | "open_file"
   | "view_changes" | "view_history" | "view_files" | "search" | "refresh" | "toggle_tree"
-  | "fetch" | "pull" | "push" | "stage_all" | "stash" | "new_branch"
+  | "fetch" | "pull" | "push" | "pull_options" | "push_options" | "stage_all" | "stash" | "new_branch"
   | "history_all" | "history_current" | "next_tab" | "prev_tab" | "toggle_sidebar" | "clone_repo" | "find" | "find_in_file" | "go_back"
   | "delete" | "stage_selected" | "restore_discarded" | "branch_history" | "add_submodule" | "update_submodules" | "apply_patch"
   | "flow_setup" | "flow_feature" | "flow_release" | "flow_hotfix" | "flow_finish" | "remove_repo"
@@ -42,6 +42,9 @@ export const COMMANDS: CommandSpec[] = [
   { id: "fetch", label: "Fetch", group: "Repository", key: "f", alt: true },
   { id: "pull", label: "Pull", group: "Repository", key: "l", shift: true },
   { id: "push", label: "Push", group: "Repository", key: "p", shift: true },
+  // Also ⌥-click on the toolbar's Pull and Push: the options dialog even when Settings says not to ask.
+  { id: "pull_options", label: "Pull with options (remote branch, rebase, stash)…", group: "Repository", key: "l", shift: true, alt: true },
+  { id: "push_options", label: "Push with options (remote, name, tags, force)…", group: "Repository", key: "p", shift: true, alt: true },
   { id: "stage_all", label: "Stage all (or unstage all when nothing is left to stage)", group: "Repository", key: "s", shift: true, alt: true },
   { id: "stash", label: "Stash changes", group: "Repository", key: "s", shift: true },
   { id: "new_branch", label: "New branch", group: "Repository", key: "b", shift: true },

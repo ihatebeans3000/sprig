@@ -36,9 +36,8 @@ function useRepoActionHandlers(repo: RepoValue): Handlers {
   const ctx = useCommandContext();
   const idle = (fn: () => unknown) => () => { if (!repo.busy && repo.data.status) void fn(); };
   return {
-    fetch: idle(remote.fetchAll),
-    pull: idle(remote.pull),
-    push: idle(remote.push),
+    fetch: idle(remote.fetchAll), pull: idle(remote.pull), push: idle(remote.push),
+    pull_options: idle(remote.pullAsking), push_options: idle(remote.pushAsking),
     stage_all: idle(work.stageAll),
     stash: idle(work.saveStash),
     new_branch: idle(() => newBranch(null, repo.data.status?.head.branch ?? "HEAD")),

@@ -30,6 +30,20 @@ async function push(ctx: CommandContext) {
   return pushNow(ctx);
 }
 
+/** The pull dialog whatever Settings says about asking (⌥-click on Pull, "Pull…"). */
+async function pullAsking(ctx: CommandContext) {
+  if (canPullWithOptions(ctx)) return pullWithOptions(ctx);
+  const why = headOf(ctx)?.branch ? "There is no remote branch to pull from yet. Fetch first." : "Check out a branch to pull into.";
+  ctx.repoValue.notifyError(why, "Can't pull");
+  return false;
+}
+
+/** The push dialog whatever Settings says about asking (⌥-click on Push, "Push…"); on a detached HEAD it starts at the first branch. */
+function pushAsking(ctx: CommandContext) {
+  const first = ctx.repoValue.data.branches.find((b) => !b.remote)?.name;
+  return pushWithOptions(ctx, headOf(ctx)?.branch ?? first ?? "");
+}
+
 /** Pushes the current branch without asking (Commit & push, where choosing it was the ask). Rejected: offers force-with-lease. */
 async function pushNow(ctx: CommandContext) {
   let isRejected = false;
@@ -105,7 +119,7 @@ async function prune(ctx: CommandContext, remote: string) {
 export function useRemoteCommands() {
   const ctx = useCommandContext();
   return {
-    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch), pushNow: () => pushNow(ctx),
+    fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pullAsking: () => pullAsking(ctx), pushAsking: () => pushAsking(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch), pushNow: () => pushNow(ctx),
     addRemote: () => addRemote(ctx), editRemote: (r: Remote) => editRemote(ctx, r), removeRemote: (name: string) => removeRemote(ctx, name),
     deleteOnServer: (name: string) => deleteOnServer(ctx, name), deleteLocalCopy: (name: string) => deleteLocalCopy(ctx, name),
     clearLeftovers: (remote: string, count: number) => clearLeftovers(ctx, remote, count), prune: (remote: string) => prune(ctx, remote),

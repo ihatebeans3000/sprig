@@ -76,6 +76,8 @@ fn repo_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Submenu<R>> {
         .item(&item(app, "fetch", "Fetch", "Alt+CmdOrCtrl+F")?)
         .item(&item(app, "pull", "Pull", "CmdOrCtrl+Shift+L")?)
         .item(&item(app, "push", "Push", "CmdOrCtrl+Shift+P")?)
+        .item(&item(app, "pull_options", "Pull…", "Alt+Shift+CmdOrCtrl+L")?)
+        .item(&item(app, "push_options", "Push…", "Alt+Shift+CmdOrCtrl+P")?)
         .separator()
         .item(&item(app, "stage_selected", "Stage or Unstage Selected", "CmdOrCtrl+S")?)
         .item(&item(app, "stage_all", "Stage or Unstage All", "Alt+Shift+CmdOrCtrl+S")?)

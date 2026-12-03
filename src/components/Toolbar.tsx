@@ -9,7 +9,7 @@ import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { shortenOid } from "@/lib/format";
-import { keyLabel } from "@/lib/shortcuts";
+import { IS_MAC, keyLabel } from "@/lib/shortcuts";
 import type { HeadState } from "@/lib/types";
 
 /** The running task's label, shown only once it has run for 0.3 s: quick tasks like stage and unstage don't flash
@@ -55,12 +55,15 @@ interface ToolProps {
   shortcut: string;
   badge?: string;
   disabled: boolean;
-  onClick: () => void;
+  /** Said in the tooltip after the shortcut, like what ⌥-click does. */
+  hint?: string;
+  onClick: (e: React.MouseEvent) => void;
 }
 
-function Tool({ icon, label, shortcut, badge, disabled, onClick }: ToolProps) {
+function Tool({ icon, label, shortcut, badge, disabled, hint, onClick }: ToolProps) {
+  const title = `${label} (${keyLabel(shortcut)})${hint ? ` · ${hint}` : ""}`;
   return (
-    <button className="tool" disabled={disabled} onClick={onClick} title={`${label} (${keyLabel(shortcut)})`} data-keys={keyLabel(shortcut)}>
+    <button className="tool" disabled={disabled} onClick={onClick} title={title} data-keys={keyLabel(shortcut)}>
       <Icon name={icon} size={15} />
       <span>{label}</span>
       {badge && <span className="tool__badge">{badge}</span>}
@@ -78,6 +81,9 @@ function useToolState() {
   return { head, isBusy, noRemote };
 }
 
+/** ⌥-click (Alt-click) opens the options dialog even when Settings says not to ask. */
+const OPTIONS_HINT = `${IS_MAC ? "⌥" : "Alt+"}click for options`;
+
 function RepoActions() {
   const remote = useRemoteCommands();
   const work = useWorkCommands();
@@ -86,10 +92,10 @@ function RepoActions() {
   return (
     <div className="tools">
       <Tool icon="fetch" label="Fetch" shortcut="fetch" disabled={isBusy || noRemote} onClick={() => void remote.fetchAll()} />
-      <Tool icon="pull" label="Pull" shortcut="pull" badge={head?.behind ? String(head.behind) : undefined}
-        disabled={isBusy || noRemote || !head?.upstream} onClick={() => void remote.pull()} />
-      <Tool icon="push" label="Push" shortcut="push" badge={head?.ahead ? String(head.ahead) : undefined}
-        disabled={isBusy || noRemote || !!head?.detached || !!head?.unborn} onClick={() => void remote.push()} />
+      <Tool icon="pull" label="Pull" shortcut="pull" badge={head?.behind ? String(head.behind) : undefined} hint={OPTIONS_HINT}
+        disabled={isBusy || noRemote || !head?.upstream} onClick={(e) => void (e.altKey ? remote.pullAsking() : remote.pull())} />
+      <Tool icon="push" label="Push" shortcut="push" badge={head?.ahead ? String(head.ahead) : undefined} hint={OPTIONS_HINT}
+        disabled={isBusy || noRemote || !!head?.detached || !!head?.unborn} onClick={(e) => void (e.altKey ? remote.pushAsking() : remote.push())} />
       <Tool icon="stash" label="Stash" shortcut="stash" disabled={isBusy || !!head?.unborn} onClick={() => void work.saveStash()} />
       <Tool icon="branch" label="Branch" shortcut="new_branch" disabled={isBusy || !!head?.unborn}
         onClick={() => void newBranch(null, head?.branch ?? "HEAD")} />
