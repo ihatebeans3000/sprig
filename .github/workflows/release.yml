@@ -1,0 +1,119 @@
+# On every push to main: work out the next version from the commit messages, build macOS (Apple silicon) and
+# Windows (x64), attach the files to a GitHub release and publish latest.json for the in-app updater.
+# Commits that ship nothing (docs, test, ci, chore, style, build) make no release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24"
+  PNPM_VERSION: "12.18.0"
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.next.outputs.release }}
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: next
+        run: node scripts/release/next-version.mjs
+      - name: Open a draft release
+        if: steps.next.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.next.outputs.version }}
+          NOTES: ${{ steps.next.outputs.notes }}
+        run: |
+          # Drafts left by a failed run would collect; none of them was ever published.
+          gh release list --json tagName,isDraft --jq '.[] | select(.isDraft) | .tagName' |
+            while read -r tag; do gh release delete "$tag" --yes; done
+          printf '%s\n' "$NOTES" > notes.md
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "Sprig $VERSION" --notes-file notes.md
+
+  build:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            bundles: app,dmg
+          - os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm install --global pnpm@${{ env.PNPM_VERSION }}
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - run: node scripts/release/set-version.mjs "$VERSION"
+        shell: bash
+      - name: Check
+        if: runner.os == 'macOS'
+        run: |
+          ./node_modules/.bin/tsc --noEmit -p .
+          cd src-tauri && cargo test
+      - name: Build
+        env:
+          SPRIG_RELEASE: "1"
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./node_modules/.bin/tauri build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+        shell: bash
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/attach.mjs "v$VERSION" "$VERSION"
+        shell: bash
+
+  publish:
+    needs: [version, build]
+    # A failed Windows build doesn't hold back the macOS one. Without the macOS build the release stays a draft:
+    # publishing would take the version, and a follow-up fix that ships nothing new (ci:, test:) would never build it.
+    if: always() && needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write latest.json
+        run: |
+          mkdir signed
+          gh release download "v$VERSION" --pattern '*.sig' --dir signed
+          if ! ls signed/*_aarch64.app.tar.gz.sig > /dev/null 2>&1; then
+            echo "::error::The macOS build is missing; the release stays a draft."
+            exit 1
+          fi
+          gh release view "v$VERSION" --json body --jq .body > notes.md
+          node scripts/release/manifest.mjs "$VERSION" notes.md \
+            "https://github.com/${{ github.repository }}/releases/download/v$VERSION" signed
+          gh release upload "v$VERSION" signed/latest.json --clobber
+      - run: gh release edit "v$VERSION" --draft=false --latest
