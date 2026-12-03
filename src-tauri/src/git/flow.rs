@@ -140,7 +140,24 @@ pub fn kind_of<'a>(c: &FlowConfig, branch: &'a str) -> Option<(&'static str, &'a
         .find_map(|(k, p)| branch.strip_prefix(p.as_str()).filter(|n| !n.is_empty()).map(|n| (k, n)))
 }
 
-/// Feature: into develop. Release and hotfix: into main, tag main, into develop. Ends on develop.
+/// Where a finished branch goes after main: develop, except that a hotfix goes into the open release branch when there
+/// is exactly one, so the release ships with the fix (develop gets it when the release finishes). With several open
+/// releases it goes into develop.
+pub fn back_merge_target(repo: &Path, c: &FlowConfig, kind: &str) -> GitResult<String> {
+    if kind != "hotfix" {
+        return Ok(c.develop.clone());
+    }
+    let pattern = format!("refs/heads/{}", c.release.trim_end_matches('/'));
+    let out = git(repo, &["for-each-ref", "--format=%(refname)", &pattern], Access::Read)?.text();
+    let releases: Vec<&str> = out.lines().filter_map(|r| r.strip_prefix("refs/heads/")).filter(|b| kind_of(c, b).is_some_and(|(k, _)| k == "release")).collect();
+    Ok(match releases.as_slice() {
+        [only] => only.to_string(),
+        _ => c.develop.clone(),
+    })
+}
+
+/// Feature: into develop. Release: into main, tag main, into develop. Hotfix: the same, but into the open release
+/// instead of develop when there is one. Ends on the branch it went back into.
 pub fn finish(repo: &Path, branch: &str, o: &FinishOptions) -> GitResult<FinishOutcome> {
     let c = config(repo)?;
     let (kind, name) = kind_of(&c, branch).ok_or_else(|| GitError::new(format!("{branch} isn't a feature, release or hotfix branch.")))?;
@@ -157,21 +174,22 @@ pub fn finish(repo: &Path, branch: &str, o: &FinishOptions) -> GitResult<FinishO
         }
         out.tag = tag_main(repo, &c, name, &o.tag_message)?;
     }
-    if merge_into(repo, branch, &c.develop, o.no_ff)? {
-        out.merged_into.push(c.develop.clone());
+    let back = back_merge_target(repo, &c, kind)?;
+    if merge_into(repo, branch, &back, o.no_ff)? {
+        out.merged_into.push(back.clone());
     }
-    git(repo, &["switch", "-q", &c.develop], Access::Write)?;
+    git(repo, &["switch", "-q", &back], Access::Write)?;
     if o.delete_branch {
-        delete_merged(repo, &c, branch, kind)?;
+        delete_merged(repo, &c, branch, kind, &back)?;
         out.deleted = true;
     }
     Ok(out)
 }
 
 /// git branch -d compares a branch with its upstream when it has one, so a pushed branch with newer (or rebased) commits
-/// would be refused although develop has them. Checks develop (and main for a release or hotfix) here instead.
-fn delete_merged(repo: &Path, c: &FlowConfig, branch: &str, kind: &str) -> GitResult<()> {
-    let targets: &[&String] = if kind == "feature" { &[&c.develop] } else { &[&c.main, &c.develop] };
+/// would be refused although develop has them. Checks where it went back (and main for a release or hotfix) instead.
+fn delete_merged(repo: &Path, c: &FlowConfig, branch: &str, kind: &str, back: &String) -> GitResult<()> {
+    let targets: &[&String] = if kind == "feature" { &[back] } else { &[&c.main, back] };
     for into in targets {
         if !is_merged(repo, branch, into)? {
             return Err(GitError::new(format!("{branch} has commits that {into} doesn't; it was kept.")));

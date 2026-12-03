@@ -92,6 +92,33 @@ fn a_hotfix_that_conflicts_with_develop_finishes_after_the_conflict_is_resolved(
 }
 
 #[test]
+fn a_hotfix_goes_into_the_open_release_instead_of_develop() {
+    let (_t, d, c) = set_up();
+    flow::start(&d, "release", "1.1", None).unwrap();
+    flow::start(&d, "hotfix", "1.0.1", None).unwrap();
+    commit(&d, "fix.txt", "fixed\n");
+    assert_eq!(flow::back_merge_target(&d, &c, "hotfix").unwrap(), "release/1.1");
+    assert_eq!(flow::back_merge_target(&d, &c, "release").unwrap(), "develop");
+    let out = flow::finish(&d, "hotfix/1.0.1", &KEEP_TAGGING()).unwrap();
+    assert_eq!(out.merged_into, ["main", "release/1.1"]);
+    assert_eq!(current(&d), "release/1.1");
+    assert!(sh(&d, &["ls-tree", "--name-only", "develop"]).lines().all(|f| f != "fix.txt"), "develop gets it with the release");
+    assert!(out.deleted);
+}
+
+#[test]
+fn with_several_open_releases_a_hotfix_goes_into_develop() {
+    let (_t, d, c) = set_up();
+    flow::start(&d, "release", "1.1", None).unwrap();
+    flow::start(&d, "release", "1.2", None).unwrap();
+    sh(&d, &["branch", "release-notes", "main"]);
+    assert_eq!(flow::back_merge_target(&d, &c, "hotfix").unwrap(), "develop");
+    sh(&d, &["switch", "-q", "main"]);
+    sh(&d, &["branch", "-D", "release/1.2"]);
+    assert_eq!(flow::back_merge_target(&d, &c, "hotfix").unwrap(), "release/1.1", "release-notes isn't a release branch");
+}
+
+#[test]
 fn finish_refuses_changes_in_the_way_and_other_branches() {
     let (_t, d, _c) = set_up();
     flow::start(&d, "feature", "x", None).unwrap();

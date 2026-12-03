@@ -3,7 +3,7 @@
 import { isOn, textOf, type FormRequest, type FormValues } from "@/context/DialogContext";
 import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { write } from "@/lib/apiWrite";
-import { flowKindOf, type FinishOptions, type FinishOutcome, type FlowConfig, type FlowKind } from "@/lib/flowTypes";
+import { backMergeTarget, flowKindOf, type FinishOptions, type FinishOutcome, type FlowConfig, type FlowKind } from "@/lib/flowTypes";
 
 const KEYS: (keyof FlowConfig)[] = ["main", "develop", "feature", "release", "hotfix", "versionTag"];
 
@@ -74,16 +74,18 @@ async function start(ctx: CommandContext, kind: FlowKind, at?: StartPoint) {
   return ctx.runTask(`Starting ${kind}`, () => write.flowStart(ctx.root, kind, name, startAt), (branch) => `Started ${branch}.`);
 }
 
-function finishSteps(c: FlowConfig, branch: string, kind: FlowKind, v: FormValues): string {
+/** back: where the branch goes after main (develop, or the open release for a hotfix). */
+function finishSteps(c: FlowConfig, branch: string, kind: FlowKind, back: string, v: FormValues): string {
   const tag = `${c.versionTag}${flowKindOf(c, branch)?.name ?? ""}`;
   const tagged = textOf(v, "tagMessage").trim() ? `, tags ${c.main} as ${tag}` : "";
   const rebased = isOn(v, "rebase") ? `Replays ${branch} on ${c.develop}, then merges it` : `Merges ${branch}`;
-  const into = kind === "feature" ? `${rebased} into ${c.develop}` : `Merges ${branch} into ${c.main}${tagged}, merges it into ${c.develop}`;
+  const into = kind === "feature" ? `${rebased} into ${c.develop}` : `Merges ${branch} into ${c.main}${tagged}, merges it into ${back}`;
+  const later = back !== c.develop ? ` (${c.develop} gets the fix when ${back} finishes)` : "";
   const deleted = isOn(v, "deleteBranch") ? ` and deletes ${branch}` : "";
-  return `${into}, switches to ${c.develop}${deleted}. Push the branches${tagged ? " and the tag" : ""} to share them.`;
+  return `${into}${later}, switches to ${back}${deleted}. Push the branches${tagged ? " and the tag" : ""} to share them.`;
 }
 
-function finishRequest(c: FlowConfig, branch: string, kind: FlowKind): FormRequest {
+function finishRequest(c: FlowConfig, branch: string, kind: FlowKind, back: string): FormRequest {
   const check = (key: string, label: string) => ({ kind: "check", key, label }) as const;
   const name = flowKindOf(c, branch)?.name ?? "";
   const fields = kind === "feature"
@@ -92,7 +94,7 @@ function finishRequest(c: FlowConfig, branch: string, kind: FlowKind): FormReque
   return {
     title: `Finish ${branch}?`, confirmLabel: `Finish ${kind}`, fields,
     initial: { rebase: false, noFf: true, deleteBranch: true, tagMessage: kind === "release" ? `Release ${name}` : kind === "hotfix" ? `Hotfix ${name}` : "" },
-    note: (v) => finishSteps(c, branch, kind, v),
+    note: (v) => finishSteps(c, branch, kind, back, v),
   };
 }
 
@@ -103,7 +105,8 @@ async function finish(ctx: CommandContext, branch: string) {
   const c = ctx.repoValue.data.flow;
   const kind = c && flowKindOf(c, branch)?.kind;
   if (!c || !kind) return false;
-  const values = await ctx.form(finishRequest(c, branch, kind));
+  const local = ctx.repoValue.data.branches.filter((b) => !b.remote).map((b) => b.name);
+  const values = await ctx.form(finishRequest(c, branch, kind, backMergeTarget(c, kind, local)));
   if (!values) return false;
   const options: FinishOptions = { tagMessage: textOf(values, "tagMessage").trim(), deleteBranch: isOn(values, "deleteBranch"), noFf: kind !== "feature" || isOn(values, "noFf"), rebase: isOn(values, "rebase") };
   return ctx.runTask(`Finishing ${branch}`, () => write.flowFinish(ctx.root, branch, options), (o) => finishedText(branch, o));

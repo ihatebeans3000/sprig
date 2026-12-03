@@ -81,3 +81,15 @@ test("a commit counts as on a flow branch only if the branch it started from doe
   });
   expect(result).toEqual([["feature/x"], [], ["hotfix/1.0.1"], []]);
 });
+
+test("a hotfix goes back into the one open release branch, otherwise into develop", async ({ app }) => {
+  const result = await app.page.evaluate(async () => {
+    const modulePath = "/src/lib/flowTypes.ts";
+    const { backMergeTarget } = (await import(/* @vite-ignore */ modulePath)) as typeof import("../src/lib/flowTypes");
+    const flow = { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "" };
+    const one = ["main", "develop", "release/2.4", "release-notes", "hotfix/2.3.1"];
+    const two = [...one, "release/2.5"];
+    return [backMergeTarget(flow, "hotfix", one), backMergeTarget(flow, "release", one), backMergeTarget(flow, "hotfix", two)];
+  });
+  expect(result).toEqual(["release/2.4", "develop", "develop"]);
+});

@@ -32,3 +32,10 @@ export function flowKindOf(c: FlowConfig, branch: string): { kind: FlowKind; nam
   const hit = kinds.find(([, prefix]) => branch.startsWith(prefix) && branch.length > prefix.length);
   return hit ? { kind: hit[0], name: branch.slice(hit[1].length) } : null;
 }
+
+/** Where a finished branch goes after main: develop, except a hotfix while exactly one release branch is open goes into
+ *  that release (as git/flow.rs back_merge_target). */
+export function backMergeTarget(c: FlowConfig, kind: FlowKind, localBranches: string[]): string {
+  const releases = localBranches.filter((b) => flowKindOf(c, b)?.kind === "release");
+  return kind === "hotfix" && releases.length === 1 ? releases[0] : c.develop;
+}
