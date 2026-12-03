@@ -89,7 +89,8 @@
 /* Conflict screen: the file in the editor with VS Code style conflict tints (editorConflicts.ts) */
 .conflicts { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .conflicts .code-editor { flex: 1; min-height: 0; }
-.conflictbar { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-bottom: 1px solid var(--hair-strong); }
+/* Wraps when narrow, so the buttons (Save and mark resolved above all) never end up out of sight. */
+.conflictbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 40px; padding: 6px 12px; border-bottom: 1px solid var(--hair-strong); }
 .conflictbar__left { color: var(--st-conflict); font-size: 12px; font-weight: 500; }
 .conflictbar__left--done { color: var(--st-added); }
 .conflictbar__gap { flex: 1; }

@@ -1,7 +1,8 @@
 // Conflict screen: the conflicted file in the code editor, VS Code style (editorConflicts.ts): both sides tinted, and a
 // small bar above each conflict to accept one side or both. Anything can also be typed by hand, and ⌘Z undoes.
-// The top bar counts what is left (↑↓ jump between conflicts) and saves once none are left: the text is saved with the
-// file's line endings and staged. A backup is kept first and the toast offers Restore. Unsaved work survives
+// The top bar counts what is left (↑↓ jump between conflicts) and saves once none are left (the button, or ⌘S in the
+// editor): the text is saved with the file's line endings and staged, which is what marks it resolved for git; until
+// then it stays in Conflicts. A backup is kept first and the toast offers Restore. Unsaved work survives
 // switching to another file and back (kept per file until it changes on disk).
 import { Text } from "@codemirror/state";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import { useOperationCommands } from "@/hooks/useOperationCommands";
 import { useRestore } from "@/hooks/useRecover";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { api } from "@/lib/api";
+import { keyLabel } from "@/lib/shortcuts";
 import { write } from "@/lib/apiWrite";
 import { conflictEditing, findConflicts, goToConflict } from "@/lib/editorConflicts";
 import type { Backup } from "@/lib/recoverTypes";
@@ -59,14 +61,26 @@ function useConflictActions(path: string, file: FileContent, editor: React.RefOb
   return { save, startOver };
 }
 
-/** No readable markers: deleted on one side, binary, or markers already edited by hand. */
-function Fallback({ path }: { path: string }) {
+/** Text with no markers left: resolved by hand (here or in another editor), only not marked yet. */
+const isResolvedText = (f: FileContent | null | undefined): f is FileContent & { text: string } => !!f && f.isEditable && f.text !== null;
+
+/** Stages the file as it is on disk (saved as is, with a backup first), which marks it resolved. */
+function MarkResolved({ path, file }: { path: string; file: FileContent & { text: string } }) {
+  const { save } = useConflictActions(path, file, { current: null }, "");
+  return <button className="btn btn--small btn--primary" onClick={() => void save(file.text)}>Mark resolved</button>;
+}
+
+/** No readable markers: deleted on one side, binary, or markers already edited out (then it can be marked resolved as is). */
+function Fallback({ path, file }: { path: string; file: FileContent | null }) {
   const ops = useOperationCommands();
   const work = useWorkCommands();
+  const resolved = isResolvedText(file) ? file : null;
   return (
     <div className="empty-state conflict__fallback">
-      <p>This conflict can't be edited here: the file was deleted on one side, isn't text, or has no conflict markers.</p>
+      <p>{resolved ? "No conflict markers are left in this file. If it reads right, mark it resolved (it's staged as it is)."
+        : "This conflict can't be edited here: the file was deleted on one side or isn't text."}</p>
       <div className="conflict__buttons">
+        {resolved && <MarkResolved path={path} file={resolved} />}
         <button className="btn btn--small" onClick={() => void ops.resolve(path, "ours")}>Use our version</button>
         <button className="btn btn--small" onClick={() => void ops.resolve(path, "theirs")}>Use their version</button>
         <button className="btn btn--small" onClick={() => void work.openFile(path)}>Open in editor</button>
@@ -89,14 +103,14 @@ function ConflictBar({ path, left, onJump, onSides, onStartOver, onSave }: BarPr
     <div className="conflictbar">
       <span className="diff__path">{path}</span>
       <span className={left ? "conflictbar__left" : "conflictbar__left conflictbar__left--done"} title="Pick a side above each conflict, or edit by hand. ⌘Z undoes.">
-        {left ? `${left} ${left === 1 ? "conflict" : "conflicts"} left` : "No conflicts left"}
+        {left ? `${left} ${left === 1 ? "conflict" : "conflicts"} left` : "No conflicts left: save to mark it resolved"}
       </span>
       <button className="icon-btn" disabled={!left} onClick={() => onJump(-1)} title="Previous conflict" aria-label="Previous conflict">↑</button>
       <button className="icon-btn" disabled={!left} onClick={() => onJump(1)} title="Next conflict" aria-label="Next conflict">↓</button>
       <span className="conflictbar__gap" />
       <button className="btn btn--small" onClick={onSides} title="HEAD, result and the other side next to each other">Side by side</button>
       <button className="btn btn--small" onClick={onStartOver}>Start over</button>
-      <button className="btn btn--small btn--primary" disabled={left > 0} onClick={onSave}>Save and mark resolved</button>
+      <button className="btn btn--small btn--primary" disabled={left > 0} onClick={onSave} title={`Save the file and stage it, which marks it resolved (${keyLabel("stage_selected")})`}>Save and mark resolved</button>
     </div>
   );
 }
@@ -148,10 +162,17 @@ interface InlineProps {
   onSides: () => void;
 }
 
+/** ⌘S in the editor: saves and marks resolved once no conflicts are left, else says how many are. */
+function useSaveKey(left: number, d: ReturnType<typeof useDrafts>) {
+  const { notifyError } = useRepo();
+  return () => (left > 0 ? notifyError(`${left} ${left === 1 ? "conflict is" : "conflicts are"} left. Pick a side for each first.`, "Not resolved yet") : void d.save());
+}
+
 function InlineEditor({ path, file, draftKey, editor, d, onSides }: InlineProps) {
   const start = useMemo(() => drafts.get(draftKey) ?? file.text, [draftKey, file.text]);
   const [left, setLeft] = useState(() => findConflicts(Text.of(start.split("\n"))).length);
   const extensions = useMemo(() => conflictEditing(setLeft), []);
+  const onSaveKey = useSaveKey(left, d);
   const keep = useRef(d.keep);
   useLayoutEffect(() => { keep.current = d.keep; });
   // The handle is kept after the editor closes (its last text is still readable), so leaving can keep a draft.
@@ -160,7 +181,7 @@ function InlineEditor({ path, file, draftKey, editor, d, onSides }: InlineProps)
     <div className="conflicts">
       <ConflictBar path={path} left={left} onJump={(s) => editor.current?.withView((v) => goToConflict(v, s))}
         onSides={onSides} onStartOver={d.startOver} onSave={() => d.save()} />
-      <CodeEditor docKey={draftKey} path={path} text={start} isEditable extensions={extensions} onReady={(h) => { if (h) editor.current = h; }} />
+      <CodeEditor docKey={draftKey} path={path} text={start} isEditable extensions={extensions} onSave={onSaveKey} onReady={(h) => { if (h) editor.current = h; }} />
     </div>
   );
 }
@@ -168,5 +189,5 @@ function InlineEditor({ path, file, draftKey, editor, d, onSides }: InlineProps)
 export function ConflictView({ path }: { path: string }) {
   const file = useConflictFile(path);
   if (file === undefined) return <div className="empty-state">Reading the conflict…</div>;
-  return canEdit(file) ? <ConflictEditor path={path} file={file} /> : <Fallback path={path} />;
+  return canEdit(file) ? <ConflictEditor path={path} file={file} /> : <Fallback path={path} file={file} />;
 }
