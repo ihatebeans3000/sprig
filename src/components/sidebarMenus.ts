@@ -1,5 +1,4 @@
 // Actions when sidebar items (branches, tags, stashes) are clicked or right-clicked.
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useContextMenu, type MenuEntry } from "@/context/MenuContext";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -7,10 +6,11 @@ import { localName, useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useRemoteCommands } from "@/hooks/useRemoteCommands";
 import { useFlowCommands } from "@/hooks/flowFlows";
+import { useOpenWebPage } from "@/hooks/useOpenWebPage";
 import { flowKindOf, type FlowConfig } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
-import { newRequestPage } from "@/lib/launch";
+import { branchRequestPage } from "@/lib/launch";
 import { IS_MAC } from "@/lib/shortcuts";
 import type { Account, Branch, Remote, StashEntry, Tag, Worktree } from "@/lib/types";
 
@@ -48,17 +48,11 @@ export function useFilterHistory() {
   };
 }
 
-/**
- * Opens the host's page for a new merge request (GitLab) or pull request (GitHub) from the branch on the server: a remote
- * branch itself, a local one through its upstream. A local branch that isn't pushed yet gets the item turned off.
- */
+/** Opens the host's page for a new merge request (GitLab) or pull request (GitHub); turned off until the branch is pushed. */
 function requestItems(b: Branch, remotes: Remote[], accounts: Account[], open: (url: string) => void): MenuEntry[] {
-  const source = b.remote ? b.name : b.upstream;
-  const remote = source ? remotes.find((r) => source.startsWith(`${r.name}/`)) : remotes.find((r) => r.name === "origin") ?? remotes[0];
-  const page = remote ? newRequestPage(remote, source ? source.slice(remote.name.length + 1) : b.name, accounts) : null;
+  const page = branchRequestPage(b, remotes, accounts);
   if (!page) return [];
-  if (!source) return [{ label: `${page.label} (push it first)`, run: () => {}, disabled: true }];
-  return [{ label: page.label, run: () => open(page.url) }];
+  return [page.pushed ? { label: page.label, run: () => open(page.url) } : { label: `${page.label} (push it first)`, run: () => {}, disabled: true }];
 }
 
 function localOnlyItems(d: MenuDeps, b: Branch): MenuEntry[] {
@@ -105,9 +99,9 @@ function useMenuDeps(): MenuDeps {
   const cmds = useBranchCommands();
   const { copyText } = useCommitCommands();
   const show = useFilterHistory();
-  const { data, notifyError } = useRepo();
+  const { data } = useRepo();
   const remotes = useRemoteCommands();
-  const open = (url: string) => void openUrl(url).catch((e: unknown) => notifyError(String(e)));
+  const open = useOpenWebPage();
   return {
     cmds, remotes, remoteNames: data.remotes.map((r) => r.name), flow: useFlowCommands(), flowConfig: data.flow,
     copy: (t, w) => void copyText(t, w), show, current: data.status?.head.branch ?? null,

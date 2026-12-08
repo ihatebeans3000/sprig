@@ -1,6 +1,6 @@
 // Opening the repository elsewhere: developer apps installed here (see launch.rs) and the remote's web pages.
 import { detectProvider, hostUrlOf, parseRemoteUrl, type Provider } from "@/lib/provider";
-import type { Account, HeadState, Remote } from "@/lib/types";
+import type { Account, Branch, HeadState, Remote } from "@/lib/types";
 
 export interface Launcher {
   id: string;
@@ -50,4 +50,17 @@ export function newRequestPage(remote: Remote, branch: string, accounts: Account
   if (provider === "github") return { url: `${home}/pull/new/${asPath(branch)}`, label: "Create pull request" };
   if (provider !== "gitlab") return null;
   return { url: `${home}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`, label: "Create merge request" };
+}
+
+/**
+ * The new request page for a branch: a remote branch itself, a local one through its upstream. A local branch without one
+ * gets the page of the remote it would go to, with pushed false. null when the host has no such page.
+ */
+export function branchRequestPage(b: Branch, remotes: Remote[], accounts: Account[]) {
+  const source = b.remote ? b.name : b.upstream;
+  const remote = source ? remotes.find((r) => source.startsWith(`${r.name}/`)) : remotes.find((r) => r.name === "origin") ?? remotes[0];
+  if (!remote) return null;
+  const branch = source ? source.slice(remote.name.length + 1) : b.name;
+  const page = newRequestPage(remote, branch, accounts);
+  return page && { ...page, branch, pushed: source !== null };
 }

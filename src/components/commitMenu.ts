@@ -6,8 +6,11 @@ import { useScreenDialogs } from "@/context/ScreenDialogs";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useCommitFlowMenu } from "@/components/flowMenu";
+import { useOpenWebPage } from "@/hooks/useOpenWebPage";
 import { shortenOid } from "@/lib/format";
-import type { Commit } from "@/lib/types";
+import { branchRequestPage } from "@/lib/launch";
+import type { Commit, RefKind } from "@/lib/types";
+import type { RepoData } from "@/context/RepoContext";
 
 type CommitCommands = ReturnType<typeof useCommitCommands>;
 type BranchCommands = ReturnType<typeof useBranchCommands>;
@@ -23,19 +26,45 @@ function refItems(commits: CommitCommands, branches: BranchCommands, commit: Com
   ];
 }
 
+const BRANCH_KINDS = new Set<RefKind>(["head", "branch", "remote"]);
+
+/** "Create merge request for <branch>" for each pushed branch at the commit, once per branch on the server; more than two go in a submenu. */
+function requestItems(commit: Commit, data: RepoData, open: (url: string) => void): MenuEntry[] {
+  const pages = new Map<string, MenuEntry>();
+  for (const ref of commit.refs.filter((r) => BRANCH_KINDS.has(r.kind))) {
+    const branch = data.branches.find((b) => b.name === ref.name);
+    const page = branch ? branchRequestPage(branch, data.remotes, data.accounts) : null;
+    if (page?.pushed && !pages.has(page.url)) pages.set(page.url, { label: `${page.label} for ${page.branch}`, run: () => open(page.url) });
+  }
+  const items = [...pages.values()];
+  if (items.length === 0) return [];
+  return ["separator", ...(items.length <= 2 ? items : [{ label: "Create merge or pull request", items }])];
+}
+
+/** Browsing the commit's files, and the host pages for the branches on it. */
+function useCommitPages() {
+  const files = useFiles();
+  const { data, setView } = useRepo();
+  const open = useOpenWebPage();
+  return {
+    browse: (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files")),
+    requests: (commit: Commit) => requestItems(commit, data, open),
+  };
+}
+
 export function useCommitMenuItems() {
   const commits = useCommitCommands();
   const branches = useBranchCommands();
-  const files = useFiles();
-  const { data, setView } = useRepo();
+  const { data } = useRepo();
   const rebase = useScreenDialogs();
   const branch = data.status?.head.branch ?? "HEAD";
-  const browse = (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files"));
+  const pages = useCommitPages();
   const flowMenu = useCommitFlowMenu();
   /** loaded: the history shown, to tell which Git Flow branches the commit is on. */
   return (commit: Commit, loaded: Commit[] = []): MenuEntry[] => [
     ...refItems(commits, branches, commit),
-    { label: "Browse files at this commit", run: () => browse(commit) },
+    { label: "Browse files at this commit", run: () => pages.browse(commit) },
+    ...pages.requests(commit),
     ...applyItems(commits, branch, commit),
     flowMenu(commit, loaded),
     "separator",
