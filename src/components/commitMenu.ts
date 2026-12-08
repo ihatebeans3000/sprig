@@ -28,13 +28,18 @@ function refItems(commits: CommitCommands, branches: BranchCommands, commit: Com
 
 const BRANCH_KINDS = new Set<RefKind>(["head", "branch", "remote"]);
 
-/** "Create merge request for <branch>" for each pushed branch at the commit, once per branch on the server; more than two go in a submenu. */
+/**
+ * "Create merge request for <branch>" for each branch at the commit, once per branch on the server; one not pushed yet
+ * is turned off and says so. More than two go in a submenu.
+ */
 function requestItems(commit: Commit, data: RepoData, open: (url: string) => void): MenuEntry[] {
   const pages = new Map<string, MenuEntry>();
   for (const ref of commit.refs.filter((r) => BRANCH_KINDS.has(r.kind))) {
     const branch = data.branches.find((b) => b.name === ref.name);
-    const page = branch ? branchRequestPage(branch, data.remotes, data.accounts) : null;
-    if (page?.pushed && !pages.has(page.url)) pages.set(page.url, { label: `${page.label} for ${page.branch}`, run: () => open(page.url) });
+    const page = branch ? branchRequestPage(branch, data.branches, data.remotes, data.accounts) : null;
+    if (!page || pages.has(page.url)) continue;
+    const label = `${page.label} for ${page.branch}`;
+    pages.set(page.url, page.pushed ? { label, run: () => open(page.url) } : { label: `${label} (push it first)`, run: () => {}, disabled: true });
   }
   const items = [...pages.values()];
   if (items.length === 0) return [];

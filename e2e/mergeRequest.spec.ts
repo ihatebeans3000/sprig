@@ -39,3 +39,18 @@ test("a commit in the history offers a request for each pushed branch on it, onc
   await item(app, "Create merge request for main").click();
   await expect.poll(() => lastOpened(app)).toBe("https://git.example.co/mobile/apps/field-notes/-/merge_requests/new?merge_request%5Bsource_branch%5D=main");
 });
+
+test("a commit whose branch isn't pushed yet says so in the history too", async ({ app }) => {
+  await commitWith(app, "fix/duplicate-notifications").click({ button: "right" });
+  await expect(item(app, "Create pull request for fix/duplicate-notifications (push it first)")).toBeDisabled();
+});
+
+test("a branch pushed without tracking is found by its name on the remote", async ({ app }) => {
+  const branch = (name: string, remote: boolean) => ({ name, oid: "1".repeat(40), remote, current: false, upstream: null, track: null, committedAt: 0 });
+  await app.answer({ branches: { value: [branch("fix/duplicate-notifications", false), branch("origin/fix/duplicate-notifications", true)] } });
+  await app.refresh();
+  await folder(app, "fix").click();
+  await row(app, "fix/duplicate-notifications").click({ button: "right" });
+  await item(app, "Create pull request").click();
+  await expect.poll(() => lastOpened(app)).toBe("https://github.com/demo/field-notes/pull/new/fix/duplicate-notifications");
+});

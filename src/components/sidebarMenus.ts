@@ -12,7 +12,8 @@ import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
 import { branchRequestPage } from "@/lib/launch";
 import { IS_MAC } from "@/lib/shortcuts";
-import type { Account, Branch, Remote, StashEntry, Tag, Worktree } from "@/lib/types";
+import type { Branch, StashEntry, Tag, Worktree } from "@/lib/types";
+import type { RepoData } from "@/context/RepoContext";
 
 type BranchCommands = ReturnType<typeof useBranchCommands>;
 
@@ -49,8 +50,8 @@ export function useFilterHistory() {
 }
 
 /** Opens the host's page for a new merge request (GitLab) or pull request (GitHub); turned off until the branch is pushed. */
-function requestItems(b: Branch, remotes: Remote[], accounts: Account[], open: (url: string) => void): MenuEntry[] {
-  const page = branchRequestPage(b, remotes, accounts);
+function requestItems(b: Branch, data: RepoData, open: (url: string) => void): MenuEntry[] {
+  const page = branchRequestPage(b, data.branches, data.remotes, data.accounts);
   if (!page) return [];
   return [page.pushed ? { label: page.label, run: () => open(page.url) } : { label: `${page.label} (push it first)`, run: () => {}, disabled: true }];
 }
@@ -105,7 +106,7 @@ function useMenuDeps(): MenuDeps {
   return {
     cmds, remotes, remoteNames: data.remotes.map((r) => r.name), flow: useFlowCommands(), flowConfig: data.flow,
     copy: (t, w) => void copyText(t, w), show, current: data.status?.head.branch ?? null,
-    request: (b) => requestItems(b, data.remotes, data.accounts, open),
+    request: (b) => requestItems(b, data, open),
   };
 }
 

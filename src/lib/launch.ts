@@ -52,12 +52,19 @@ export function newRequestPage(remote: Remote, branch: string, accounts: Account
   return { url: `${home}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`, label: "Create merge request" };
 }
 
+/** Where a branch is on the server: a remote branch itself, a local one's upstream, else a remote branch of the same name (pushed without tracking). */
+function serverBranchOf(b: Branch, branches: Branch[], remotes: Remote[]): string | null {
+  if (b.remote) return b.name;
+  if (b.upstream) return b.upstream;
+  return remotes.map((r) => `${r.name}/${b.name}`).find((name) => branches.some((x) => x.remote && x.name === name)) ?? null;
+}
+
 /**
- * The new request page for a branch: a remote branch itself, a local one through its upstream. A local branch without one
- * gets the page of the remote it would go to, with pushed false. null when the host has no such page.
+ * The new request page for a branch on the server (see serverBranchOf). A local branch that isn't there gets the page of
+ * the remote it would go to, with pushed false. null when the host has no such page.
  */
-export function branchRequestPage(b: Branch, remotes: Remote[], accounts: Account[]) {
-  const source = b.remote ? b.name : b.upstream;
+export function branchRequestPage(b: Branch, branches: Branch[], remotes: Remote[], accounts: Account[]) {
+  const source = serverBranchOf(b, branches, remotes);
   const remote = source ? remotes.find((r) => source.startsWith(`${r.name}/`)) : remotes.find((r) => r.name === "origin") ?? remotes[0];
   if (!remote) return null;
   const branch = source ? source.slice(remote.name.length + 1) : b.name;
