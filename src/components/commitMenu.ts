@@ -6,11 +6,9 @@ import { useScreenDialogs } from "@/context/ScreenDialogs";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { useCommitCommands } from "@/hooks/useCommitCommands";
 import { useCommitFlowMenu } from "@/components/flowMenu";
-import { useOpenWebPage } from "@/hooks/useOpenWebPage";
+import { useBranchMenuItems } from "@/components/sidebarMenus";
 import { shortenOid } from "@/lib/format";
-import { branchRequestPage } from "@/lib/launch";
-import type { Commit, RefKind } from "@/lib/types";
-import type { RepoData } from "@/context/RepoContext";
+import type { Branch, Commit, RefKind } from "@/lib/types";
 
 type CommitCommands = ReturnType<typeof useCommitCommands>;
 type BranchCommands = ReturnType<typeof useBranchCommands>;
@@ -28,48 +26,34 @@ function refItems(commits: CommitCommands, branches: BranchCommands, commit: Com
 
 const BRANCH_KINDS = new Set<RefKind>(["head", "branch", "remote"]);
 
-/**
- * "Create merge request for <branch>" for each branch at the commit, once per branch on the server; one not pushed yet
- * is turned off and says so. More than two go in a submenu.
- */
-function requestItems(commit: Commit, data: RepoData, open: (url: string) => void): MenuEntry[] {
-  const pages = new Map<string, MenuEntry>();
-  for (const ref of commit.refs.filter((r) => BRANCH_KINDS.has(r.kind))) {
-    const branch = data.branches.find((b) => b.name === ref.name);
-    const page = branch ? branchRequestPage(branch, data.branches, data.remotes, data.accounts) : null;
-    if (!page || pages.has(page.url)) continue;
-    const label = `${page.label} for ${page.branch}`;
-    pages.set(page.url, page.pushed ? { label, run: () => open(page.url) } : { label: `${label} (push it first)`, run: () => {}, disabled: true });
-  }
-  const items = [...pages.values()];
-  if (items.length === 0) return [];
-  return ["separator", ...(items.length <= 2 ? items : [{ label: "Create merge or pull request", items }])];
+/** The branches at the commit, each a submenu with what can be done with it (the same as in the sidebar). */
+function branchSubmenus(commit: Commit, branches: Branch[], itemsFor: (b: Branch) => MenuEntry[]): MenuEntry[] {
+  const here = commit.refs.filter((r) => BRANCH_KINDS.has(r.kind)).map((r) => branches.find((b) => b.name === r.name));
+  const found = here.filter((b): b is Branch => b !== undefined);
+  return found.length ? [...found.map((b) => ({ label: b.name, items: itemsFor(b) })), "separator"] : [];
 }
 
-/** Browsing the commit's files, and the host pages for the branches on it. */
-function useCommitPages() {
+/** Opens the Files view at a commit. */
+function useBrowseAt() {
   const files = useFiles();
-  const { data, setView } = useRepo();
-  const open = useOpenWebPage();
-  return {
-    browse: (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files")),
-    requests: (commit: Commit) => requestItems(commit, data, open),
-  };
+  const { setView } = useRepo();
+  return (commit: Commit) => void files.browseAt(commit.oid).then((ok) => ok && setView("files"));
 }
 
+/** The commit's menu; loaded is the history shown, to tell which Git Flow branches the commit is on. */
 export function useCommitMenuItems() {
   const commits = useCommitCommands();
   const branches = useBranchCommands();
   const { data } = useRepo();
   const rebase = useScreenDialogs();
   const branch = data.status?.head.branch ?? "HEAD";
-  const pages = useCommitPages();
+  const browse = useBrowseAt();
+  const branchItemsFor = useBranchMenuItems();
   const flowMenu = useCommitFlowMenu();
-  /** loaded: the history shown, to tell which Git Flow branches the commit is on. */
   return (commit: Commit, loaded: Commit[] = []): MenuEntry[] => [
+    ...branchSubmenus(commit, data.branches, branchItemsFor),
     ...refItems(commits, branches, commit),
-    { label: "Browse files at this commit", run: () => pages.browse(commit) },
-    ...pages.requests(commit),
+    { label: "Browse files at this commit", run: () => browse(commit) },
     ...applyItems(commits, branch, commit),
     flowMenu(commit, loaded),
     "separator",

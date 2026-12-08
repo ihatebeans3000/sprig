@@ -42,14 +42,16 @@ export function remoteWebPage(remotes: Remote[], head: HeadState | undefined, ac
   return { url: branch ? home + branchPath(provider, branch) : home, label: `Open on ${PROVIDER_NAME[provider] ?? "the web"}` };
 }
 
+export type RequestKind = "merge request" | "pull request";
+
 /** The page that starts a pull request (GitHub) or merge request (GitLab) from `branch` on `remote`. null on other hosts. */
-export function newRequestPage(remote: Remote, branch: string, accounts: Account[]): { url: string; label: string } | null {
+export function newRequestPage(remote: Remote, branch: string, accounts: Account[]): { url: string; kind: RequestKind } | null {
   const home = homeOf(remote);
   const provider = detectProvider(hostUrlOf(remote), accounts);
   if (!home) return null;
-  if (provider === "github") return { url: `${home}/pull/new/${asPath(branch)}`, label: "Create pull request" };
+  if (provider === "github") return { url: `${home}/pull/new/${asPath(branch)}`, kind: "pull request" };
   if (provider !== "gitlab") return null;
-  return { url: `${home}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`, label: "Create merge request" };
+  return { url: `${home}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`, kind: "merge request" };
 }
 
 /** Where a branch is on the server: a remote branch itself, a local one's upstream, else a remote branch of the same name (pushed without tracking). */

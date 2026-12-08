@@ -82,13 +82,19 @@ async function runPush(ctx: CommandContext, options: PushOptions) {
   return force && ctx.runTask("Force pushing", () => write.pushWithOptions(ctx.root, { ...options, force: true }), (msg) => msg);
 }
 
-export async function pushWithOptions(ctx: CommandContext, branchName: string) {
+/** The push dialog for a branch; what was pushed and where, or null when it was called off or failed. */
+export async function sendWithOptions(ctx: CommandContext, branchName: string): Promise<PushOptions | null> {
   const remotes = ctx.repoValue.data.remotes.map((r) => r.name);
   if (remotes.length === 0) {
     ctx.repoValue.notifyError("This repository has no remote. Add one before pushing.", "Can't push");
-    return false;
+    return null;
   }
   const branches = ctx.repoValue.data.branches.filter((b) => !b.remote);
   const values = await ctx.form(pushRequestFor(branches, remotes, branchName));
-  return !!values && runPush(ctx, optionsOf(values));
+  const options = values ? optionsOf(values) : null;
+  return options && (await runPush(ctx, options)) ? options : null;
+}
+
+export async function pushWithOptions(ctx: CommandContext, branchName: string) {
+  return (await sendWithOptions(ctx, branchName)) !== null;
 }

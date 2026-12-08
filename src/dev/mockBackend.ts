@@ -158,12 +158,13 @@ const writeHandlers: Record<string, (args: Args) => unknown> = {
   fetch: () => "Already up to date.",
   pull: () => "Already up to date.",
   push: () => "Everything up-to-date",
+  push_branch: () => "Everything up-to-date",
 };
 
 const SILENT = ["stage", "unstage", "discard", "apply_hunk", "apply_lines", "resolve_conflict", "abort_operation", "continue_operation",
   "create_branch", "delete_branch", "rename_branch", "merge_branch", "create_tag",
   "delete_tag", "stash_save", "stash_drop", "cherry_pick", "revert_commit", "reset_to", "set_identity",
-  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "push_branch", "pull_from", "update_submodules", "add_submodule", "open_difftool", "open_with"];
+  "watch_repo", "unwatch_repo", "open_file", "reveal_file", "author_avatar", "add_remote", "edit_remote", "remove_remote", "cherry_pick_many", "revert_many", "delete_remote_tracking", "delete_all_remote_tracking", "delete_remote_branch", "prune_remote", "push_tag", "delete_remote_tag", "pull_from", "update_submodules", "add_submodule", "open_difftool", "open_with"];
 // Patches: a format-patch file of two commits, applied cleanly.
 /** window.__mockFlow = true: Git Flow is set up (main, develop, feature/, release/, hotfix/, tags v…). */
 const FLOW = { main: "main", develop: "develop", feature: "feature/", release: "release/", hotfix: "hotfix/", versionTag: "v" };

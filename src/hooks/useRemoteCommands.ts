@@ -1,6 +1,6 @@
 import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { canPullWithOptions, pullWithOptions } from "@/hooks/pullFlow";
-import { FORCE_PUSH_MESSAGE, isNonFastForward, pushWithOptions } from "@/hooks/pushFlow";
+import { FORCE_PUSH_MESSAGE, isNonFastForward, pushWithOptions, sendWithOptions } from "@/hooks/pushFlow";
 import { write } from "@/lib/apiWrite";
 import { fetchRequest, pruneRequest, pullRequest, pushRequest } from "@/lib/gitConfirm";
 import type { Remote } from "@/lib/types";
@@ -120,6 +120,7 @@ export function useRemoteCommands() {
   const ctx = useCommandContext();
   return {
     fetchAll: () => fetchAll(ctx), pull: () => pull(ctx), push: () => push(ctx), pullAsking: () => pullAsking(ctx), pushAsking: () => pushAsking(ctx), pushBranch: (branch: string) => pushWithOptions(ctx, branch), pushNow: () => pushNow(ctx),
+    sendBranch: (branch: string) => sendWithOptions(ctx, branch),
     addRemote: () => addRemote(ctx), editRemote: (r: Remote) => editRemote(ctx, r), removeRemote: (name: string) => removeRemote(ctx, name),
     deleteOnServer: (name: string) => deleteOnServer(ctx, name), deleteLocalCopy: (name: string) => deleteLocalCopy(ctx, name),
     clearLeftovers: (remote: string, count: number) => clearLeftovers(ctx, remote, count), prune: (remote: string) => prune(ctx, remote),

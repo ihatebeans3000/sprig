@@ -10,7 +10,8 @@ import { useOpenWebPage } from "@/hooks/useOpenWebPage";
 import { flowKindOf, type FlowConfig } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
-import { branchRequestPage } from "@/lib/launch";
+import type { PushOptions } from "@/lib/apiWrite";
+import { branchRequestPage, newRequestPage } from "@/lib/launch";
 import { IS_MAC } from "@/lib/shortcuts";
 import type { Branch, StashEntry, Tag, Worktree } from "@/lib/types";
 import type { RepoData } from "@/context/RepoContext";
@@ -26,7 +27,7 @@ interface MenuDeps {
   copy: (text: string, what: string) => void;
   show: (rev: string) => void;
   current: string | null;
-  /** "Create merge request" / "Create pull request" for the branch, when its host has them. */
+  /** "Create merge request" / "Create pull request" (or push first) for the branch, when its host has them. */
   request: (b: Branch) => MenuEntry[];
 }
 
@@ -49,11 +50,22 @@ export function useFilterHistory() {
   };
 }
 
-/** Opens the host's page for a new merge request (GitLab) or pull request (GitHub); turned off until the branch is pushed. */
-function requestItems(b: Branch, data: RepoData, open: (url: string) => void): MenuEntry[] {
+type SendBranch = (branch: string) => Promise<PushOptions | null>;
+
+/**
+ * Opens the host's page for a new merge request (GitLab) or pull request (GitHub). A branch not on the server yet gets
+ * "Push and create …": the push dialog, then the page for where it was pushed.
+ */
+function requestItems(b: Branch, data: RepoData, open: (url: string) => void, send: SendBranch): MenuEntry[] {
   const page = branchRequestPage(b, data.branches, data.remotes, data.accounts);
   if (!page) return [];
-  return [page.pushed ? { label: page.label, run: () => open(page.url) } : { label: `${page.label} (push it first)`, run: () => {}, disabled: true }];
+  if (page.pushed) return [{ label: `Create ${page.kind}`, run: () => open(page.url) }];
+  const afterPush = (sent: PushOptions | null) => {
+    const remote = sent && data.remotes.find((r) => r.name === sent.remote);
+    const next = sent && remote ? newRequestPage(remote, sent.target || sent.branch, data.accounts) : null;
+    if (next) open(next.url);
+  };
+  return [{ label: `Push and create ${page.kind}…`, run: () => void send(b.name).then(afterPush) }];
 }
 
 function localOnlyItems(d: MenuDeps, b: Branch): MenuEntry[] {
@@ -106,14 +118,20 @@ function useMenuDeps(): MenuDeps {
   return {
     cmds, remotes, remoteNames: data.remotes.map((r) => r.name), flow: useFlowCommands(), flowConfig: data.flow,
     copy: (t, w) => void copyText(t, w), show, current: data.status?.head.branch ?? null,
-    request: (b) => requestItems(b, data, open),
+    request: (b) => requestItems(b, data, open, remotes.sendBranch),
   };
+}
+
+/** What can be done with a branch, as its right-click menu in the sidebar has it (also a submenu in the history). */
+export function useBranchMenuItems() {
+  const deps = useMenuDeps();
+  return (branch: Branch) => branchItems(deps, branch);
 }
 
 export function useBranchMenu() {
   const { openMenu } = useContextMenu();
-  const deps = useMenuDeps();
-  return (e: React.MouseEvent, branch: Branch) => openMenu(e, branchItems(deps, branch));
+  const itemsFor = useBranchMenuItems();
+  return (e: React.MouseEvent, branch: Branch) => openMenu(e, itemsFor(branch));
 }
 
 export function useTagMenu() {
