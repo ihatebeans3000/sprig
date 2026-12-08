@@ -80,6 +80,10 @@ jobs:
         run: |
           ./node_modules/.bin/tsc --noEmit -p .
           cd src-tauri && cargo test
+      - name: Clear old bundles
+        # The build cache keeps src-tauri/target, and the installer bundler doesn't remove the previous version's file.
+        run: rm -rf src-tauri/target/release/bundle
+        shell: bash
       - name: Build
         env:
           SPRIG_RELEASE: "1"

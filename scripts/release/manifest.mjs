@@ -1,6 +1,7 @@
 // Writes latest.json, the file the updater reads, from the signed update files in a folder:
 //   node manifest.mjs <version> <notes file> <download base URL> <folder>
-// Each "<name>.sig" next to an update file becomes one platform. A platform whose build failed is simply left out.
+// Each "Sprig_<version>_<...>.sig" next to an update file becomes one platform; files of other versions are ignored.
+// A platform whose build failed is simply left out.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,7 +15,7 @@ const [version, notesFile, base, dir] = process.argv.slice(2);
 if (!dir) throw new Error("usage: manifest.mjs <version> <notes file> <download base URL> <folder>");
 
 const platforms = {};
-for (const sig of readdirSync(dir).filter((f) => f.endsWith(".sig"))) {
+for (const sig of readdirSync(dir).filter((f) => f.startsWith(`Sprig_${version}_`) && f.endsWith(".sig"))) {
   const file = sig.slice(0, -".sig".length);
   const platform = PLATFORMS.find(([pattern]) => pattern.test(file))?.[1];
   if (!platform) continue;
