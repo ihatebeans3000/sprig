@@ -9,6 +9,7 @@ import { useFlowCommands } from "@/hooks/flowFlows";
 import { useOpenWebPage } from "@/hooks/useOpenWebPage";
 import { flowKindOf, type FlowConfig } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
+import { useWorktreeCommands } from "@/hooks/worktreeFlow";
 import { appApi } from "@/lib/apiApp";
 import type { PushOptions } from "@/lib/apiWrite";
 import { branchRequestPage, newRequestPage } from "@/lib/launch";
@@ -159,12 +160,13 @@ export function useStashMenu() {
   ]);
 }
 
-/** Worktree right-click: open, Finder, editor, copy path. */
+/** Worktree right-click: open, Finder, editor, copy path, remove (not the main one, nor the one open here). */
 export function useWorktreeMenu() {
   const { openMenu } = useContextMenu();
   const { repo, openRepo, notifyError } = useRepo();
   const { settings } = useSettings();
   const { copyText } = useCommitCommands();
+  const worktrees = useWorktreeCommands();
   const editor = settings.editorCommand.trim();
   const report = (p: Promise<{ success: boolean; error?: string }>) => void p.then((r) => !r.success && r.error && notifyError(r.error));
   return (e: React.MouseEvent, w: Worktree) => openMenu(e, [
@@ -173,6 +175,8 @@ export function useWorktreeMenu() {
     { label: editor ? `Open in ${editor}` : "Open folder", run: () => report(appApi.openFile(w.path, "", editor)), disabled: w.isPrunable },
     "separator",
     { label: "Copy path", run: () => void copyText(w.path, "the path") },
+    "separator",
+    { label: "Remove worktree…", run: () => void worktrees.remove(w), danger: true, disabled: w.isMain || w.path === repo.root },
   ]);
 }
 

@@ -1,6 +1,6 @@
-//! Reads `git worktree list --porcelain` (the sidebar's Worktrees section).
+//! Reads `git worktree list --porcelain` (the sidebar's Worktrees section), and removes a linked working tree.
 
-use super::runner::{git, Access, GitResult};
+use super::runner::{git, Access, GitError, GitResult};
 use serde::Serialize;
 use std::path::Path;
 
@@ -51,4 +51,20 @@ pub fn parse(text: &str) -> Vec<Worktree> {
 pub fn list(repo: &Path) -> GitResult<Vec<Worktree>> {
     let out = git(repo, &["worktree", "list", "--porcelain"], Access::Read)?;
     Ok(parse(&out.text()))
+}
+
+/// Removes a linked working tree and its folder. Git refuses while it has uncommitted changes or new files unless
+/// `force` (they're lost), and refuses a locked one either way. A folder already gone is pruned from the list instead.
+pub fn remove(repo: &Path, path: &str, force: bool) -> GitResult<()> {
+    let tree = list(repo)?.into_iter().find(|w| w.path == path).ok_or_else(|| GitError::new(format!("{path} isn't a worktree of this repository.")))?;
+    if tree.is_main {
+        return Err(GitError::new("The main working tree can't be removed."));
+    }
+    if tree.is_prunable || !Path::new(path).exists() {
+        git(repo, &["worktree", "prune"], Access::Write)?;
+        return Ok(());
+    }
+    let args: &[&str] = if force { &["worktree", "remove", "--force", path] } else { &["worktree", "remove", path] };
+    git(repo, args, Access::Write)?;
+    Ok(())
 }

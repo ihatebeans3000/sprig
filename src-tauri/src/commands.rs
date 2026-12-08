@@ -167,6 +167,12 @@ pub async fn worktrees(repo: String) -> GitResult<Vec<git::worktrees::Worktree>>
     blocking(move || git::worktrees::list(Path::new(&repo))).await
 }
 
+/// Removes a linked working tree and its folder (force: even with uncommitted changes, which are lost).
+#[tauri::command]
+pub async fn remove_worktree(repo: String, path: String, force: bool) -> GitResult<()> {
+    blocking(move || git::worktrees::remove(Path::new(&repo), &path, force)).await
+}
+
 /// Project list for the search box. Recent repositories first, then those found in dev folders.
 #[tauri::command]
 pub async fn discover_repos<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Vec<String>> {

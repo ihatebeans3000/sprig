@@ -51,6 +51,8 @@ export const write = {
   createBranch: (repo: string, name: string, start: string | null, checkout: boolean) =>
     call<void>("create_branch", { repo, name, start, checkout }),
   deleteBranch: (repo: string, name: string, force: boolean) => call<void>("delete_branch", { repo, name, force }),
+  /** force: also when the folder has changes that aren't committed. A worktree whose folder is gone is pruned. */
+  removeWorktree: (repo: string, path: string, force: boolean) => call<void>("remove_worktree", { repo, path, force }),
   renameBranch: (repo: string, from: string, to: string) => call<void>("rename_branch", { repo, from, to }),
   mergeBranch: (repo: string, name: string, mode: MergeMode = "default") => call<void>("merge_branch", { repo, name, mode }),
   createTag: (repo: string, name: string, oid: string, message: string | null) => call<void>("create_tag", { repo, name, oid, message }),

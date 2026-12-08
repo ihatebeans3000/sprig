@@ -49,6 +49,8 @@ mod tests_lines;
 #[cfg(test)]
 mod tests_branch_start;
 #[cfg(test)]
+mod tests_worktree_remove;
+#[cfg(test)]
 mod tests_undo;
 #[cfg(test)]
 mod tests_rebase;

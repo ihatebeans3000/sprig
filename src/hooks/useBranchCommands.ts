@@ -2,9 +2,10 @@ import { useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { switchTo } from "@/hooks/stashFlows";
 import { mergeBranch } from "@/hooks/mergeFlow";
 import { createTag, deleteTag, pushTag } from "@/hooks/tagFlows";
+import { removeWorktree, worktreeOf } from "@/hooks/worktreeFlow";
 import { recoverApi } from "@/lib/apiRecover";
 import { write } from "@/lib/apiWrite";
-import type { Branch } from "@/lib/types";
+import type { Branch, Worktree } from "@/lib/types";
 
 /** origin/feature/x → feature/x */
 export function localName(branch: Branch): string {
@@ -32,24 +33,37 @@ async function renameBranch(ctx: CommandContext, branch: Branch) {
 }
 
 /** If git refuses with "not fully merged", warns that commits may be lost and asks once more whether to force delete (git branch -D). */
-async function forceDeleteBranch(ctx: CommandContext, branch: Branch) {
+async function forceDeleteBranch(ctx: CommandContext, branch: Branch, done: string) {
   const ok = await ctx.confirm({
     title: `${branch.name} has unmerged commits`, confirmLabel: "Force Delete", danger: true,
     message: `Its commits aren't in ${ctx.repoValue.data.status?.head.branch ?? "the current branch"} or its upstream. If you delete it, they are only recoverable from the reflog for a while.`,
   });
-  return ok && ctx.runTask("Deleting branch", () => write.deleteBranch(ctx.root, branch.name, true), () => `Deleted ${branch.name}.`);
+  return ok && ctx.runTask("Deleting branch", () => write.deleteBranch(ctx.root, branch.name, true), () => done);
+}
+
+/** null: cancelled. tree: the worktree to remove first (git won't delete a branch a worktree has checked out). */
+async function confirmDelete(ctx: CommandContext, branch: Branch): Promise<{ tree: Worktree | null } | null> {
+  const tree = worktreeOf(ctx, branch.name);
+  const ask = { title: `Delete ${branch.name}?`, confirmLabel: "Delete branch", danger: true };
+  if (!tree) return (await ctx.confirm({ ...ask, message: "Only the local branch is deleted." })) ? { tree: null } : null;
+  const checked = await ctx.choose({
+    ...ask, message: `It's checked out in the worktree at ${tree.path}, and git won't delete a branch a worktree has checked out.`,
+    choices: [{ label: "Also remove that worktree and its folder", initial: true }],
+  });
+  return checked && { tree: checked[0] ? tree : null };
 }
 
 async function deleteBranch(ctx: CommandContext, branch: Branch) {
-  const ok = await ctx.confirm({ title: `Delete ${branch.name}?`, message: "Only the local branch is deleted.", confirmLabel: "Delete branch", danger: true });
-  if (!ok) return false;
+  const answer = await confirmDelete(ctx, branch);
+  if (!answer || (answer.tree && !(await removeWorktree(ctx, answer.tree, "")))) return false;
+  const done = answer.tree ? `Deleted ${branch.name} and its worktree.` : `Deleted ${branch.name}.`;
   let isUnmerged = false;
-  const done = await ctx.runTask("Deleting branch", async () => {
+  const deleted = await ctx.runTask("Deleting branch", async () => {
     const res = await write.deleteBranch(ctx.root, branch.name, false);
     isUnmerged = !res.success && /not fully merged/i.test(res.error);
     return isUnmerged ? { success: true as const, data: undefined } : res;
-  }, () => (isUnmerged ? "" : `Deleted ${branch.name}.`));
-  return isUnmerged ? forceDeleteBranch(ctx, branch) : done;
+  }, () => (isUnmerged ? "" : done));
+  return isUnmerged ? forceDeleteBranch(ctx, branch, done) : deleted;
 }
 
 

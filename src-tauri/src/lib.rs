@@ -55,6 +55,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands::identity,
         commands::credential_helper,
         commands::worktrees,
+        commands::remove_worktree,
         commands::discover_repos,
         commands::email_hash,
         commands::author_avatar,
