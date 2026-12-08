@@ -117,10 +117,12 @@ function oldLinesElement(state: EditorState, open: OpenChange): HTMLElement {
 class PeekWidget extends WidgetType {
   constructor(readonly open: OpenChange, readonly act: PeekActions) { super(); }
 
+  /** Same change, same old text and same removed parts (typing in the change can move them). */
   eq(other: PeekWidget) {
     const [a, b] = [this.open, other.open];
+    const gone = (o: OpenChange) => JSON.stringify(oldLines(o).gone);
     return a.kind === b.kind && a.index === b.index && a.total === b.total && a.canRevert === b.canRevert
-      && a.chunk.fromA === b.chunk.fromA && a.chunk.toA === b.chunk.toA && a.base === b.base;
+      && a.chunk.fromA === b.chunk.fromA && a.chunk.toA === b.chunk.toA && a.base === b.base && gone(a) === gone(b);
   }
 
   toDOM(view: EditorView) {

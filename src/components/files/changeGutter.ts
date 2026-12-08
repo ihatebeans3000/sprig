@@ -139,7 +139,11 @@ const escapeKey = Prec.high(keymap.of([{ key: "Escape", run: (view) => {
 export function lineChanges(): Extension {
   return [
     changesField,
-    gutter({ class: "cm-changes-gutter", markers: (view) => view.state.field(changesField).marks, domEventHandlers: { mousedown: togglePeek } }),
+    gutter({
+      class: "cm-changes-gutter",
+      markers: (view) => view.state.field(changesField).marks,
+      domEventHandlers: { mousedown: (view, line, event) => (event as MouseEvent).button === 0 && togglePeek(view, line) },
+    }),
     EditorView.decorations.compute([changesField], (state: EditorState) => peekDecorations(state, openChange(state), ACTIONS)),
     escapeKey,
   ];

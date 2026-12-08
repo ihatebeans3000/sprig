@@ -85,3 +85,9 @@ test("a file the last commit doesn't have shows no bars", async ({ app }) => {
   await expect(app.page.locator(".cm-changes-gutter")).toHaveCount(1);
   await expect(app.page.locator(".cm-change")).toHaveCount(0);
 });
+
+test("right-clicking a bar doesn't open it", async ({ app }) => {
+  await openFile(app, "queue_store.dart");
+  await bar(app, "modified").click({ button: "right" });
+  await expect(peek(app)).toHaveCount(0);
+});

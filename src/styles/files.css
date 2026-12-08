@@ -70,8 +70,8 @@
 .cm-peek__btn:disabled { opacity: 0.35; cursor: default; }
 .cm-peek__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cm-peek__summary { min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 11.5px; }
-/* Left padding plus the border match a code line's 6px, so old and new text line up column for column */
-.cm-peek__old { margin: 0; padding: 4px 12px 6px 5px; overflow-x: auto; background: var(--del-bg); color: var(--text-2); font: inherit; white-space: pre; }
+/* Left padding plus the border match a code line's 6px, so old and new text line up column for column. A long removal scrolls */
+.cm-peek__old { max-height: 320px; margin: 0; padding: 4px 12px 6px 5px; overflow: auto; background: var(--del-bg); color: var(--text-2); font: inherit; white-space: pre; }
 .cm-peek__old--added { padding-left: 11px; background: none; color: var(--text-3); font-family: var(--ui); font-size: 12px; }
 .cm-peek__gone { border-radius: 2px; background: var(--del-gutter); }
 
