@@ -19,6 +19,17 @@ test("without git Sprig asks for it first and goes on once it is installed", asy
   await expect(setup).toHaveCount(0);
 });
 
+test("closing Apple's installer before git is there says so", async ({ app }) => {
+  await app.restart(() => { (window as unknown as { __mockNoGit: boolean }).__mockNoGit = true; });
+  await app.answer({ command_line_tools_installer_open: { value: true } });
+  const setup = app.page.locator(".gitmissing");
+  await setup.getByRole("button", { name: "Install Apple's Command Line Tools" }).click();
+  await expect.poll(async () => (await app.argsOf("command_line_tools_installer_open")).length, { timeout: 5_000 }).toBeGreaterThan(0);
+  await expect(setup).toContainText("Finish in Apple's installer window");
+  await app.answer({ command_line_tools_installer_open: { value: false } });
+  await expect(setup).toContainText("Apple's installer closed before git was installed.", { timeout: 5_000 });
+});
+
 test("without Apple's installer it links to the download page, and a path can be set instead", async ({ app }) => {
   await app.restart(() => { (window as unknown as { __mockNoGit: boolean }).__mockNoGit = true; });
   await app.answer({ git_info: { value: NO_INSTALLER } });

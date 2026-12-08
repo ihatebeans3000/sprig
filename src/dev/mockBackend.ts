@@ -129,6 +129,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   get_settings: () => demoSettings,
   git_info: () => (hasNoGit() ? NO_GIT : { source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, canInstallTools: false }),
   install_command_line_tools: () => null,
+  command_line_tools_installer_open: () => false,
   app_version: () => ({ version: "0.2.0", releaseBuild: true }),
   ready_update: () => null,
   check_update: () => ({ state: "upToDate" }),

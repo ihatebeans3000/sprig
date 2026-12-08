@@ -76,6 +76,18 @@ pub async fn install_command_line_tools() -> GitResult<()> {
     Err(GitError::new(if said.is_empty() { "The installer didn't open.".to_string() } else { said }))
 }
 
+/// Whether the installer that install_command_line_tools opened is still open (asking, or installing).
+#[tauri::command]
+pub async fn command_line_tools_installer_open() -> bool {
+    const INSTALLER: &str = "/CoreServices/Install Command Line Developer Tools.app/";
+    cfg!(target_os = "macos")
+        && std::process::Command::new("/usr/bin/pgrep")
+            .args(["-f", INSTALLER])
+            .stdin(std::process::Stdio::null())
+            .output()
+            .is_ok_and(|out| out.status.success())
+}
+
 #[tauri::command]
 pub async fn list_accounts<R: Runtime>(app: tauri::AppHandle<R>) -> GitResult<Vec<Account>> {
     Ok(settings::load_accounts(&config_dir(&app)?))

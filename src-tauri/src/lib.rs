@@ -134,6 +134,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_app::save_settings,
         commands_app::git_info,
         commands_app::install_command_line_tools,
+        commands_app::command_line_tools_installer_open,
         commands_app::list_accounts,
         commands_app::add_account,
         commands_github::github_sign_in_ready,

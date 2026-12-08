@@ -15,6 +15,8 @@ export const appApi = {
   fetchGitInfo: () => call<GitInfo>("git_info"),
   /** Opens Apple's installer for the Command Line Tools (macOS). */
   installCommandLineTools: () => call<null>("install_command_line_tools"),
+  /** Whether Apple's installer is still open (asking, or installing). */
+  installerOpen: () => call<boolean>("command_line_tools_installer_open"),
   fetchAccounts: () => call<Account[]>("list_accounts"),
   addAccount: (account: Account, token: string) => call<Account[]>("add_account", { account, token }),
   verifyAccount: (account: Account, token: string) => call<Profile>("verify_account", { account, token }),
