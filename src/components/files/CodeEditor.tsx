@@ -10,6 +10,7 @@ import {
   drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection,
 } from "@codemirror/view";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lineChanges, setChangeBase } from "@/components/files/changeGutter";
 import { useSettings } from "@/context/SettingsContext";
 import { useCommandLayer } from "@/context/ShortcutContext";
 import { definitionClicks } from "@/lib/editorDefinition";
@@ -54,6 +55,11 @@ interface CodeEditorProps {
   onClearHighlight?: () => void;
   /** false: no line numbers or fold gutter (the merge view's side panes, whose rows aren't the file's lines). */
   gutters?: boolean;
+  /**
+   * The file as of the last commit: marks the lines changed since (a bar beside them; clicking it shows the old lines).
+   * null: nothing to compare with yet. Leave it out for no change bars at all (decided at creation).
+   */
+  changesBase?: string | null;
 }
 
 export interface JumpTarget {
@@ -134,7 +140,8 @@ function clearTermOnEscape(latest: React.RefObject<CodeEditorProps>): Extension 
 function creationExtensions(props: CodeEditorProps, latest: React.RefObject<CodeEditorProps>, mark: { saved: Text | null }, slots: Extension): Extension {
   const onUpdate = EditorView.updateListener.of((u) => { if (u.docChanged && mark.saved) latest.current.onDirtyChange?.(!u.state.doc.eq(mark.saved)); });
   const nav = props.onDefinition ? definitionClicks((name, line) => latest.current.onDefinition?.(name, line)) : [];
-  return [baseExtensions(props.isEditable, props.gutters !== false), indentUnit.of(indentOf(props.text)), slots, onUpdate, nav, clearTermOnEscape(latest), props.extensions ?? []];
+  const changes = props.changesBase !== undefined ? lineChanges() : [];
+  return [baseExtensions(props.isEditable, props.gutters !== false), changes, indentUnit.of(indentOf(props.text)), slots, onUpdate, nav, clearTermOnEscape(latest), props.extensions ?? []];
 }
 
 function useEditorView(host: React.RefObject<HTMLDivElement | null>, props: CodeEditorProps, slots: Extension) {
@@ -163,6 +170,23 @@ function useTermExtension(term: TermHighlight | null | undefined): Extension {
   return useMemo(() => termHighlight(term), [key]);
 }
 
+/** Goes to jumpTo when it changes (or the editor is rebuilt), then reports it done. */
+function useJump(view: React.RefObject<EditorView | null>, props: CodeEditorProps) {
+  useEffect(() => {
+    const jump = props.jumpTo;
+    if (!jump || !view.current) return;
+    jumpToLine(view.current, jump, props.focusOnJump !== false);
+    props.onJumped?.(jump.seq);
+  }, [props.jumpTo?.seq, props.docKey, view]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Hands the last commit's text to the change bars (again after the editor is rebuilt for another file or reload). */
+function useChangesBase(view: React.RefObject<EditorView | null>, base: string | null | undefined, docKey: string) {
+  useEffect(() => {
+    if (base !== undefined) view.current?.dispatch({ effects: setChangeBase.of(base) });
+  }, [base, docKey, view]);
+}
+
 export function CodeEditor(props: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const look = useLook();
@@ -170,13 +194,9 @@ export function CodeEditor(props: CodeEditorProps) {
   const slot = useRef({ look: new Compartment(), term: new Compartment() });
   const view = useEditorView(host, props, [slot.current.look.of(look), slot.current.term.of(term)]);
   useEffect(() => { view.current?.dispatch({ effects: [slot.current.look.reconfigure(look), slot.current.term.reconfigure(term)] }); }, [look, term, view]);
+  useChangesBase(view, props.changesBase, props.docKey);
   const [isFocused, setFocused] = useState(false);
-  useEffect(() => {
-    const jump = props.jumpTo;
-    if (!jump || !view.current) return;
-    jumpToLine(view.current, jump, props.focusOnJump !== false);
-    props.onJumped?.(jump.seq);
-  }, [props.jumpTo?.seq, props.docKey, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useJump(view, props);
   useCommandLayer({ stage_selected: () => props.onSave?.() }, isFocused && props.isEditable && !!props.onSave);
   return (
     <div className="code-editor" ref={host} onFocus={() => setFocused(true)}

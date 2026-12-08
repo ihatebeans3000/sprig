@@ -18,6 +18,7 @@ import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
 import { useFileContent } from "@/hooks/useFileContent";
 import { useGoToDefinition } from "@/hooks/useGoToDefinition";
+import { useHeadVersion } from "@/hooks/useHeadVersion";
 import { useSaveFile } from "@/hooks/useSaveFile";
 import { api } from "@/lib/api";
 import { IS_TAURI, keyLabel } from "@/lib/shortcuts";
@@ -127,9 +128,10 @@ interface ContentBodyProps {
 function ContentBody({ file, docKey, editor, onDirty, onSave }: ContentBodyProps) {
   const { jump, consumeJump, term, clearTerm } = useFiles();
   const def = useGoToDefinition(file.shown?.path ?? "", file.shown?.rev ?? null);
+  const head = useHeadVersion(file.shown);
   if (file.error) return <p className="diff__notice">{file.error}</p>;
   if (!file.shown) return file.isLoading ? <p className="diff__notice">Reading…</p> : null;
-  const { content, path, rev } = file.shown;
+  const { content, path, rev, label } = file.shown;
   if (content.text === null && isImagePath(path) && (content.reason === "binary" || content.reason === "too-large")) return <ImagePane path={path} rev={rev} />;
   if (content.text === null) return <UnreadableFile path={path} content={content} />;
   return (
@@ -138,7 +140,7 @@ function ContentBody({ file, docKey, editor, onDirty, onSave }: ContentBodyProps
       {def.looking && <span className="filepane__finding" role="status">Finding the definition of {def.looking}…</span>}
       <CodeEditor docKey={docKey} path={path} text={content.text} isEditable={content.isEditable && !rev} onDefinition={(name, line) => void def.go(name, line)}
         onDirtyChange={onDirty} onReady={(h) => { editor.current = h; }} onSave={onSave} jumpTo={jump?.path === path ? jump : null} onJumped={consumeJump}
-        highlight={term?.path === path ? term : null} onClearHighlight={clearTerm} />
+        highlight={term?.path === path ? term : null} onClearHighlight={clearTerm} changesBase={rev || label ? undefined : head} />
       {def.choice && <DefinitionPicker choice={def.choice} onOpen={(d) => def.open(def.choice?.name ?? "", d)} onClose={def.close} />}
     </>
   );

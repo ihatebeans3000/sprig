@@ -2,7 +2,8 @@
 export type IconName =
   | "chevron" | "folder" | "branch" | "tag" | "stash" | "fetch" | "pull" | "push" | "plus"
   | "search" | "settings" | "close" | "list" | "tree" | "open" | "check" | "changes" | "history"
-  | "command" | "file" | "commit" | "user" | "key" | "theme" | "worktree" | "copy" | "eye" | "eyeOff" | "top" | "sidebar" | "alert" | "repo" | "flow" | "more";
+  | "command" | "file" | "commit" | "user" | "key" | "theme" | "worktree" | "copy" | "eye" | "eyeOff" | "top" | "sidebar" | "alert" | "repo" | "flow" | "more"
+  | "arrowUp" | "arrowDown" | "undo";
 
 const PATHS: Record<IconName, string> = {
   chevron: "M9 6l6 6-6 6",
@@ -38,6 +39,9 @@ const PATHS: Record<IconName, string> = {
   top: "M6 4h12M12 20V9M7 13l5-5 5 5",
   sidebar: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 4v16",
   eyeOff: "M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.8 9.8 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  arrowUp: "M12 19V5M6 11l6-6 6 6",
+  arrowDown: "M12 5v14M6 13l6 6 6-6",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
   theme: "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.4-4-7.8-9-7.8z",
 };
 
@@ -62,4 +66,18 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
       {CIRCLES[name]?.map(([cx, cy, r]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} />)}
     </svg>
   );
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** The same icon as a DOM element, for editor widgets drawn outside React. */
+export function iconElement(name: IconName, size = 16): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  const attrs = { class: `icon icon--${name}`, width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+    "stroke-width": 1.6, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" };
+  Object.entries(attrs).forEach(([k, v]) => svg.setAttribute(k, String(v)));
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", PATHS[name]);
+  svg.append(path);
+  return svg;
 }

@@ -36,8 +36,23 @@ let version = 0;
 
 const hashOf = (text: string) => `h${text.length}-${[...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)}`;
 
+/** Before any save in this session. */
+const startTextOf = (path: string) => (path.endsWith(".md") ? "# Field notes\n\nOffline-first notes app.\n" : path.endsWith(".yaml") ? "name: field_notes\nversion: 1.4.0\n" : SAMPLE_DART);
+
+/** queue_store.dart (modified in the demo status) as committed: no doc comment yet, 3 retries, and a _notify() call since removed. */
+const COMMITTED: Record<string, string> = {
+  "lib/sync/queue_store.dart": SAMPLE_DART.replace(/\/\/\/ Keeps only one job.*\n/, "").replace("maxRetries = 5", "maxRetries = 3")
+    .replace("    await _db.insert('jobs', job.toMap());\n", "    await _db.insert('jobs', job.toMap());\n    _notify();\n"),
+};
+
+/** The file at a commit, as git show would give it (an untracked file isn't in any commit). */
+function committedTextOf(path: string, rev: string): string {
+  if (!demoTracked.includes(path)) throw new Error(`fatal: path '${path}' exists on disk, but not in '${rev}'`);
+  return COMMITTED[path] ?? startTextOf(path);
+}
+
 function textOf(path: string): string {
-  if (!texts.has(path)) texts.set(path, path.endsWith(".md") ? "# Field notes\n\nOffline-first notes app.\n" : path.endsWith(".yaml") ? "name: field_notes\nversion: 1.4.0\n" : SAMPLE_DART);
+  if (!texts.has(path)) texts.set(path, startTextOf(path));
   const changed = (window as unknown as { __mockDiskChange?: string }).__mockDiskChange;
   if (changed === path) {
     (window as unknown as { __mockDiskChange?: string }).__mockDiskChange = undefined;
@@ -48,7 +63,7 @@ function textOf(path: string): string {
 
 function contentOf(path: string, rev: unknown): FileContent {
   if (path.endsWith(".plist")) return { text: null, reason: "binary", size: 2048, hash: "bin", lineEnding: "none", bom: false, isEditable: false, linkTarget: null };
-  const text = rev ? SAMPLE_DART : textOf(path);
+  const text = rev ? committedTextOf(path, String(rev)) : textOf(path);
   return { text, reason: null, size: text.length, hash: hashOf(text), lineEnding: "lf", bom: false, isEditable: !rev, linkTarget: null };
 }
 

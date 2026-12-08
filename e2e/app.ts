@@ -91,9 +91,13 @@ export class App {
     await this.page.waitForFunction(() => [...document.querySelectorAll(".cm-line span")].some((s) => s.className.startsWith("ͼ")));
   }
 
-  /** Mouse parked off the content (no hover highlight left from the last click), fonts loaded. */
+  /**
+   * Mouse parked off the content (no hover highlight left from the last click), fonts loaded. CodeMirror draws its own
+   * blinking cursor, which the caret: "hide" setting doesn't reach, so it's hidden here.
+   */
   async shot(name: string) {
     await this.page.mouse.move(1, 1);
+    await this.page.addStyleTag({ content: ".cm-cursorLayer { visibility: hidden !important; }" });
     await expectFontsLoaded(this.page);
     await this.page.waitForFunction(() => [...document.images].every((i) => i.complete));
     await expect(this.page).toHaveScreenshot(`${name}.png`);

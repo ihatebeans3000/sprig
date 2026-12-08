@@ -52,6 +52,29 @@
 .cm-blame__when { flex: none; font-variant-numeric: tabular-nums; }
 .filehist__list { position: relative; }
 
+/* Lines changed since the last commit: a bar beside each (a notch where lines were removed); the old lines open under a change */
+.cm-changes-gutter { width: 8px; }
+.cm-changes-gutter .cm-gutterElement { position: relative; cursor: pointer; }
+.cm-change { position: absolute; top: 1px; bottom: 1px; left: 2px; width: 3px; border-radius: 2px; transition: width 80ms; }
+.cm-change--added { background: var(--st-added); }
+.cm-change--modified { background: var(--st-modified); }
+.cm-change--removed { top: -3px; bottom: auto; left: 1px; width: 0; height: 0; border: 3px solid transparent; border-left: 6px solid var(--st-deleted); border-radius: 0; }
+.cm-changes-gutter .cm-gutterElement:hover .cm-change:not(.cm-change--removed) { width: 5px; }
+.cm-changeLine--added { background: var(--add-bg); }
+.cm-changeLine--modified { background: color-mix(in srgb, var(--st-modified) 10%, transparent); }
+.cm-changeText { background: var(--add-gutter); border-radius: 2px; }
+.cm-peek { max-width: 960px; margin: 2px 12px 6px 0; border: 1px solid var(--hair-strong); border-radius: 8px; background: var(--bg-panel); overflow: hidden; cursor: default; }
+.cm-peek__bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 4px; border-bottom: 1px solid var(--hair); font-family: var(--ui); }
+.cm-peek__btn { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
+.cm-peek__btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+.cm-peek__btn:disabled { opacity: 0.35; cursor: default; }
+.cm-peek__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cm-peek__summary { min-width: 0; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 11.5px; }
+/* Left padding plus the border match a code line's 6px, so old and new text line up column for column */
+.cm-peek__old { margin: 0; padding: 4px 12px 6px 5px; overflow-x: auto; background: var(--del-bg); color: var(--text-2); font: inherit; white-space: pre; }
+.cm-peek__old--added { padding-left: 11px; background: none; color: var(--text-3); font-family: var(--ui); font-size: 12px; }
+.cm-peek__gone { border-radius: 2px; background: var(--del-gutter); }
+
 /* Search results (sidebar): file names / file contents */
 .file-search__head { display: flex; justify-content: space-between; padding: 10px 12px 4px 16px; color: var(--text-3); font-size: 11px; font-weight: 600; }
 .file-search__head span { font-weight: 400; font-variant-numeric: tabular-nums; }
