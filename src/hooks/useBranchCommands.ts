@@ -63,7 +63,11 @@ async function deleteBranch(ctx: CommandContext, branch: Branch) {
     isUnmerged = !res.success && /not fully merged/i.test(res.error);
     return isUnmerged ? { success: true as const, data: undefined } : res;
   }, () => (isUnmerged ? "" : done));
-  return isUnmerged ? forceDeleteBranch(ctx, branch, done) : deleted;
+  if (!isUnmerged) return deleted;
+  const forced = await forceDeleteBranch(ctx, branch, done);
+  // The worktree is already gone even if the branch stays: say so.
+  if (!forced && answer.tree) ctx.repoValue.notifyDone(`Removed the worktree at ${answer.tree.path}. ${branch.name} is kept.`);
+  return forced;
 }
 
 

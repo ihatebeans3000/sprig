@@ -47,6 +47,16 @@ test("a worktree with uncommitted changes is removed only after asking again", a
   await expect.poll(() => commandsOf(app, ["delete_branch"])).toEqual(["delete_branch"]);
 });
 
+test("keeping an unmerged branch after its worktree went says the worktree is gone", async ({ app }) => {
+  await app.answer({ delete_branch: { error: "error: the branch 'feature/search-filter' is not fully merged." } });
+  await deleteSearchFilter(app);
+  await app.dialogButton("Delete branch");
+  await expect(app.page.locator(".dialog__title")).toHaveText("feature/search-filter has unmerged commits");
+  await app.dialogButton("Cancel");
+  await expect(app.page.locator(".toast")).toContainText(`Removed the worktree at ${TREE}. feature/search-filter is kept.`);
+  expect(await commandsOf(app, WRITES)).toEqual(WRITES);
+});
+
 test("a worktree's menu removes it, and keeps its branch", async ({ app }) => {
   await row(app, TREE).click({ button: "right" });
   await item(app, "Remove worktree…").click();
