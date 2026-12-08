@@ -1,5 +1,5 @@
 // The old lines of one change, opened under it from its bar (changeGutter.ts). Previous / next change, revert and close
-// sit on the left (a wide file can't push them out of sight), then the last commit's lines with the removed text marked.
+// sit on the left (a wide file can't push them out of sight), then the compared commit's lines, removed text marked.
 // While open, the change's lines are tinted.
 import { highlightingFor, language } from "@codemirror/language";
 import type { Chunk } from "@codemirror/merge";
@@ -15,6 +15,8 @@ export interface OpenChange {
   chunk: Chunk;
   kind: LineChangeKind;
   base: Text;
+  /** How to name the compared commit: "the last commit", "origin/develop". */
+  since: string;
   /** Its place among the file's changes (0-based) and how many there are. */
   index: number;
   total: number;
@@ -27,11 +29,7 @@ export interface PeekActions {
   close: (view: EditorView) => void;
 }
 
-const SUMMARY: Record<LineChangeKind, string> = {
-  added: "Added since the last commit",
-  modified: "Changed since the last commit",
-  removed: "Removed since the last commit",
-};
+const SUMMARY: Record<LineChangeKind, string> = { added: "Added", modified: "Changed", removed: "Removed" };
 
 /** The old text and the parts of it that are gone, as [from, to] within that text. */
 function oldLines(open: OpenChange): { text: string; gone: [number, number][] } {
@@ -59,11 +57,11 @@ function toolbar(view: EditorView, open: OpenChange, act: PeekActions): HTMLElem
   bar.className = "cm-peek__bar";
   const summary = document.createElement("span");
   summary.className = "cm-peek__summary";
-  summary.textContent = `${SUMMARY[open.kind]} · ${open.index + 1} of ${open.total}`;
+  summary.textContent = `${SUMMARY[open.kind]} since ${open.since} · ${open.index + 1} of ${open.total}`;
   bar.append(
     button("arrowUp", "Previous change", open.index > 0, () => act.move(view, -1)),
     button("arrowDown", "Next change", open.index < open.total - 1, () => act.move(view, 1)),
-    ...(open.canRevert ? [button("undo", "Revert to the last commit's lines", true, () => act.revert(view))] : []),
+    ...(open.canRevert ? [button("undo", `Revert to the lines in ${open.since}`, true, () => act.revert(view))] : []),
     button("close", "Close (Esc)", true, () => act.close(view)),
     summary,
   );
@@ -95,12 +93,12 @@ function pieces(text: string, syntax: Run[], gone: [number, number][]): { text: 
   });
 }
 
-/** The last commit's lines in the file's colors, removed parts marked. Added lines have none, so a note says so. */
+/** The compared commit's lines in the file's colors, removed parts marked. Added lines have none, so a note says so. */
 function oldLinesElement(state: EditorState, open: OpenChange): HTMLElement {
   const pre = document.createElement("pre");
   pre.className = `cm-peek__old cm-peek__old--${open.kind}`;
   if (open.kind === "added") {
-    pre.textContent = "Not in the last commit.";
+    pre.textContent = "These lines are new.";
     return pre;
   }
   const { text, gone } = oldLines(open);
@@ -121,7 +119,7 @@ class PeekWidget extends WidgetType {
   eq(other: PeekWidget) {
     const [a, b] = [this.open, other.open];
     const gone = (o: OpenChange) => JSON.stringify(oldLines(o).gone);
-    return a.kind === b.kind && a.index === b.index && a.total === b.total && a.canRevert === b.canRevert
+    return a.kind === b.kind && a.index === b.index && a.total === b.total && a.canRevert === b.canRevert && a.since === b.since
       && a.chunk.fromA === b.chunk.fromA && a.chunk.toA === b.chunk.toA && a.base === b.base && gone(a) === gone(b);
   }
 

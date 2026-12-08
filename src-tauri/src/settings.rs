@@ -77,6 +77,10 @@ pub struct Settings {
     pub clone_folder: String,
     /// Height (px) of the info strip above commit details. 0 fits the content (up to 260px).
     pub detail_info_height: u32,
+    /// What the Files view marks changes against: "commit" (the last commit) or "branch" (where the branch started).
+    pub files_compare: String,
+    /// Repository path → the branch picked to compare with (none: found from Git Flow or the remote's default branch).
+    pub compare_bases: BTreeMap<String, String>,
 }
 
 impl Default for Settings {
@@ -122,6 +126,8 @@ impl Default for Settings {
             sidebar_collapsed: false,
             clone_folder: String::new(),
             detail_info_height: 0,
+            files_compare: "commit".into(),
+            compare_bases: BTreeMap::new(),
         }
     }
 }

@@ -1,5 +1,5 @@
-// Lines changed since the last commit, in the Files editor: a thin bar beside each changed line (green added, blue
-// changed, a red notch where lines were removed). Clicking a bar opens the old lines under the change (changePeek.ts),
+// Lines changed since a commit (the last one, or where the branch started), in the Files editor: a thin bar beside
+// each changed line (green added, amber changed, a red notch where lines were removed). Clicking a bar opens the old lines under the change (changePeek.ts),
 // with previous / next change and revert. The comparison follows typing; revert is an ordinary edit (undo and ⌘S work).
 import { Chunk, type DiffConfig } from "@codemirror/merge";
 import { Prec, RangeSetBuilder, StateEffect, StateField, Text, type EditorState, type Extension, type RangeSet, type Transaction } from "@codemirror/state";
@@ -9,13 +9,14 @@ import { peekDecorations, type LineChangeKind, type OpenChange, type PeekActions
 /** Gives up on a detailed comparison of very different files instead of freezing the editor. */
 const DIFF: DiffConfig = { scanLimit: 2000, timeout: 200 };
 
-/** The last commit's text to compare with. null: no marks. */
-export const setChangeBase = StateEffect.define<string | null>();
+/** The text to compare with and how to name it ("the last commit", "origin/develop"). null: no marks. */
+export const setChangeBase = StateEffect.define<{ text: string; since: string } | null>();
 /** Opens the old lines of the change at this position (null closes them). */
 const showPeek = StateEffect.define<number | null>();
 
 export interface LineChanges {
   base: Text | null;
+  since: string;
   chunks: readonly Chunk[];
   /** Anchor of the change whose old lines are open, or null. */
   peek: number | null;
@@ -42,7 +43,7 @@ class ChangeMarker extends GutterMarker {
   toDOM() {
     const el = document.createElement("div");
     el.className = `cm-change cm-change--${this.kind}`;
-    el.title = `${this.kind === "added" ? "Added" : this.kind === "removed" ? "Lines removed" : "Changed"} since the last commit. Click to see the old lines.`;
+    el.title = `${this.kind === "added" ? "Added" : this.kind === "removed" ? "Lines removed" : "Changed"}. Click to see what was there before.`;
     return el;
   }
 }
@@ -62,27 +63,30 @@ function marksOf(chunks: readonly Chunk[], doc: Text): RangeSet<GutterMarker> {
 }
 
 /** The comparison after a transaction: a new base compares again, an edit updates only around what changed. */
-function compared(value: LineChanges, tr: Transaction): { base: Text | null; chunks: readonly Chunk[]; isNewBase: boolean } {
-  const next = tr.effects.reduce<string | null | undefined>((got, e) => (e.is(setChangeBase) ? e.value : got), undefined);
+type Compared = { base: Text | null; since: string; chunks: readonly Chunk[]; isNewBase: boolean };
+
+function compared(value: LineChanges, tr: Transaction): Compared {
+  type Next = { text: string; since: string } | null | undefined;
+  const next = tr.effects.reduce<Next>((got, e) => (e.is(setChangeBase) ? e.value : got), undefined);
   if (next !== undefined) {
-    const base = next === null ? null : Text.of(next.split("\n"));
-    return { base, chunks: base ? Chunk.build(base, tr.state.doc, DIFF) : [], isNewBase: true };
+    const base = next === null ? null : Text.of(next.text.split("\n"));
+    return { base, since: next?.since ?? value.since, chunks: base ? Chunk.build(base, tr.state.doc, DIFF) : [], isNewBase: true };
   }
   const chunks = tr.docChanged && value.base ? Chunk.updateB(value.chunks, value.base, tr.state.doc, tr.changes, DIFF) : value.chunks;
-  return { base: value.base, chunks, isNewBase: false };
+  return { base: value.base, since: value.since, chunks, isNewBase: false };
 }
 
 function update(value: LineChanges, tr: Transaction): LineChanges {
-  const { base, chunks, isNewBase } = compared(value, tr);
+  const { base, since, chunks, isNewBase } = compared(value, tr);
   let peek = isNewBase || value.peek === null ? null : tr.changes.mapPos(value.peek);
   for (const e of tr.effects) if (e.is(showPeek)) peek = e.value;
   const marks = chunks === value.chunks && !tr.docChanged ? value.marks : marksOf(chunks, tr.state.doc);
-  const next: LineChanges = { base, chunks, peek, marks };
+  const next: LineChanges = { base, since, chunks, peek, marks };
   return peek !== null && !chunkAt(next, peek, tr.state.doc) ? { ...next, peek: null } : next;
 }
 
 export const changesField = StateField.define<LineChanges>({
-  create: (): LineChanges => ({ base: null, chunks: [], peek: null, marks: new RangeSetBuilder<GutterMarker>().finish() }),
+  create: (): LineChanges => ({ base: null, since: "the last commit", chunks: [], peek: null, marks: new RangeSetBuilder<GutterMarker>().finish() }),
   update,
 });
 
@@ -107,7 +111,7 @@ function moveChange(view: EditorView, dir: 1 | -1): void {
   view.dispatch({ selection: { anchor: next }, effects: [showPeek.of(next), EditorView.scrollIntoView(next, { y: "center" })] });
 }
 
-/** Puts back the last commit's lines for the open change (an ordinary edit: undo brings the change back). */
+/** Puts back the compared commit's lines for the open change (an ordinary edit: undo brings the change back). */
 function revertChange(view: EditorView): void {
   const { state } = view, changes = state.field(changesField);
   const chunk = changes.peek === null ? undefined : chunkAt(changes, changes.peek, state.doc);
@@ -125,7 +129,8 @@ function openChange(state: EditorState): OpenChange | null {
   const changes = state.field(changesField);
   const chunk = changes.peek === null ? undefined : chunkAt(changes, changes.peek, state.doc);
   if (!chunk || !changes.base) return null;
-  return { chunk, kind: kindOf(chunk), base: changes.base, index: changes.chunks.indexOf(chunk), total: changes.chunks.length, canRevert: !state.readOnly };
+  const { base, since, chunks } = changes;
+  return { chunk, kind: kindOf(chunk), base, since, index: chunks.indexOf(chunk), total: chunks.length, canRevert: !state.readOnly };
 }
 
 /** Esc closes the open change. */
@@ -135,7 +140,7 @@ const escapeKey = Prec.high(keymap.of([{ key: "Escape", run: (view) => {
   return true;
 } }]));
 
-/** The bars, the open change and its keys. Marks nothing until setChangeBase gives the last commit's text. */
+/** The bars, the open change and its keys. Marks nothing until setChangeBase gives the text to compare with. */
 export function lineChanges(): Extension {
   return [
     changesField,

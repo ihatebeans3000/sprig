@@ -1,11 +1,14 @@
 // File tree in the sidebar (files view). Name search box on top, folder tree below (renders only visible rows).
 // Typing in the search box lists matching files instead of the tree. Changed files get a status letter (M, A, ?) and color; folders with changes get a dot.
+// "Changes since" under the search box picks what counts as changed: since the last commit, or since the branch started.
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { indentOf } from "@/components/BranchTree";
+import { CompareBar } from "@/components/files/CompareBar";
 import { FileSearchResults } from "@/components/files/FileSearch";
 import { useFileTreeMenu } from "@/components/files/fileTreeMenu";
 import { Icon } from "@/components/Icon";
+import { useFilesCompare } from "@/context/FilesCompareContext";
 import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -34,8 +37,17 @@ function useRows(files: RepoFile[]): TreeRow[] {
   return useMemo(() => visibleRows(tree, expanded), [tree, expanded]);
 }
 
+/** Marks from the working tree's status, or what the branch changed since it started (Changes since: branch). */
+function useTreeMarks() {
+  const { data } = useRepo();
+  const { mode, start } = useFilesCompare();
+  const branchFiles = mode === "branch" ? start?.files : undefined;
+  return useMemo(() => changeMarks(data.status, branchFiles), [data.status, branchFiles]);
+}
+
 export function FileTree() {
   const { files, error } = useRepoFiles();
+  const { rev } = useFiles();
   const [query, setQuery] = useState("");
   const body = files ? (query.trim() ? <FileSearchResults files={files} query={query} /> : <TreeList files={files} />) : <div className="side-empty">Reading files…</div>;
   return (
@@ -45,6 +57,7 @@ export function FileTree() {
         <input placeholder="Search file names and code" value={query} onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")} aria-label="Search file names and code" spellCheck={false} />
       </div>
+      {!rev && <CompareBar />}
       {error ? <div className="side-empty">{error}</div> : body}
     </>
   );
@@ -56,8 +69,7 @@ function TreeList({ files }: { files: RepoFile[] }) {
   const { settings } = useSettings();
   const height = (DENSITY_ROWS[settings.density] ?? DENSITY_ROWS.regular).row;
   const list = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => height, overscan: 20 });
-  const { data } = useRepo();
-  const marks = useMemo(() => changeMarks(data.status), [data.status]);
+  const marks = useTreeMarks();
   if (rows.length === 0) return <div className="side-empty">No files</div>;
   return (
     <div className="sidebar__scroll file-tree" ref={scroller} role="tree" aria-label="Files">

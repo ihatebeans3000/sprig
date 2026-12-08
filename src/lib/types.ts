@@ -163,7 +163,8 @@ export interface FileContent {
   linkTarget: string | null;
 }
 
-export type { BlameGroup, Definition, GrepHit } from "@/lib/fileTypes";
+export type { BlameGroup, BranchStart, Definition, FilesCompare, GrepHit } from "@/lib/fileTypes";
+import type { FilesCompare } from "@/lib/fileTypes";
 
 /** One repo fetched from an account (clone dialog list). */
 export interface HostedRepo {
@@ -243,7 +244,12 @@ export interface Settings {
   cloneFolder: string;
   /** Commit detail info strip height (px). 0 = fit content (max 260px). */
   detailInfoHeight: number;
+  /** What the Files view marks changes against: the last commit, or where the branch started from its base. */
+  filesCompare: FilesCompare;
+  /** Repository root → the branch picked to compare with (none: found from Git Flow or the remote's default branch). */
+  compareBases: Record<string, string>;
 }
+
 
 export interface DiffOptions {
   context: number;

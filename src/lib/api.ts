@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { runSafely, type Result } from "@/lib/result";
-import type { BlameGroup, Definition, GrepHit, Branch, Commit, CommitDetails, DiffOptions, DiffSource, FileChange, FileContent, FileDiff, FileStat, HistoryTarget, Identity, Remote, RepoFile, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
+import type { BlameGroup, BranchStart, Definition, GrepHit, Branch, Commit, CommitDetails, DiffOptions, DiffSource, FileChange, FileContent, FileDiff, FileStat, HistoryTarget, Identity, Remote, RepoFile, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
 import type { FlowConfig } from "@/lib/flowTypes";
 import type { PatchInfo } from "@/lib/patchTypes";
 
@@ -52,6 +52,7 @@ export const api = {
   /** rev null: working tree (tracked + new files); otherwise that commit's files. */
   listFiles: (repo: string, rev: string | null) => runSafely(() => invoke<RepoFile[]>("list_files", { repo, rev })),
   readFile: (repo: string, path: string, rev: string | null) => runSafely(() => invoke<FileContent>("read_file", { repo, path, rev })),
+  branchStart: (repo: string, base: string | null) => runSafely(() => invoke<BranchStart>("branch_start", { repo, base })),
   /** If the disk changed since opening, fails with an error starting with CHANGED_ON_DISK. */
   saveFile: (repo: string, path: string, text: string, content: FileContent) =>
     runSafely(() => invoke<FileContent>("save_file", { repo, path, text, expectedHash: content.hash, lineEnding: content.lineEnding, bom: content.bom })),

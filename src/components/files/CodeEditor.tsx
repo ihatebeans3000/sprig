@@ -56,10 +56,12 @@ interface CodeEditorProps {
   /** false: no line numbers or fold gutter (the merge view's side panes, whose rows aren't the file's lines). */
   gutters?: boolean;
   /**
-   * The file as of the last commit: marks the lines changed since (a bar beside them; clicking it shows the old lines).
-   * null: nothing to compare with yet. Leave it out for no change bars at all (decided at creation).
+   * The file as of the commit compared with: marks the lines changed since (a bar beside them; clicking it shows the
+   * old lines). null: nothing to compare with yet. Leave it out for no change bars at all (decided at creation).
    */
   changesBase?: string | null;
+  /** How to name that commit in the old lines' bar: "the last commit", "origin/develop". */
+  changesSince?: string;
 }
 
 export interface JumpTarget {
@@ -180,11 +182,12 @@ function useJump(view: React.RefObject<EditorView | null>, props: CodeEditorProp
   }, [props.jumpTo?.seq, props.docKey, view]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** Hands the last commit's text to the change bars (again after the editor is rebuilt for another file or reload). */
-function useChangesBase(view: React.RefObject<EditorView | null>, base: string | null | undefined, docKey: string) {
+/** Hands the compared text to the change bars (again after the editor is rebuilt for another file or reload). */
+function useChangesBase(view: React.RefObject<EditorView | null>, props: CodeEditorProps) {
+  const { changesBase: text, changesSince: since = "the last commit", docKey } = props;
   useEffect(() => {
-    if (base !== undefined) view.current?.dispatch({ effects: setChangeBase.of(base) });
-  }, [base, docKey, view]);
+    if (text !== undefined) view.current?.dispatch({ effects: setChangeBase.of(text === null ? null : { text, since }) });
+  }, [text, since, docKey, view]);
 }
 
 export function CodeEditor(props: CodeEditorProps) {
@@ -194,7 +197,7 @@ export function CodeEditor(props: CodeEditorProps) {
   const slot = useRef({ look: new Compartment(), term: new Compartment() });
   const view = useEditorView(host, props, [slot.current.look.of(look), slot.current.term.of(term)]);
   useEffect(() => { view.current?.dispatch({ effects: [slot.current.look.reconfigure(look), slot.current.term.reconfigure(term)] }); }, [look, term, view]);
-  useChangesBase(view, props.changesBase, props.docKey);
+  useChangesBase(view, props);
   const [isFocused, setFocused] = useState(false);
   useJump(view, props);
   useCommandLayer({ stage_selected: () => props.onSave?.() }, isFocused && props.isEditable && !!props.onSave);

@@ -1,4 +1,5 @@
-// Types of the Files view: content search, go to definition, blame.
+// Types of the Files view: content search, go to definition, blame, and what changes are marked against.
+import type { FileChange } from "@/lib/types";
 
 /** One line of a file content search result. line is 1-based. */
 export interface GrepHit {
@@ -29,4 +30,16 @@ export interface BlameGroup {
   start: number;
   count: number;
   isUncommitted: boolean;
+}
+
+export type FilesCompare = "commit" | "branch";
+
+/** Where the current branch started from a base branch, and the files it has changed since (git/branch_start.rs). */
+export interface BranchStart {
+  /** As git names it: develop, origin/develop. */
+  base: string;
+  /** The last commit the branch shares with it. */
+  oid: string;
+  /** Changed in the working tree since then, committed or not. Untracked files aren't here. */
+  files: FileChange[];
 }

@@ -1,6 +1,6 @@
 // Files view tree: builds a folder tree from a path list and emits only rows visible under expanded folders (rows render in a virtual list).
 // Folders first, then files. By name (case-insensitive).
-import type { ChangeKind, RepoFile, Status } from "@/lib/types";
+import type { ChangeKind, FileChange, RepoFile, Status } from "@/lib/types";
 
 export interface TreeDir {
   name: string;
@@ -44,10 +44,15 @@ export function visibleRows(dir: TreeDir, expanded: Set<string>, depth = 0, out:
   return out;
 }
 
-/** Path → change kind (conflicted > unstaged > staged). Plus the set of folders containing changed files. */
-export function changeMarks(status: Status | null): { files: Map<string, ChangeKind>; dirs: Set<string> } {
+/**
+ * Path → change kind (conflicted > unstaged > staged), plus the folders holding changed files. With branchFiles (what
+ * the branch changed since it started), those replace the staged and unstaged lists; untracked files and conflicts stay.
+ */
+export function changeMarks(status: Status | null, branchFiles?: FileChange[]): { files: Map<string, ChangeKind>; dirs: Set<string> } {
   const files = new Map<string, ChangeKind>();
-  for (const list of [status?.staged ?? [], status?.unstaged ?? [], status?.conflicted ?? []]) {
+  const untracked = (status?.unstaged ?? []).filter((f) => f.kind === "untracked");
+  const lists = branchFiles ? [branchFiles, untracked] : [status?.staged ?? [], status?.unstaged ?? []];
+  for (const list of [...lists, status?.conflicted ?? []]) {
     for (const f of list) files.set(f.path, f.kind);
   }
   const dirs = new Set<string>();

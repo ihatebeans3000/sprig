@@ -102,3 +102,9 @@ pub fn warm_definitions(repo: String) {
         }
     });
 }
+
+/// Where this branch started from a base branch (picked, or found), and the files it has changed since.
+#[tauri::command]
+pub async fn branch_start(repo: String, base: Option<String>) -> GitResult<crate::git::branch_start::BranchStart> {
+    blocking(move || crate::git::branch_start::find(&PathBuf::from(repo), base.as_deref())).await
+}

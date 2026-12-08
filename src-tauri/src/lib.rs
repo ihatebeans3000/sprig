@@ -147,6 +147,7 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_clone::clone_repo,
         commands_files::list_files,
         commands_files::read_file,
+        commands_files::branch_start,
         commands_files::read_image,
         commands_files::save_file,
         commands_files::blame_file,

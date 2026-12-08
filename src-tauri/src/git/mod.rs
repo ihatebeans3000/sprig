@@ -1,5 +1,6 @@
 pub mod blame;
 pub mod branch;
+pub mod branch_start;
 pub mod clone;
 pub mod commit_details;
 pub mod config;
@@ -45,6 +46,8 @@ mod tests_flow;
 mod tests_clone;
 #[cfg(test)]
 mod tests_lines;
+#[cfg(test)]
+mod tests_branch_start;
 #[cfg(test)]
 mod tests_undo;
 #[cfg(test)]

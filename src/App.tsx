@@ -26,6 +26,7 @@ import { Toolbar } from "@/components/Toolbar";
 import { Welcome } from "@/components/Welcome";
 import { WindowControls } from "@/components/WindowControls";
 import { DialogProvider } from "@/context/DialogContext";
+import { FilesCompareProvider } from "@/context/FilesCompareContext";
 import { FilesProvider, useFiles } from "@/context/FilesContext";
 import { MenuProvider } from "@/context/MenuContext";
 import { RepoProvider, useRepo } from "@/context/RepoContext";
@@ -125,8 +126,10 @@ function RepoArea({ tabs, showError, clearError, showDone, onOpenSettings }: Rep
   return (
     <RepoProvider key={repo.root} repo={repo} initialScope={settings.historyScope} notifyError={showError} notifyDone={showDone} clearError={clearError} openRepo={open} pickRepo={pick}>
       <FilesProvider>
-        <RepoScreen onClose={closeActive} onOpenRepo={open} onPickRepo={pick} onOpenSettings={onOpenSettings}
-          tabBar={<TabBar tabs={tabs} showDone={showDone} showError={showError} />} />
+        <FilesCompareProvider>
+          <RepoScreen onClose={closeActive} onOpenRepo={open} onPickRepo={pick} onOpenSettings={onOpenSettings}
+            tabBar={<TabBar tabs={tabs} showDone={showDone} showError={showError} />} />
+        </FilesCompareProvider>
       </FilesProvider>
     </RepoProvider>
   );

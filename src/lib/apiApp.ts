@@ -77,4 +77,6 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarCollapsed: false,
   cloneFolder: "",
   detailInfoHeight: 0,
+  filesCompare: "commit",
+  compareBases: {},
 };

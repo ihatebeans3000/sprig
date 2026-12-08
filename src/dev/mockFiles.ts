@@ -1,9 +1,9 @@
 // Dev server only: fakes the Files view commands (list, read, save, blame). Saved content is kept for this session.
 // For measuring: set window.__mockDiskChange = "lib/main.dart" and the next read behaves as if that file changed on disk.
-import { DEMO_COMMITS } from "@/dev/demoHistory";
-import { demoTracked } from "@/dev/fixtures";
+import { DEMO_COMMITS, REMOTE_HEADS } from "@/dev/demoHistory";
+import { demoStatus, demoTracked } from "@/dev/fixtures";
 import { matchRanges } from "@/lib/findMatch";
-import type { BlameGroup, Definition, FileContent, GrepHit, RepoFile } from "@/lib/types";
+import type { BlameGroup, BranchStart, Definition, FileChange, FileContent, GrepHit, RepoFile } from "@/lib/types";
 
 type Args = Record<string, unknown>;
 
@@ -45,10 +45,26 @@ const COMMITTED: Record<string, string> = {
     .replace("    await _db.insert('jobs', job.toMap());\n", "    await _db.insert('jobs', job.toMap());\n    _notify();\n"),
 };
 
+/** Where feature/offline-sync left main: queue_store.dart had no pending() yet, main.dart retried twice, no retry_policy.dart. */
+const BRANCH_START = REMOTE_HEADS["origin/main"];
+const AT_BRANCH_START: Record<string, string> = {
+  "lib/sync/queue_store.dart": (COMMITTED["lib/sync/queue_store.dart"] ?? "").replace(/\n  Future<List<SyncJob>> pending\(\)[\s\S]*?\n  }\n/, ""),
+  "lib/main.dart": SAMPLE_DART.replace("maxRetries = 5", "maxRetries = 2"),
+};
+const NEW_ON_BRANCH = ["lib/sync/retry_policy.dart"];
+
 /** The file at a commit, as git show would give it (an untracked file isn't in any commit). */
 function committedTextOf(path: string, rev: string): string {
-  if (!demoTracked.includes(path)) throw new Error(`fatal: path '${path}' exists on disk, but not in '${rev}'`);
-  return COMMITTED[path] ?? startTextOf(path);
+  const isMissing = !demoTracked.includes(path) || (rev === BRANCH_START && NEW_ON_BRANCH.includes(path));
+  if (isMissing) throw new Error(`fatal: path '${path}' exists on disk, but not in '${rev}'`);
+  return (rev === BRANCH_START ? AT_BRANCH_START[path] : undefined) ?? COMMITTED[path] ?? startTextOf(path);
+}
+
+/** What the branch changed since it left main: the working tree's changes plus main.dart, changed in a commit. */
+function branchStart(base: unknown): BranchStart {
+  const changed = [...demoStatus.staged, ...demoStatus.unstaged].filter((f) => f.kind !== "untracked");
+  const committed: FileChange = { path: "lib/main.dart", origPath: null, kind: "modified", conflict: null };
+  return { base: base ? String(base) : "origin/main", oid: BRANCH_START, files: [...changed, committed] };
 }
 
 function textOf(path: string): string {
@@ -73,6 +89,7 @@ export const fileHandlers: Record<string, (args: Args) => unknown> = {
     ...(a.rev ? [] : [{ path: "lib/sync/notes.md", kind: "file" as const, isUntracked: true }]),
   ],
   read_file: (a) => contentOf(String(a.path), a.rev),
+  branch_start: (a) => branchStart(a.base),
   save_file: (a) => {
     const path = String(a.path);
     if (hashOf(textOf(path)) !== a.expectedHash) throw new Error("The file changed on disk after you opened it.");

@@ -37,7 +37,7 @@ test("clicking a bar shows the last commit's lines under the change", async ({ a
 test("previous and next walk through the changes", async ({ app }) => {
   await openFile(app, "queue_store.dart");
   await bar(app, "added").click();
-  await expect(peek(app).locator(".cm-peek__old")).toHaveText("Not in the last commit.");
+  await expect(peek(app).locator(".cm-peek__old")).toHaveText("These lines are new.");
   await expect(peekButton(app, "Previous change")).toBeDisabled();
   await peekButton(app, "Next change").click();
   await peekButton(app, "Next change").click();
@@ -51,7 +51,7 @@ test("previous and next walk through the changes", async ({ app }) => {
 test("revert puts the old lines back as an edit that can be undone", async ({ app }) => {
   await openFile(app, "queue_store.dart");
   await bar(app, "modified").click();
-  await peekButton(app, "Revert to the last commit's lines").click();
+  await peekButton(app, "Revert to the lines in the last commit").click();
   await expect(app.page.locator(".cm-content")).toContainText("maxRetries = 3;");
   await expect(bar(app, "modified")).toHaveCount(0);
   await expect(peek(app)).toHaveCount(0);
