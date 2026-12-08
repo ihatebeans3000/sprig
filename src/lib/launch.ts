@@ -1,4 +1,4 @@
-// Opening the repository elsewhere: developer apps installed here (see launch.rs) and the remote's web page.
+// Opening the repository elsewhere: developer apps installed here (see launch.rs) and the remote's web pages.
 import { detectProvider, hostUrlOf, parseRemoteUrl, type Provider } from "@/lib/provider";
 import type { Account, HeadState, Remote } from "@/lib/types";
 
@@ -12,9 +12,18 @@ export interface Launcher {
 
 const PROVIDER_NAME: Partial<Record<Provider, string>> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", gitea: "Gitea", azure: "Azure DevOps" };
 
+/** A branch name as a URL path: each part encoded, the slashes kept. */
+const asPath = (branch: string) => encodeURIComponent(branch).replace(/%2F/g, "/");
+
+/** https://host/group/project for a remote, or null when its address can't be read. */
+function homeOf(remote: Remote): string | null {
+  const parsed = parseRemoteUrl(hostUrlOf(remote));
+  return parsed ? `https://${parsed.host}/${parsed.path.replace(/\.git$/, "").replace(/\/+$/, "")}` : null;
+}
+
 /** The branch's page, by host kind; other hosts get the repository's home. */
 function branchPath(provider: Provider, branch: string): string {
-  const b = encodeURIComponent(branch).replace(/%2F/g, "/");
+  const b = asPath(branch);
   const paths: Partial<Record<Provider, string>> = { github: `/tree/${b}`, gitlab: `/-/tree/${b}`, bitbucket: `/src/${b}`, gitea: `/src/branch/${b}` };
   return paths[provider] ?? "";
 }
@@ -26,10 +35,19 @@ function branchPath(provider: Provider, branch: string): string {
 export function remoteWebPage(remotes: Remote[], head: HeadState | undefined, accounts: Account[]): { url: string; label: string } | null {
   const upstream = head?.upstream ?? "";
   const remote = remotes.find((r) => upstream.startsWith(`${r.name}/`)) ?? remotes.find((r) => r.name === "origin") ?? remotes[0];
-  const parsed = remote && parseRemoteUrl(hostUrlOf(remote));
-  if (!remote || !parsed) return null;
+  const home = remote && homeOf(remote);
+  if (!remote || !home) return null;
   const provider = detectProvider(hostUrlOf(remote), accounts);
-  const home = `https://${parsed.host}/${parsed.path.replace(/\.git$/, "").replace(/\/+$/, "")}`;
   const branch = upstream.startsWith(`${remote.name}/`) ? upstream.slice(remote.name.length + 1) : null;
   return { url: branch ? home + branchPath(provider, branch) : home, label: `Open on ${PROVIDER_NAME[provider] ?? "the web"}` };
+}
+
+/** The page that starts a pull request (GitHub) or merge request (GitLab) from `branch` on `remote`. null on other hosts. */
+export function newRequestPage(remote: Remote, branch: string, accounts: Account[]): { url: string; label: string } | null {
+  const home = homeOf(remote);
+  const provider = detectProvider(hostUrlOf(remote), accounts);
+  if (!home) return null;
+  if (provider === "github") return { url: `${home}/pull/new/${asPath(branch)}`, label: "Create pull request" };
+  if (provider !== "gitlab") return null;
+  return { url: `${home}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${encodeURIComponent(branch)}`, label: "Create merge request" };
 }

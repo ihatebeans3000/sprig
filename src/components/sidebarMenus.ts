@@ -1,4 +1,5 @@
 // Actions when sidebar items (branches, tags, stashes) are clicked or right-clicked.
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useContextMenu, type MenuEntry } from "@/context/MenuContext";
 import { useRepo } from "@/context/RepoContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -9,8 +10,9 @@ import { useFlowCommands } from "@/hooks/flowFlows";
 import { flowKindOf, type FlowConfig } from "@/lib/flowTypes";
 import { useWorkCommands } from "@/hooks/useWorkCommands";
 import { appApi } from "@/lib/apiApp";
+import { newRequestPage } from "@/lib/launch";
 import { IS_MAC } from "@/lib/shortcuts";
-import type { Branch, StashEntry, Tag, Worktree } from "@/lib/types";
+import type { Account, Branch, Remote, StashEntry, Tag, Worktree } from "@/lib/types";
 
 type BranchCommands = ReturnType<typeof useBranchCommands>;
 
@@ -23,6 +25,8 @@ interface MenuDeps {
   copy: (text: string, what: string) => void;
   show: (rev: string) => void;
   current: string | null;
+  /** "Create merge request" / "Create pull request" for the branch, when its host has them. */
+  request: (b: Branch) => MenuEntry[];
 }
 
 /** Goes to this commit in history and selects it (clicking a branch, tag, worktree or stash). Clears any filter and shows all branches. */
@@ -44,10 +48,24 @@ export function useFilterHistory() {
   };
 }
 
+/**
+ * Opens the host's page for a new merge request (GitLab) or pull request (GitHub) from the branch on the server: a remote
+ * branch itself, a local one through its upstream. A local branch that isn't pushed yet gets the item turned off.
+ */
+function requestItems(b: Branch, remotes: Remote[], accounts: Account[], open: (url: string) => void): MenuEntry[] {
+  const source = b.remote ? b.name : b.upstream;
+  const remote = source ? remotes.find((r) => source.startsWith(`${r.name}/`)) : remotes.find((r) => r.name === "origin") ?? remotes[0];
+  const page = remote ? newRequestPage(remote, source ? source.slice(remote.name.length + 1) : b.name, accounts) : null;
+  if (!page) return [];
+  if (!source) return [{ label: `${page.label} (push it first)`, run: () => {}, disabled: true }];
+  return [{ label: page.label, run: () => open(page.url) }];
+}
+
 function localOnlyItems(d: MenuDeps, b: Branch): MenuEntry[] {
   return [
     "separator",
     { label: "Push…", run: () => void d.remotes.pushBranch(b.name), disabled: d.remoteNames.length === 0 },
+    ...d.request(b),
     ...(d.flowConfig && flowKindOf(d.flowConfig, b.name) ? [{ label: `Finish ${b.name}…`, run: () => void d.flow.finish(b.name) }] : []),
     { label: "Rename…", run: () => void d.cmds.renameBranch(b) },
     { label: "Delete…", run: () => void d.cmds.deleteBranch(b), danger: true, disabled: b.current },
@@ -60,6 +78,7 @@ function remoteOnlyItems(d: MenuDeps, b: Branch): MenuEntry[] {
   const isAlive = d.remoteNames.includes(remote);
   return [
     "separator",
+    ...(isAlive ? d.request(b) : []),
     isAlive
       ? { label: `Delete ${localName(b)} from ${remote}…`, run: () => void d.remotes.deleteOnServer(b.name), danger: true }
       : { label: "Delete leftover copy…", run: () => void d.remotes.deleteLocalCopy(b.name), danger: true },
@@ -86,11 +105,13 @@ function useMenuDeps(): MenuDeps {
   const cmds = useBranchCommands();
   const { copyText } = useCommitCommands();
   const show = useFilterHistory();
-  const { data } = useRepo();
+  const { data, notifyError } = useRepo();
   const remotes = useRemoteCommands();
+  const open = (url: string) => void openUrl(url).catch((e: unknown) => notifyError(String(e)));
   return {
     cmds, remotes, remoteNames: data.remotes.map((r) => r.name), flow: useFlowCommands(), flowConfig: data.flow,
     copy: (t, w) => void copyText(t, w), show, current: data.status?.head.branch ?? null,
+    request: (b) => requestItems(b, data.remotes, data.accounts, open),
   };
 }
 
