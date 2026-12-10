@@ -17,6 +17,8 @@ mod discard_switch;
 mod submodule_removal;
 mod update;
 mod file_uri;
+#[cfg(target_os = "macos")]
+mod frame_rate;
 mod github_oauth;
 mod image;
 mod launch;
@@ -177,6 +179,22 @@ pub(crate) fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
 
+/// macOS: the main window, made here rather than at startup (tauri.macos.conf.json has "create": false) so its webview
+/// gets a configuration before the page loads (frame_rate.rs: drawing at 120 Hz on ProMotion displays).
+/// Elsewhere tauri makes it from the config as usual.
+#[cfg(target_os = "macos")]
+fn create_main_window(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let config = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or("no main window in tauri.macos.conf.json")?;
+    let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?;
+    if let Some(mtm) = objc2::MainThreadMarker::new() {
+        builder = builder.with_webview_configuration(frame_rate::configuration(mtm));
+    }
+    let _window = builder.build()?;
+    #[cfg(debug_assertions)]
+    frame_rate::probe(&_window);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -188,6 +206,8 @@ pub fn run() {
         .manage(git::clone::CloneControl::default())
         .manage(commands_recover::UnsavedEdits::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            create_main_window(app)?;
             commands_app::apply_saved_settings(app.handle());
             #[cfg(target_os = "macos")]
             menu::install(app.handle())?;
