@@ -31,6 +31,7 @@ pub mod switch;
 pub mod undo;
 pub mod worktree;
 pub mod worktrees;
+pub mod writes;
 
 #[cfg(test)]
 mod tests;

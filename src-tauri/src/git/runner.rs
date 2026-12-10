@@ -99,6 +99,7 @@ pub fn git(repo: &Path, args: &[&str], access: Access) -> GitResult<GitOutput> {
 
 /// A writing call with extra environment variables (e.g. the editors a rebase must not open).
 pub fn run_env(repo: &Path, args: &[&str], env: &[(&str, String)]) -> GitResult<GitOutput> {
+    let _writing = super::writes::begin(repo);
     let mut cmd = base_command(repo)?;
     cmd.args(args).envs(env.iter().map(|(k, v)| (*k, v.as_str()))).stdin(Stdio::null());
     let out = cmd.output().map_err(missing::spawn_error)?;
@@ -126,6 +127,8 @@ pub fn run(
     if access == Access::Read {
         cmd.env("GIT_OPTIONAL_LOCKS", "0");
     }
+    // The file watcher leaves out what this call changes in .git (the app reloads after writing anyway).
+    let _writing = (access == Access::Write).then(|| super::writes::begin(repo));
 
     let mut child = cmd.spawn().map_err(missing::spawn_error)?;
 

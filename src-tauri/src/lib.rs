@@ -26,11 +26,14 @@ mod menu;
 mod navigate;
 mod recent;
 mod settings;
+mod watch_scope;
 mod watcher;
 mod workfile;
 
 #[cfg(test)]
 mod ipc_tests;
+#[cfg(test)]
+mod watch_scope_tests;
 
 /// Registers the commands the frontend calls. Tests use the same list.
 pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {

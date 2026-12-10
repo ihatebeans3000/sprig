@@ -6,6 +6,7 @@ import type { FlowConfig } from "@/lib/flowTypes";
 import { appApi } from "@/lib/apiApp";
 import type { ToastAction } from "@/hooks/useToast";
 import { confirmLeave } from "@/lib/unsavedGuard";
+import { useStatusReload } from "@/context/statusReload";
 import type { Account, Branch, HistoryTarget, Remote, RepoInfo, StashEntry, Status, Submodule, Tag, Worktree } from "@/lib/types";
 
 export type View = "changes" | "history" | "files";
@@ -34,6 +35,8 @@ export interface RepoValue {
   /** Bumped only when branches, tags or HEAD change (reloads history). */
   historyKey: number;
   reloadAll: (forceHistory?: boolean) => Promise<void>;
+  /** Reads only the status (a working file or the index changed); reloads everything if the head moved. */
+  reloadStatus: () => Promise<void>;
   /** Changes the shown status right away (a guess, e.g. a file moved to staged). The next reload replaces it. */
   patchStatus: (change: (status: Status) => Status) => void;
   busy: string | null;
@@ -83,25 +86,39 @@ function usePatchStatus(seq: React.MutableRefObject<number>, setData: React.Disp
   }, [seq, setData]);
 }
 
+/** Whether branches, tags, stashes or HEAD differ from the last load (remembers this one). */
+function refsChanged(last: React.MutableRefObject<string>, d: RepoData): boolean {
+  const refs = refsSignature(d);
+  const isChanged = refs !== last.current;
+  last.current = refs;
+  return isChanged;
+}
+
+/** Runs a load, counted in `running` while it is in flight. */
+async function counted<T>(running: React.MutableRefObject<number>, load: () => Promise<T>): Promise<T> {
+  running.current++;
+  try { return await load(); } finally { running.current--; }
+}
+
 /** Reloads all data. On overlapping calls only the last result is used. History isn't reloaded if refs are unchanged. */
 function useRepoLoader(root: string, notifyError: (text: string) => void) {
   const [data, setData] = useState<RepoData>(EMPTY);
   const [keys, setKeys] = useState({ reloadKey: 0, historyKey: 0 });
   const seq = useRef(0);
+  const running = useRef(0);
   const lastRefs = useRef("");
   const reloadAll = useCallback(async (forceHistory = false) => {
     const mine = ++seq.current;
-    const res = await loadRepoData(root);
+    const res = await counted(running, () => loadRepoData(root));
     if (mine !== seq.current) return;
-    const refs = refsSignature(res.data);
-    const bumpHistory = forceHistory || refs !== lastRefs.current;
-    lastRefs.current = refs;
+    const bumpHistory = refsChanged(lastRefs, res.data) || forceHistory;
     setData(res.data);
     setKeys((k) => ({ reloadKey: k.reloadKey + 1, historyKey: k.historyKey + (bumpHistory ? 1 : 0) }));
     if (res.error) notifyError(res.error);
   }, [root, notifyError]);
   useEffect(() => void reloadAll(), [reloadAll]);
-  return { data, ...keys, reloadAll, patchStatus: usePatchStatus(seq, setData) };
+  const reloadStatus = useStatusReload({ root, data, seq, running, setData, setKeys, reloadAll });
+  return { data, ...keys, reloadAll, reloadStatus, patchStatus: usePatchStatus(seq, setData) };
 }
 
 /** One task at a time. When done, shows a toast and reloads everything. */
@@ -144,7 +161,7 @@ interface RepoProviderProps {
 }
 
 export function RepoProvider({ repo, initialScope, notifyError, notifyDone, clearError, openRepo, pickRepo, children }: RepoProviderProps) {
-  const { data, reloadKey, historyKey, reloadAll, patchStatus } = useRepoLoader(repo.root, notifyError);
+  const { data, reloadKey, historyKey, reloadAll, reloadStatus, patchStatus } = useRepoLoader(repo.root, notifyError);
   const notify = useMemo(() => ({ error: notifyError, done: notifyDone, clearError }), [notifyError, notifyDone, clearError]);
   const { busy, runTask } = useTaskRunner(reloadAll, notify);
   const [view, setViewNow] = useState<View>("history");
@@ -156,7 +173,7 @@ export function RepoProvider({ repo, initialScope, notifyError, notifyDone, clea
   const [focus, setFocus] = useState<RepoValue["focus"]>(null);
   const requestFocus = useCallback((oid: string, label: string) => setFocus((f) => ({ oid, label, seq: (f?.seq ?? 0) + 1 })), []);
   const value: RepoValue = {
-    repo, data, reloadKey, historyKey, reloadAll, patchStatus, busy, runTask, view, setView, historyTarget, setHistoryTarget, notifyError, notifyDone,
+    repo, data, reloadKey, historyKey, reloadAll, reloadStatus, patchStatus, busy, runTask, view, setView, historyTarget, setHistoryTarget, notifyError, notifyDone,
     openRepo, pickRepo, focus, requestFocus,
   };
   return <RepoContext.Provider value={value}>{children}</RepoContext.Provider>;
