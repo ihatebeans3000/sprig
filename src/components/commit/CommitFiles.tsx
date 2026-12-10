@@ -1,9 +1,12 @@
 // A commit's changed files: totals (file count, +/−), list/tree toggle, +/− and a bar per file. ↑↓ moves between them.
+// In the tree, clicking a folder folds it (Option/Alt-click: the folders inside it too).
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
+import { useCollapsedDirs } from "@/hooks/useCollapsedDirs";
 import { ColumnGrip, FILE_LIST_COLUMN } from "@/hooks/useColumnResize";
-import { buildFileRows } from "@/lib/fileTree";
+import { buildFileRows, type FileRowData } from "@/lib/fileTree";
 import { labelOfKind, markOfKind, splitPath } from "@/lib/format";
+import { IS_MAC } from "@/lib/shortcuts";
 import type { FileChange, FileStat } from "@/lib/types";
 
 interface CommitFilesProps {
@@ -52,7 +55,6 @@ function useFileKeys(files: FileChange[], picked: FileChange | null, onPick: (f:
 
 export function CommitFiles({ files, stats, picked, onPick, scrollKey }: CommitFilesProps) {
   const [asTree, setTree] = useState(false);
-  const onKeyDown = useFileKeys(files ?? [], picked, onPick);
   if (!files) return <div className="cfiles"><div className="cfiles__head muted">Reading…</div></div>;
   const statOf = new Map(stats.map((s) => [s.path, s]));
   return (
@@ -65,7 +67,7 @@ export function CommitFiles({ files, stats, picked, onPick, scrollKey }: CommitF
           <button className={asTree ? "seg seg--active" : "seg"} onClick={() => setTree(true)} aria-label="Show as tree"><Icon name="tree" size={14} /></button>
         </div>
       </div>
-      <FileRows key={scrollKey} files={files} asTree={asTree} statOf={statOf} picked={picked} onPick={onPick} onKeyDown={onKeyDown} />
+      <FileRows key={scrollKey} files={files} asTree={asTree} statOf={statOf} picked={picked} onPick={onPick} />
     </div>
   );
 }
@@ -76,16 +78,45 @@ interface FileRowsProps {
   statOf: Map<string, FileStat>;
   picked: FileChange | null;
   onPick: (f: FileChange) => void;
-  onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-function FileRows({ files, asTree, statOf, picked, onPick, onKeyDown }: FileRowsProps) {
+/** Folding per commit (the list is drawn again for another one). Option/Alt-click folds or opens the folders inside too. */
+function useFolding(files: FileChange[]) {
+  const { collapsed, toggle, setMany } = useCollapsedDirs();
+  const onDir = (e: React.MouseEvent, path: string) => {
+    if (!e.altKey) return toggle(path);
+    const dirs = buildFileRows(files, true, new Set()).flatMap((r) => (r.type === "dir" ? [r.path] : []));
+    setMany(dirs.filter((d) => d === path || d.startsWith(`${path}/`)), !collapsed.has(path));
+  };
+  return { collapsed, onDir };
+}
+
+function FileRows({ files, asTree, statOf, picked, onPick }: FileRowsProps) {
+  const { collapsed, onDir } = useFolding(files);
+  const rows = buildFileRows(files, asTree, collapsed);
+  // ↑↓ go through the files that show, not the ones in folded folders.
+  const onKeyDown = useFileKeys(rows.flatMap((r) => (r.type === "file" ? [r.file] : [])), picked, onPick);
   if (files.length === 0) return <div className="group__empty">This commit changes no files.</div>;
   return (
     <div className="cfiles__list" tabIndex={0} onKeyDown={onKeyDown} role="listbox" aria-label="Changed files">
-      {buildFileRows(files, asTree, new Set()).map((row) => row.type === "dir"
-        ? <div key={`d:${row.path}`} className="file file--dir" style={{ paddingLeft: 12 + row.depth * 14 }}><Icon name="folder" size={13} /><span className="file__path">{row.name}</span></div>
+      {rows.map((row) => row.type === "dir"
+        ? <DirRow key={`d:${row.path}`} row={row} isOpen={!collapsed.has(row.path)} onClick={(e) => onDir(e, row.path)} />
         : <FileRow key={row.file.path} file={row.file} depth={row.depth} showDir={!asTree} stat={statOf.get(row.file.path)} isPicked={picked?.path === row.file.path} onPick={onPick} />)}
+    </div>
+  );
+}
+
+type DirRowData = Extract<FileRowData, { type: "dir" }>;
+
+/** A folded folder says how many changed files it holds. */
+function DirRow({ row, isOpen, onClick }: { row: DirRowData; isOpen: boolean; onClick: (e: React.MouseEvent) => void }) {
+  return (
+    <div className="file file--dir" style={{ paddingLeft: 12 + row.depth * 14 }} role="treeitem" aria-expanded={isOpen} onClick={onClick}
+      title={`${row.path}\n${IS_MAC ? "Option" : "Alt"}-click to fold or open the folders inside too`}>
+      <span className={isOpen ? "twist twist--open" : "twist"}><Icon name="chevron" size={12} /></span>
+      <Icon name="folder" size={13} />
+      <span className="file__path">{row.name}</span>
+      {!isOpen && <span className="file__count">{row.files.length} {row.files.length === 1 ? "file" : "files"}</span>}
     </div>
   );
 }

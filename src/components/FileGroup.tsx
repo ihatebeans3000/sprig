@@ -1,9 +1,9 @@
 // One "Conflicts" / "Unstaged" / "Staged" group. Shown as a list or a folder tree.
-import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useFileMenuItems, type FileActions, type GroupKind } from "@/components/fileMenus";
 import { useContextMenu } from "@/context/MenuContext";
 import type { ChangeSelection, ClickMods } from "@/hooks/useChangeSelection";
+import { useCollapsedDirs } from "@/hooks/useCollapsedDirs";
 import { buildFileRows } from "@/lib/fileTree";
 import { labelOfKind, markOfKind, splitPath } from "@/lib/format";
 import type { DiffSource, FileChange } from "@/lib/types";
@@ -55,17 +55,6 @@ export function FileGroup(props: FileGroupProps) {
       {files.length === 0 ? <div className="group__empty">{emptyText}</div> : <FileRows {...props} />}
     </section>
   );
-}
-
-function useCollapsedDirs() {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const toggle = (path: string) => setCollapsed((prev) => {
-    const next = new Set(prev);
-    if (next.has(path)) next.delete(path);
-    else next.add(path);
-    return next;
-  });
-  return { collapsed, toggle };
 }
 
 /** Right-clicking a selected row acts on every selected file of its list; any other row acts on itself. */

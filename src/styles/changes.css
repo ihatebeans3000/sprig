@@ -37,6 +37,7 @@
 .file:hover { background: var(--bg-hover); }
 .file--selected, .file--selected:hover { background: var(--bg-raised); }
 .file--dir { gap: 4px; color: var(--text-2); }
+.file__count { margin-left: auto; flex: none; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 .file__mark { flex: none; width: 16px; font-family: var(--mono); font-size: 11px; font-weight: 600; text-align: center; }
 .file__path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .file__dir { color: var(--text-3); }
