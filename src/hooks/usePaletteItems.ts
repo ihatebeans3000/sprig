@@ -1,6 +1,6 @@
 // Palette (⌘T / Shift twice) results: actions, branches, files, commits, tags, recent repos (ranked in lib/paletteRank).
 import { useEffect, useState } from "react";
-import { useShowInHistory } from "@/components/sidebarMenus";
+import { useShowInHistory, useShowOnly } from "@/components/sidebarMenus";
 import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
 import { useRunCommand } from "@/context/ShortcutContext";
@@ -71,19 +71,20 @@ function useMore(query: string) {
   return { extra, onMore };
 }
 
+/** ↵ shows only that branch's or tag's history, its tip selected. ⌘↵ on a branch checks it out. */
 function useRefItems(): Pick<Sources, "Branches" | "Tags"> {
   const { data } = useRepo();
-  const show = useShowInHistory();
+  const show = useShowOnly();
   const { checkout } = useBranchCommands();
   const branches = [...data.branches].sort((a, b) => Number(a.remote) - Number(b.remote) || b.committedAt - a.committedAt);
   return {
     Branches: branches.map((b) => ({
       key: `b:${b.name}`, group: "Branches", title: b.name, icon: "branch",
       detail: b.current ? "current" : b.remote ? "remote" : undefined,
-      run: () => show(b.oid, b.name),
+      run: () => show(b.name, b.oid),
       alt: b.current ? undefined : { label: "check out", run: () => void checkout(b) },
     })),
-    Tags: data.tags.map((t) => ({ key: `t:${t.name}`, group: "Tags", title: t.name, icon: "tag", run: () => show(t.oid, t.name) })),
+    Tags: data.tags.map((t) => ({ key: `t:${t.name}`, group: "Tags", title: t.name, icon: "tag", run: () => show(t.name, t.oid) })),
   };
 }
 

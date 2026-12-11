@@ -42,6 +42,16 @@ export function useShowInHistory() {
   };
 }
 
+/** Search (↵ on a branch or tag): only commits reachable from it, with its tip selected. */
+export function useShowOnly() {
+  const { setHistoryTarget, setView, requestFocus } = useRepo();
+  return (rev: string, oid: string) => {
+    setHistoryTarget({ all: false, rev, path: null });
+    setView("history");
+    requestFocus(oid, rev);
+  };
+}
+
 /** Shows only commits reachable from this branch or tag (right-click "Show only …"). */
 export function useFilterHistory() {
   const { setHistoryTarget, setView } = useRepo();

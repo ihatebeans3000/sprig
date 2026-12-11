@@ -28,19 +28,19 @@ function useHistoryWithStashes() {
   const loaded = useHistory(repo.root, historyTarget, historyKey, notifyError, hidden.list, isTopo);
   const hasStashes = !historyTarget.path;
   const commits = useMemo(() => (hasStashes ? withStashRows(loaded.commits, data.stashes) : loaded.commits), [hasStashes, loaded.commits, data.stashes]);
-  return { commits, isDone: loaded.isDone, loadNextPage: loaded.loadNextPage };
+  return { commits, isDone: loaded.isDone, loadNextPage: loaded.loadNextPage, isForTarget: loaded.isForTarget };
 }
 
 /** History (page loading), graph, selected commit, parent/child navigation. */
 function useHistoryState() {
   const { historyTarget, setHistoryTarget } = useRepo();
-  const { commits, isDone, loadNextPage } = useHistoryWithStashes();
+  const { commits, isDone, loadNextPage, isForTarget } = useHistoryWithStashes();
   const graph = useMemo(() => layoutGraph(commits), [commits]);
   const filter = useCommitFilter(commits, graph, isDone, loadNextPage);
   // While filtering, Shift ranges stay within visible commits (so hidden commits never become cherry-pick/revert targets)
   const selection = useCommitSelection(filter.commits);
   useSelectionReset(historyTarget, commits, selection.select);
-  useFocusRequest({ commits, isDone, loadNextPage, select: selection.select, setTarget: setHistoryTarget });
+  useFocusRequest({ commits, isDone, isForTarget, loadNextPage, select: selection.select, setTarget: setHistoryTarget });
   const jumpTo = makeJump(commits, selection.select, setHistoryTarget);
   return { historyTarget, setHistoryTarget, commits, isDone, loadNextPage, selection, jumpTo, filter };
 }
@@ -178,6 +178,8 @@ const MAX_EXTRA_PAGES = 10;
 interface FocusArgs {
   commits: Commit[];
   isDone: boolean;
+  /** False while the commits are still the previous target's (just switched to all branches or one branch). */
+  isForTarget: boolean;
   loadNextPage: () => void;
   select: (c: Commit) => void;
   setTarget: (t: HistoryTarget) => void;
@@ -185,21 +187,22 @@ interface FocusArgs {
 
 /**
  * "Go to this commit" request from the sidebar or search. Selects it if already loaded, else loads more pages to find it.
- * If still missing (a very old commit), opens history from that commit.
+ * If still missing (a very old commit), opens history from that commit. Waits for the target the request switched to,
+ * so the previous target's commits never count as "missing".
  */
-function useFocusRequest({ commits, isDone, loadNextPage, select, setTarget }: FocusArgs) {
+function useFocusRequest({ commits, isDone, isForTarget, loadNextPage, select, setTarget }: FocusArgs) {
   const { focus } = useRepo();
   const handled = useRef(0);
   const extraPages = useRef(0);
   useEffect(() => {
-    if (!focus || focus.seq === handled.current || (commits.length === 0 && !isDone)) return;
+    if (!focus || focus.seq === handled.current || !isForTarget || (commits.length === 0 && !isDone)) return;
     const hit = commits.find((c) => c.oid === focus.oid);
     if (!hit && !isDone && extraPages.current < MAX_EXTRA_PAGES) { extraPages.current += 1; loadNextPage(); return; }
     handled.current = focus.seq;
     extraPages.current = 0;
     if (hit) select(hit);
     else setTarget({ all: false, rev: focus.oid, path: null });
-  }, [focus, commits, isDone, loadNextPage, select, setTarget]);
+  }, [focus, commits, isDone, isForTarget, loadNextPage, select, setTarget]);
 }
 
 /** Jump to a parent/child commit: selects it if already loaded, else opens history from that commit. */
