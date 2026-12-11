@@ -114,6 +114,8 @@
 .pitem .icon { color: var(--text-3); }
 .pitem--active { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
 .pitem--active .icon { color: var(--text-2); }
+.pitem--more { color: var(--text-3); font-size: 12px; }
+.pitem--more .icon { transform: rotate(90deg); }
 .pitem__title { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pitem__detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: 12px; }
 .palette__footer {

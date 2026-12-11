@@ -34,7 +34,7 @@ export const api = {
   fetchTags: (repo: string) => runSafely(() => invoke<Tag[]>("tags", { repo })),
   fetchStashes: (repo: string) => runSafely(() => invoke<StashEntry[]>("stashes", { repo })),
   fetchTrackedFiles: (repo: string) => runSafely(() => invoke<string[]>("tracked_files", { repo })),
-  searchCommits: (repo: string, query: string) => runSafely(() => invoke<Commit[]>("search_commits", { repo, query })),
+  searchCommits: (repo: string, query: string, limit: number) => runSafely(() => invoke<Commit[]>("search_commits", { repo, query, limit })),
   fetchIdentity: (repo: string | null, scope: "global" | "local") =>
     runSafely(() => invoke<Identity>("identity", { repo, scope })),
   fetchCredentialHelper: (repo: string | null) => runSafely(() => invoke<string>("credential_helper", { repo })),

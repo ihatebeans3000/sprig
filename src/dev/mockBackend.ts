@@ -62,7 +62,7 @@ function demoLog(a: Args): Commit[] {
 
 function demoSearch(a: Args): Commit[] {
   const q = String(a.query ?? "").toLowerCase();
-  return DEMO_COMMITS.filter((c) => c.subject.toLowerCase().includes(q) || c.oid.startsWith(q) || c.authorName.toLowerCase().includes(q)).slice(0, 30);
+  return DEMO_COMMITS.filter((c) => c.subject.toLowerCase().includes(q) || c.oid.startsWith(q) || c.authorName.toLowerCase().includes(q)).slice(0, Number(a.limit ?? 30));
 }
 
 let isCloneCancelled = false;

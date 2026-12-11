@@ -136,9 +136,11 @@ pub async fn tracked_files(repo: String) -> GitResult<Vec<String>> {
     blocking(move || git::history::tracked_files(Path::new(&repo), 200_000)).await
 }
 
+/// limit: how many to read at most (the palette asks for more as its "more" row is chosen). 40 if not given.
 #[tauri::command]
-pub async fn search_commits(repo: String, query: String) -> GitResult<Vec<Commit>> {
-    blocking(move || git::history::search_commits(Path::new(&repo), &query, 40)).await
+pub async fn search_commits(repo: String, query: String, limit: Option<u32>) -> GitResult<Vec<Commit>> {
+    let limit = limit.unwrap_or(40).clamp(1, 2000);
+    blocking(move || git::history::search_commits(Path::new(&repo), &query, limit)).await
 }
 
 /// scope: "global" or "local". Without a repository, reads only global values from the home folder.

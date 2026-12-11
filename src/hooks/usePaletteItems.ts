@@ -1,6 +1,5 @@
-// Palette (⌘T / Shift twice) results: actions, branches, files, commits, tags, recent repos.
+// Palette (⌘T / Shift twice) results: actions, branches, files, commits, tags, recent repos (ranked in lib/paletteRank).
 import { useEffect, useState } from "react";
-import type { IconName } from "@/components/Icon";
 import { useShowInHistory } from "@/components/sidebarMenus";
 import { useFiles } from "@/context/FilesContext";
 import { useRepo } from "@/context/RepoContext";
@@ -8,43 +7,11 @@ import { useRunCommand } from "@/context/ShortcutContext";
 import { useBranchCommands } from "@/hooks/useBranchCommands";
 import { api } from "@/lib/api";
 import { formatRelativeTime, shortParent, shortenOid, splitPath } from "@/lib/format";
-import { rankItems, scoreMatch } from "@/lib/fuzzy";
+import { LIMITS, MORE_STEP, rankPalette, type Extra, type PaletteGroup, type PaletteItem, type Sources } from "@/lib/paletteRank";
 import { COMMANDS, keyLabel } from "@/lib/shortcuts";
 import type { Commit } from "@/lib/types";
 
-export type PaletteGroup = "Actions" | "Branches" | "Files" | "Commits" | "Tags" | "Repositories";
-
-export interface PaletteItem {
-  key: string;
-  group: PaletteGroup;
-  title: string;
-  detail?: string;
-  hint?: string;
-  icon: IconName;
-  searchText?: string;
-  run: () => void;
-  /** Secondary action, run with ⌘↵ / Ctrl+↵. */
-  alt?: { label: string; run: () => void };
-}
-
-type Sources = Record<PaletteGroup, PaletteItem[]>;
-
-const LIMITS: Record<PaletteGroup, number> = { Actions: 5, Branches: 6, Files: 8, Commits: 6, Tags: 4, Repositories: 6 };
-const ORDER: PaletteGroup[] = ["Actions", "Branches", "Files", "Commits", "Tags", "Repositories"];
-
-/** Ranks each group and puts the group with the best match first. Commits are already picked by the backend. */
-export function rankPalette(query: string, sources: Sources): PaletteItem[] {
-  const q = query.trim();
-  if (!q) return [...sources.Repositories.slice(0, 6), ...sources.Branches.slice(0, 4), ...sources.Actions.slice(0, 5)];
-  const ranked = ORDER.map((group) => {
-    const items = group === "Commits"
-      ? sources.Commits.slice(0, LIMITS.Commits)
-      : rankItems(q, sources[group], (i) => i.searchText ?? i.title, LIMITS[group]);
-    const top = group === "Commits" ? 0 : scoreMatch(q, items[0]?.searchText ?? items[0]?.title ?? "") ?? 0;
-    return { items, top };
-  });
-  return ranked.filter((g) => g.items.length > 0).sort((a, b) => b.top - a.top).flatMap((g) => g.items);
-}
+export type { PaletteGroup, PaletteItem } from "@/lib/paletteRank";
 
 function useTrackedFiles(root: string) {
   const [files, setFiles] = useState<string[]>([]);
@@ -74,19 +41,34 @@ function useProjectItems(onOpenRepo: (path: string) => void): PaletteItem[] {
   });
 }
 
-/** Searches commit messages, authors and hashes shortly after typing stops. Drops late results. */
-function useCommitSearch(root: string, query: string) {
-  const [found, setFound] = useState<Commit[]>([]);
+/**
+ * Searches commit messages, authors and hashes shortly after typing stops, up to `limit`. Drops late results.
+ * isCapped: git stopped at the limit, so there may be more.
+ */
+function useCommitSearch(root: string, query: string, limit: number) {
+  const [found, setFound] = useState<{ commits: Commit[]; isCapped: boolean }>({ commits: [], isCapped: false });
   useEffect(() => {
     const q = query.trim();
-    if (q.length < 2) return setFound([]);
+    if (q.length < 2) return setFound({ commits: [], isCapped: false });
     let isStale = false;
     const timer = window.setTimeout(() => {
-      void api.searchCommits(root, q).then((res) => !isStale && setFound(res.success ? res.data : []));
+      void api.searchCommits(root, q, limit).then((res) => {
+        const commits = res.success ? res.data : [];
+        if (!isStale) setFound({ commits, isCapped: commits.length >= limit });
+      });
     }, 180);
     return () => { isStale = true; window.clearTimeout(timer); };
-  }, [root, query]);
+  }, [root, query, limit]);
   return found;
+}
+
+/** Rows each group's "more" row has added, for this query; a new query starts over. */
+function useMore(query: string) {
+  const [more, setMore] = useState<{ query: string; extra: Extra }>({ query: "", extra: {} });
+  if (more.query !== query) setMore({ query, extra: {} }); // Forgets it, so going back to that query starts over too.
+  const extra = more.query === query ? more.extra : {};
+  const onMore = (group: PaletteGroup) => setMore({ query, extra: { ...extra, [group]: (extra[group] ?? 0) + MORE_STEP } });
+  return { extra, onMore };
 }
 
 function useRefItems(): Pick<Sources, "Branches" | "Tags"> {
@@ -142,7 +124,9 @@ export function usePaletteItems(query: string, onOpenRepo: (path: string) => voi
   const show = useShowInHistory();
   const refs = useRefItems();
   const files = useFileItems(repo.root);
-  const commits = useCommitSearch(repo.root, query);
+  const { extra, onMore } = useMore(query);
+  // One step past what is shown, so the next "more" has its commits at hand.
+  const commits = useCommitSearch(repo.root, query, LIMITS.Commits + (extra.Commits ?? 0) + MORE_STEP);
   const projects = useProjectItems(onOpenRepo);
   return rankPalette(query, {
     Actions: COMMANDS.filter((c) => c.id !== "search").map((c) => ({
@@ -150,7 +134,7 @@ export function usePaletteItems(query: string, onOpenRepo: (path: string) => voi
     })),
     ...refs,
     Files: files,
-    Commits: commitItems(commits, show),
+    Commits: commitItems(commits.commits, show),
     Repositories: projects,
-  });
+  }, { extra, onMore, capped: { Commits: commits.isCapped } });
 }

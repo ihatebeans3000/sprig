@@ -1,4 +1,4 @@
-// Search everywhere (⌘T / Shift twice). ↑↓ selects, ↵ opens. ⌘↵ runs the second action.
+// Search everywhere (⌘T / Shift twice). ↑↓ selects, ↵ opens. ⌘↵ runs the second action. A group's "more" row shows more in place.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { usePaletteItems, type PaletteItem } from "@/hooks/usePaletteItems";
@@ -31,6 +31,7 @@ function usePalette(onClose: () => void, onOpenRepo: (path: string) => void) {
   const [query, setQuery] = useState("");
   const items = usePaletteItems(query, onOpenRepo);
   const choose = (item: PaletteItem, alt: boolean) => {
+    if (item.isMore) return item.run();
     onClose();
     if (alt && item.alt) item.alt.run();
     else item.run();
@@ -92,8 +93,8 @@ interface PaletteRowProps {
 
 function PaletteRow({ item, rowRef, isActive, onHover, onChoose }: PaletteRowProps) {
   return (
-    <div ref={rowRef} role="option" aria-selected={isActive} className={isActive ? "pitem pitem--active" : "pitem"}
-      onMouseMove={onHover} onClick={(e) => onChoose(item, IS_MAC ? e.metaKey : e.ctrlKey)}>
+    <div ref={rowRef} role="option" aria-selected={isActive} className={`pitem${isActive ? " pitem--active" : ""}${item.isMore ? " pitem--more" : ""}`}
+      onMouseMove={onHover} onMouseDown={(e) => e.preventDefault()} onClick={(e) => onChoose(item, IS_MAC ? e.metaKey : e.ctrlKey)}>
       <Icon name={item.icon} size={15} />
       <span className="pitem__title">{item.title}</span>
       {item.detail && <span className="pitem__detail">{item.detail}</span>}
@@ -107,7 +108,7 @@ function PaletteFooter({ item }: { item: PaletteItem | undefined }) {
   return (
     <div className="palette__footer">
       <span><kbd className="kbd">↑↓</kbd> move</span>
-      <span><kbd className="kbd">↵</kbd> open</span>
+      <span><kbd className="kbd">↵</kbd> {item?.isMore ? "show more" : "open"}</span>
       {item?.alt && <span><kbd className="kbd">{mod}↵</kbd> {item.alt.label}</span>}
       <span><kbd className="kbd">esc</kbd> close</span>
     </div>
