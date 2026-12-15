@@ -6,6 +6,7 @@ import type { PatchMode, PatchOutcome } from "@/lib/patchTypes";
 import type { RebaseOutcome, RebasePlan, RebaseStep } from "@/lib/rebaseTypes";
 import type { Backup } from "@/lib/recoverTypes";
 import type { StashApplied, SwitchOutcome } from "@/lib/switchTypes";
+import type { Fetched, MovedTag, TagMove } from "@/lib/tagMoveTypes";
 import type { FileContent, HunkAction, Identity } from "@/lib/types";
 
 const call = <T>(cmd: string, args: Record<string, unknown>) => runSafely(() => invoke<T>(cmd, args));
@@ -33,7 +34,11 @@ export const write = {
   rebaseOnto: (repo: string, upstream: string) => call<RebaseOutcome>("rebase_onto", { repo, upstream }),
   abortOperation: (repo: string) => call<void>("abort_operation", { repo }),
   continueOperation: (repo: string) => call<void>("continue_operation", { repo }),
-  fetchRemotes: (repo: string) => call<string>("fetch", { repo }),
+  /** Tags a server made again on another commit don't fail it: they come back in movedTags. */
+  fetchRemotes: (repo: string) => call<Fetched>("fetch", { repo }),
+  /** Where yours and the server's copy of each moved tag point (asks the servers). */
+  describeMovedTags: (repo: string, moved: MovedTag[]) => call<TagMove[]>("describe_moved_tags", { repo, moved }),
+  replaceMovedTags: (repo: string, moved: MovedTag[]) => call<void>("replace_moved_tags", { repo, moved }),
   pullBranch: (repo: string, rebase: boolean) => call<string>("pull", { repo, rebase }),
   pushBranch: (repo: string, forceWithLease: boolean) => call<string>("push", { repo, forceWithLease }),
   pushWithOptions: (repo: string, options: PushOptions) => call<string>("push_branch", { repo, options }),

@@ -90,8 +90,20 @@ pub async fn continue_operation(repo: String) -> GitResult<()> {
 }
 
 #[tauri::command]
-pub async fn fetch(repo: String) -> GitResult<String> {
+pub async fn fetch(repo: String) -> GitResult<git::remote::Fetched> {
     blocking(move || git::remote::fetch(Path::new(&repo))).await
+}
+
+/// Where yours and the server's copy of each moved tag point (asks the servers).
+#[tauri::command]
+pub async fn describe_moved_tags(repo: String, moved: Vec<git::tag_moves::MovedTag>) -> GitResult<Vec<git::tag_moves::TagMove>> {
+    blocking(move || git::tag_moves::describe(Path::new(&repo), &moved)).await
+}
+
+/// Replaces these tags with the server's copy.
+#[tauri::command]
+pub async fn replace_moved_tags(repo: String, moved: Vec<git::tag_moves::MovedTag>) -> GitResult<()> {
+    blocking(move || git::tag_moves::replace(Path::new(&repo), &moved)).await
 }
 
 #[tauri::command]

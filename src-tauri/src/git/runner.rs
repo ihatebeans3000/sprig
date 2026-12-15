@@ -150,7 +150,7 @@ pub fn run(
 }
 
 /// The error for a failed call: git isn't installed (the macOS stub answered), or git's own reason.
-fn failure(args: &[&str], stdout: &[u8], stderr: String, code: Option<i32>) -> GitError {
+pub(super) fn failure(args: &[&str], stdout: &[u8], stderr: String, code: Option<i32>) -> GitError {
     if let Some(e) = missing::from_output(&stderr) {
         return e;
     }

@@ -1,5 +1,6 @@
 import { askFirst, useCommandContext, type CommandContext } from "@/hooks/commandContext";
 import { canPullWithOptions, pullWithOptions } from "@/hooks/pullFlow";
+import { fetchedMessage } from "@/hooks/tagMoveFlow";
 import { FORCE_PUSH_MESSAGE, isNonFastForward, pushWithOptions, sendWithOptions } from "@/hooks/pushFlow";
 import { write } from "@/lib/apiWrite";
 import { fetchRequest, pruneRequest, pullRequest, pushRequest } from "@/lib/gitConfirm";
@@ -9,7 +10,7 @@ const headOf = (ctx: CommandContext) => ctx.repoValue.data.status?.head;
 
 async function fetchAll(ctx: CommandContext) {
   if (!(await askFirst(ctx, fetchRequest(ctx.repoValue.data.remotes)))) return false;
-  return ctx.runTask("Fetching", () => write.fetchRemotes(ctx.root), (msg) => `Fetched. ${msg}`);
+  return ctx.runTask("Fetching", () => write.fetchRemotes(ctx.root), (fetched) => fetchedMessage(ctx, fetched));
 }
 
 /** With confirmations on, the pull dialog (remote branch, rebase, stash) is the confirmation; otherwise pulls the upstream right away. */

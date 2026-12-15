@@ -107,6 +107,8 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
         commands_write::abort_operation,
         commands_write::continue_operation,
         commands_write::fetch,
+        commands_write::describe_moved_tags,
+        commands_write::replace_moved_tags,
         commands_write::pull,
         commands_write::push,
         commands_write::checkout_branch,

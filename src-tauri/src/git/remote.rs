@@ -1,7 +1,8 @@
 //! fetch · pull · push. Auth is left to the user's existing credential helper / SSH agent.
 //! Never prompts (GIT_TERMINAL_PROMPT=0). On failure, returns git's message as is.
 
-use super::runner::{git, run, Access, GitError, GitResult};
+use super::runner::{failure, git, run, Access, GitError, GitResult};
+use super::tag_moves::{self, MovedTag};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -27,10 +28,28 @@ pub fn list(repo: &Path) -> GitResult<Vec<Remote>> {
     Ok(remotes)
 }
 
-/// Fetches from all remotes and prunes deleted remote branches.
-pub fn fetch(repo: &Path) -> GitResult<String> {
-    let out = git(repo, &["fetch", "--all", "--prune", "--tags", "--no-progress"], Access::Write)?;
-    Ok(summary(&out.stderr, "Already up to date."))
+/// What a fetch brought: git's last line, and tags a server made again on another commit (kept as yours, tag_moves.rs).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Fetched {
+    pub summary: String,
+    pub moved_tags: Vec<MovedTag>,
+}
+
+/// Fetches from all remotes and prunes deleted remote branches. Tags a server moved don't make it fail: everything else
+/// came in, and they are listed. Any other failure is fetch's error as before.
+pub fn fetch(repo: &Path) -> GitResult<Fetched> {
+    let args = ["fetch", "--all", "--prune", "--tags", "--no-progress"];
+    let out = run(repo, &args, Access::Write, None, &[0, 1])?;
+    if out.code == Some(0) {
+        return Ok(Fetched { summary: summary(&out.stderr, "Already up to date."), moved_tags: Vec::new() });
+    }
+    let remotes = list(repo)?;
+    let parsed = tag_moves::parse(&out.stderr, (remotes.len() == 1).then(|| remotes[0].name.as_str()));
+    if parsed.has_other_errors || parsed.moved.is_empty() {
+        return Err(failure(&args, &out.stdout, out.stderr, out.code));
+    }
+    Ok(Fetched { summary: String::new(), moved_tags: parsed.moved })
 }
 
 pub fn pull(repo: &Path, rebase: bool) -> GitResult<String> {
@@ -182,7 +201,7 @@ pub fn remove(repo: &Path, name: &str) -> GitResult<()> {
     git(repo, &["remote", "remove", "--", name], Access::Write).map(|_| ())
 }
 
-fn ensure_remote(repo: &Path, name: &str) -> GitResult<()> {
+pub(super) fn ensure_remote(repo: &Path, name: &str) -> GitResult<()> {
     if list(repo)?.iter().any(|r| r.name == name) { Ok(()) } else { Err(GitError::new(format!("There is no remote named {name}."))) }
 }
 
