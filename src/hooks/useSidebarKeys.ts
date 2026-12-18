@@ -2,6 +2,8 @@
 // shows in history; a folder is only stepped on, not opened or closed). → opens a closed folder, or steps into an open
 // one. ← closes an open folder, or steps out to the folder holding the row. ↓ in the filter steps onto the first row.
 // Rows are read from the DOM (every .side-row on screen, in order); the row stepped on carries data-cursor.
+// While the keys move, the list carries data-keys and shows no hover: the row left under a resting mouse would otherwise
+// look like a second selection. Moving the mouse brings hover back.
 import { useRef } from "react";
 import { isPlainKey } from "@/lib/keyGuard";
 
@@ -57,24 +59,40 @@ function handleKey(box: HTMLElement, key: string): boolean {
   return true;
 }
 
+/** Hover off while the keys move, back on when the mouse really moves (WebKit also sends a still one after a scroll). */
+function useKeysHideHover() {
+  const point = useRef("");
+  const onMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    const at = `${e.screenX},${e.screenY}`;
+    if (at === point.current) return;
+    point.current = at;
+    e.currentTarget.removeAttribute("data-keys");
+  };
+  return { onMouseMove, hide: (box: HTMLElement) => box.setAttribute("data-keys", "") };
+}
+
 export function useSidebarKeys() {
   const box = useRef<HTMLDivElement>(null);
+  const hover = useKeysHideHover();
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!box.current || !isPlainKey(e.nativeEvent) || !handleKey(box.current, e.key)) return;
     e.preventDefault();
     e.stopPropagation(); // Not also the Changes list's ↑↓.
+    hover.hide(box.current);
   };
-  /** A click marks the row, so the keys go on from there. */
-  const onMouseDown = (e: React.MouseEvent) => {
-    const row = e.target instanceof Element ? e.target.closest<HTMLElement>(ROW) : null;
-    if (row && box.current) mark(box.current, row);
-  };
+  const onMouseDown = (e: React.MouseEvent) => box.current && markClicked(box.current, e.target);
   const fromFilter = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" || !isPlainKey(e.nativeEvent) || !box.current) return;
     e.preventDefault();
     enterList(box.current);
   };
-  return { box, onKeyDown, onMouseDown, fromFilter };
+  return { listProps: { ref: box, tabIndex: -1, onKeyDown, onMouseDown, onMouseMove: hover.onMouseMove }, fromFilter };
+}
+
+/** A click marks the row, so the keys go on from there. */
+function markClicked(box: HTMLElement, target: EventTarget) {
+  const row = target instanceof Element ? target.closest<HTMLElement>(ROW) : null;
+  if (row) mark(box, row);
 }
 
 /** ↓ in the filter: into the list, on its first row. */

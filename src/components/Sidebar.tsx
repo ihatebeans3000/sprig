@@ -73,7 +73,7 @@ function SidebarSections({ filter, keys }: { filter: string; keys: ReturnType<ty
   const worktrees = useListedWorktrees();
   const [local, remote] = [data.branches.filter((b) => !b.remote), data.branches.filter((b) => b.remote)];
   return (
-    <div className="sidebar__scroll" ref={keys.box} tabIndex={-1} onKeyDown={keys.onKeyDown} onMouseDown={keys.onMouseDown} onContextMenu={openBlank}>
+    <div className="sidebar__scroll" {...keys.listProps} onContextMenu={openBlank}>
       <Section title="Worktrees" count={worktrees.length} onMenu={menuFor("worktrees")}><WorktreeList /></Section>
       <Section title="Branches" count={local.length} action={<NewBranchButton />} onMenu={menuFor("branches", send("local"))}>
         <LocalBranches branches={local} filter={filter} command={commands.local} />

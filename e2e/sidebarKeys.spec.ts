@@ -17,6 +17,20 @@ test("↑↓ after a click steps between branches and shows each in history", as
   await expect(app.page.locator(".sidebar__scroll")).toBeFocused();
 });
 
+const background = (app: App, name: string) => row(app, name).evaluate((el) => getComputedStyle(el).backgroundColor);
+const NONE = "rgba(0, 0, 0, 0)";
+
+test("the row left under a resting mouse shows no hover while the keys move; moving the mouse brings it back", async ({ app }) => {
+  await row(app, "offline-sync").click();
+  await app.page.keyboard.press("ArrowDown");
+  await expect(shown(app)).toHaveText("search-filter");
+  await expect.poll(() => background(app, "offline-sync")).toBe(NONE);
+  const main = await row(app, "main").boundingBox();
+  if (!main) throw new Error("main row not on screen");
+  await app.page.mouse.move(main.x + 40, main.y + main.height / 2);
+  await expect.poll(() => background(app, "main")).not.toBe(NONE);
+});
+
 test("a folder is only stepped on; → opens it and ← closes it", async ({ app }) => {
   await row(app, "search-filter").click();
   await app.page.keyboard.press("ArrowDown");
