@@ -14,6 +14,7 @@ import { useContextMenu } from "@/context/MenuContext";
 import { useRepo } from "@/context/RepoContext";
 import { ColumnGrip, SIDEBAR_COLUMN } from "@/hooks/useColumnResize";
 import type { Branch } from "@/lib/types";
+import { useSidebarKeys } from "@/hooks/useSidebarKeys";
 import { SidebarToggle } from "@/hooks/useSidebarToggle";
 
 export function Sidebar(props: RepoSwitchProps) {
@@ -32,16 +33,18 @@ export function Sidebar(props: RepoSwitchProps) {
   );
 }
 
-/** Filter + worktrees, branches, remotes, tags, stashes. */
+/** Filter + worktrees, branches, remotes, tags, stashes. ↑↓←→ move in the list (useSidebarKeys). */
 function RefsPane() {
   const [filter, setFilter] = useState("");
+  const keys = useSidebarKeys();
   return (
     <>
       <div className="sidebar__filter">
         <Icon name="search" size={14} />
-        <input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter branches and tags" />
+        <input placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={keys.fromFilter}
+          aria-label="Filter branches and tags" />
       </div>
-      <SidebarSections filter={filter} />
+      <SidebarSections filter={filter} keys={keys} />
     </>
   );
 }
@@ -64,13 +67,13 @@ function useSectionMenus() {
   return { commands, send, menuFor, openBlank: (e: React.MouseEvent) => openMenu(e, blankItems(actions)) };
 }
 
-function SidebarSections({ filter }: { filter: string }) {
+function SidebarSections({ filter, keys }: { filter: string; keys: ReturnType<typeof useSidebarKeys> }) {
   const { data } = useRepo();
   const { commands, send, menuFor, openBlank } = useSectionMenus();
   const worktrees = useListedWorktrees();
   const [local, remote] = [data.branches.filter((b) => !b.remote), data.branches.filter((b) => b.remote)];
   return (
-    <div className="sidebar__scroll" onContextMenu={openBlank}>
+    <div className="sidebar__scroll" ref={keys.box} tabIndex={-1} onKeyDown={keys.onKeyDown} onMouseDown={keys.onMouseDown} onContextMenu={openBlank}>
       <Section title="Worktrees" count={worktrees.length} onMenu={menuFor("worktrees")}><WorktreeList /></Section>
       <Section title="Branches" count={local.length} action={<NewBranchButton />} onMenu={menuFor("branches", send("local"))}>
         <LocalBranches branches={local} filter={filter} command={commands.local} />

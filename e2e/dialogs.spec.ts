@@ -17,6 +17,8 @@ test("switching with changes in the way offers to stash them", async ({ app }) =
   await app.flag("__mockBlocked", true);
   await app.page.locator(".side-row[role=treeitem]:not(.side-row--current)", { has: app.page.locator(".side-row__name", { hasText: /^main$/ }) }).dblclick();
   await app.page.locator(".dialog").waitFor();
+  // Enter takes Switch. After a mouse click in the sidebar list (it takes focus for its arrow keys) WebKit draws no ring on it.
+  await expect(app.page.locator(".dialog button", { hasText: "Switch" })).toBeFocused();
   await app.shot("blocked-switch");
 });
 
