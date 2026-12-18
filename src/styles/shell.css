@@ -73,8 +73,9 @@
 .sidebar__filter:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
 .sidebar__scroll { flex: 1; overflow: auto; padding: 4px 0 16px; }
 .sidebar__scroll:focus { outline: none; }
-/* The row the keys stepped on (useSidebarKeys); a branch or tag shown in history already has its own background. */
-.sidebar__scroll:focus .side-row[data-cursor]:not(.side-row--shown) { background: var(--bg-hover); color: var(--text); }
+/* The row the keys stepped on (useSidebarKeys), when it isn't the one shown in history (a folder, a stash): a ring, as in
+   the commit's file list, so it can't be taken for the shown row or the hovered one, whose backgrounds look alike. */
+.sidebar__scroll:focus .side-row[data-cursor]:not(.side-row--shown) { box-shadow: inset 0 0 0 1px var(--accent); color: var(--text); }
 
 .side-section + .side-section { margin-top: 8px; }
 .side-section__head { display: flex; align-items: center; padding-right: 8px; }
