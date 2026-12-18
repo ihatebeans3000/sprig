@@ -35,6 +35,11 @@ const forgotten = new Set<string>();
 /** window.__mockPrepared = "…": the message git prepared for the next commit (after a squash merge). */
 const preparedMessage = () => (window as unknown as { __mockPrepared?: string }).__mockPrepared ?? null;
 const hasSubmodules = () => (window as unknown as { __mockSubmodules?: boolean }).__mockSubmodules === true;
+/** window.__mockTheme = "paper": the saved settings use that theme preset (README screenshots). */
+const themeOverride = () => {
+  const theme = (window as unknown as { __mockTheme?: string }).__mockTheme;
+  return theme ? { theme } : {};
+};
 const DEMO_SUBMODULES = [
   { name: "libs/charts", path: "libs/charts", url: "https://github.com/example/charts.git", recorded: "c4a1".padEnd(40, "0"), current: "c4a1".padEnd(40, "0"), state: "ok", hasChanges: false },
   { name: "third_party/sodium", path: "third_party/sodium", url: "https://github.com/example/sodium.git", recorded: "5d10".padEnd(40, "0"), current: "5d2f".padEnd(40, "0"), state: "moved", hasChanges: true },
@@ -126,7 +131,7 @@ const readHandlers: Record<string, (args: Args) => unknown> = {
   search_commits: demoSearch,
   identity: (a) => (a.scope === "global" ? { name: "Minji Park", email: "minji@example.com" } : { name: "", email: "" }),
   credential_helper: () => "osxkeychain",
-  get_settings: () => demoSettings,
+  get_settings: () => ({ ...demoSettings, ...themeOverride() }),
   git_info: () => (hasNoGit() ? NO_GIT : { source: "path", path: "/usr/bin/git", version: "git version 2.50.1", error: null, canInstallTools: false }),
   install_command_line_tools: () => null,
   command_line_tools_installer_open: () => false,

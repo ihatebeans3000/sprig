@@ -11,7 +11,8 @@
     "golden": "playwright test",
     "golden:update": "playwright test --update-snapshots=all",
     "golden:report": "playwright show-report e2e/report",
-    "golden:compare": "node e2e/compare.mjs"
+    "golden:compare": "node e2e/compare.mjs",
+    "readme:shots": "playwright test -c e2e/readme.config.ts && pngquant --force --skip-if-larger --ext .png --quality 80-95 docs/readme/*.png"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

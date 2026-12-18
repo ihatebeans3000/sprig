@@ -1,75 +1,110 @@
-# Sprig
+<div align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="112" alt="">
+  <h1>Sprig</h1>
+  <p>A git client for macOS and Windows that runs the git you already have.<br>
+  The branch graph, staging line by line, and a search that finds anything, all within reach of the keyboard.</p>
+  <p><b>English</b> · <a href="README.ko.md">한국어</a></p>
+</div>
 
-A git client for Mac and Windows. Tauri 2 + React + TypeScript; git operations are done in Rust by calling the `git` CLI.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/history-light.png">
+  <img src="docs/readme/history-dark.png" alt="Sprig's history view: the branch graph, a commit's message, its changed files and diff">
+</picture>
 
-## Running
+## History you can read
 
-```sh
-pnpm install
-pnpm tauri dev            # dev run (hot reload)
-pnpm tauri build --debug --no-bundle   # debug executable: src-tauri/target/debug/sprig
-pnpm tauri build          # release build (.app / .dmg; build Windows on Windows)
-```
+Every branch on one graph, with merges drawn as curves and stashes as gray lines off the commits they were made on.
+Pick a commit to read its message (issue numbers and links work), the files it changed and the diff, inline or side by
+side. Show all branches, the current one, a single branch or tag, or one file's history. Hide the branches you don't
+care about with the eye in the sidebar.
 
-To check the UI in a browser only: `pnpm dev`, then http://localhost:1420 (the mock backend is attached).
+## Stage exactly what you mean
 
-## Logo and app icons
+<img src="docs/readme/changes.png" alt="The Changes view: unstaged and staged files, a diff and the commit box">
 
-The sources are the SVGs in `design/logo/` (option 1: graph branch, sprout color, dark background, optically centered).
-`sprig-icon-mac.svg` follows the Apple grid (824 tile + 100 margin, shadow), `sprig-icon-win.svg` is a tile with no margin,
-and `sprig-github.png` is for the GitHub OAuth app logo. To regenerate the icons:
+Stage, unstage or discard a file, a folder, a hunk or just the lines you select. Commit with <kbd>⌘</kbd><kbd>↵</kbd>,
+or commit and push with <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd>. Amend is there too, though not for a commit that's
+already pushed. Discarded something by mistake? **Restore discarded changes** brings it back.
 
-```sh
-cd design/logo && for f in sprig-icon-mac sprig-icon-win sprig-github; do rsvg-convert $f.svg -o $f.png; done && cd ../..
-pnpm tauri icon design/logo/sprig-icon-mac.png -o /tmp/sprig-mac   # take icon.icns, icon.png, 32x32, 128x128(@2x) from here
-pnpm tauri icon design/logo/sprig-icon-win.png -o /tmp/sprig-win   # take icon.ico, Square*Logo, StoreLogo from here
-```
+## Find anything with ⌘T
 
-The unbundled executable (`target/debug/sprig`) may show the default icon in the Dock. To see the icon as well, run
-`pnpm tauri build --debug --bundles app`, then `open src-tauri/target/debug/bundle/macos/Sprig.app`.
+<img src="docs/readme/search.png" alt="Search everywhere: files and commits matching a query">
 
-## GitHub sign-in (OAuth)
+One box for actions, branches, files, commits (message, author or hash), tags and recent repositories. Press
+<kbd>⌘</kbd><kbd>T</kbd> or <kbd>⇧</kbd> twice. <kbd>↵</kbd> opens, <kbd>⌘</kbd><kbd>↵</kbd> runs the second action
+(check out a branch, show a file's history). Long groups end in a **more** row that shows the next ones in place.
 
-[Sign In with GitHub] under Settings > Accounts > Add Account > GitHub uses the OAuth Device Flow. No client secret is used;
-the client ID (a public value) of the Sprig OAuth App registered on GitHub goes in `SPRIG_CLIENT_ID` in `src-tauri/src/github_oauth.rs`.
-To test with a different app, override it at build or run time with `SPRIG_GITHUB_CLIENT_ID=<id>`.
+## Read code without leaving
 
-In that OAuth App's settings, turn **Enable Device Flow** on and **Expire user access tokens** off. Sprig can't refresh tokens yet,
-so when it receives an expiring token it doesn't store it and tells you to turn that setting off.
+<img src="docs/readme/files.png" alt="The Files view: the file tree and a file open in the editor">
 
-The requested scopes are `repo read:org workflow`. The received token is never passed to the UI; it is stored in the git credential helper (keychain).
-Removing the account leaves the authorization on GitHub, so to disconnect completely, revoke Sprig under GitHub > Settings > Applications.
+Browse the working tree, edit and save, and see which lines changed since the last commit or since the branch started.
+Blame, a file's history, comparing a file with another branch, find in files (<kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd>) and
+go to definition are all in the Files view.
 
-## Tests
+## Rewrite history, then undo it if you need to
 
-```sh
-cd src-tauri && cargo test        # git operations and IPC contract checks against temporary repositories (21)
-pnpm build                         # type check + bundle
-```
+<img src="docs/readme/edit-history.png" alt="Edit history: pick, reword, squash, fixup or drop each commit">
 
-## Features
+**Edit history from here** reorders, rewords, squashes, fixes up or drops commits. Sprig sets your uncommitted changes
+aside and puts them back afterwards, and warns when the commits are already pushed. **Branch history** undoes a reset,
+an amend or a rebase.
 
-- **Changes**: Unstaged/Staged/Conflicts lists (switch between list and folder tree), stage/unstage/discard per file or folder, stage/unstage/discard per hunk, commit (+amend: blocked for commits already pushed to the remote; turning amend on fills in the last message)
-- **History**: lane graph (merge and branch curves), virtual scrolling and paged loading, current branch / all branches / a specific branch or tag / file history, ↑↓ navigation, commit details (message, changed files, diff)
-- **Commit context menu**: copy hash or message, create a branch or tag here, checkout (detached), cherry-pick, revert, reset soft/mixed/hard
-- **Sidebar**: branches as a `/` folder tree (local and remote), tags, stashes, filter. Click to show its history, double-click to check out, right-click for merge/rename/delete/new branch/tag/copy, stash apply/pop/drop
-- **Remote**: fetch / pull (optional rebase) / push (sets the upstream automatically; asks to force-with-lease when rejected), background fetch (interval in minutes in settings, 0 turns it off)
-- **Operations in progress**: when a merge, rebase, cherry-pick or revert stops, a banner appears at the top with Continue/Abort; conflicted files get Ours/Theirs
-- **Search everywhere**: ⌘T (Ctrl+T on Windows) or Shift twice. Actions, branches, files, commits (message, author, hash), tags, recent repositories. ↵ opens, ⌘↵ runs the secondary action (checkout, open in editor)
-- **Settings (⌘,)**: font size, default history scope, tree view, discard confirmation, editor command, git path (shows the version), pull rebase, auto fetch, diff context lines and ignore whitespace
-- **Accounts**: commit author (global and this repository), hosting accounts (GitHub/GitLab/other). Tokens go only into the OS keychain via the git credential helper; Sprig stores only the host and username
-- **Shortcuts**: on macOS, the same shortcuts as the menu bar (File, View, Repository); on Windows, the frontend handles the same keys with Ctrl. The list is in Settings > Shortcuts
-- **Auto refresh**: watches the working tree and .git (700ms debounce) and reloads on window focus. History is reloaded only when refs have changed
-- Reopens the last opened repository on startup
-- **Themes (Settings > Theme)**: 4 presets (Sprig Night, Graphite, Midnight, Paper = light), 8 directly settable colors (accent, background, sidebar, text, added, modified, deleted, conflict), fonts (UI and code), font size, code font size, tab width, density, corner radius, sidebar width. Changes preview instantly and are saved
-- **macOS window**: the title bar overlays the content (drag the window by the toolbar or sidebar header); two sliders in Theme set the opacity of the sidebar/toolbar and of the content separately (blurred behind with the macOS sidebar effect). Dialogs, the search palette and menus are always opaque
-- **Repository switching**: click the repository name at the top of the sidebar for the list of recent repositories. Right-click to open in Finder or the editor, or copy the path
-- **Author avatars**: only avatars registered with the repository's remote (by name for GitLab remotes, by the commit's account for GitHub remotes, using the token stored in git), then Gravatar, otherwise initials. "Initials only" in Settings > Accounts turns off external requests
-- **Account connections (Settings > Accounts)**: GitHub, GitLab, Bitbucket, Gitea. "Create a token in the browser" opens the token page with the permissions pre-filled; paste the token and it is verified with the server, which shows the name and avatar. Tokens go only into the git credential (keychain)
-- **Remote management**: right-click a remote name under Remotes to add, edit (name, URL), delete or copy the URL. Labels in history distinguish the current branch (check), local, remote (hosting logo) and tags
-- Opening a repository starts in the history (graph) view
-- The webview's default context menu (Reload, Inspect Element) is not shown. With text selected, only Copy; input fields get the system edit menu
+## And also
 
-## References
+- **Branches and remotes**: a folder tree with a filter and arrow keys, fetch, pull (rebase, stash first) and push (another name, tags, force with lease). A server that made a tag again on another commit gets a **Review…** instead of an error
+- **Worktrees and submodules**: open and remove worktrees, and see which one has a branch checked out. Set up, open, add and remove submodules
+- **Merging**: merge (squash too), cherry-pick, revert, reset soft, mixed or hard, apply a patch, and Git Flow features, releases and hotfixes
+- **Conflicts**: pick a side for each conflict in the editor, <kbd>⌘</kbd><kbd>S</kbd> saves and marks the file resolved, and a banner offers Continue or Abort
+- **Hosting**: open the pull request or merge request page on GitHub and GitLab, open the repository in your editor or terminal, or the branch on the web
+- **Accounts**: sign in to GitHub, or connect GitLab, Bitbucket and Gitea with a token. Tokens go only into your OS keychain, through git's credential helper
+- **Images**: before and after for changed pictures, and SVGs as text or as pictures
+- **Tabs**: several repositories side by side; drag to reorder
+- **Looks**: four themes (Sprig Night, Graphite, Midnight, Paper) and your own colours, fonts and density. A translucent window on macOS, and 120 Hz on ProMotion displays
+- **Always current**: Sprig watches the working tree and reloads by itself, and can fetch in the background
 
-The git command arguments were based on `src/Commands` in [SourceGit](https://github.com/sourcegit-scm/sourcegit) (MIT). No code was copied from it.
+## Install
+
+Download the latest build from [Releases](../../releases/latest):
+
+| | File |
+|---|---|
+| macOS (Apple silicon) | `Sprig_<version>_aarch64.dmg` |
+| Windows 10 and 11 (x64) | `Sprig_<version>_x64-setup.exe` |
+
+Sprig uses the `git` on your computer. If it can't find one, it helps you install it first.
+
+The builds aren't code-signed. On macOS, open Sprig once from **System Settings → Privacy & Security → Open Anyway**, or
+run `xattr -dr com.apple.quarantine /Applications/Sprig.app`. On Windows, choose **More info → Run anyway** in the
+SmartScreen prompt.
+
+## Keyboard
+
+| | macOS |
+|---|---|
+| Search everywhere | <kbd>⌘</kbd><kbd>T</kbd> or <kbd>⇧</kbd> <kbd>⇧</kbd> |
+| Changes, History, Files | <kbd>⌘</kbd><kbd>1</kbd> <kbd>⌘</kbd><kbd>2</kbd> <kbd>⌘</kbd><kbd>3</kbd> |
+| Stage or unstage the selection | <kbd>↵</kbd> or <kbd>⌘</kbd><kbd>S</kbd> |
+| Stage everything | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>S</kbd> |
+| Discard the selection | <kbd>⌫</kbd> |
+| Commit / commit and push | <kbd>⌘</kbd><kbd>↵</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd> |
+| Fetch / pull / push | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>F</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> (add <kbd>⌥</kbd> for options) |
+| New branch / stash | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>B</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd> |
+| Find in files | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd> |
+| Show or hide the sidebar | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>S</kbd> |
+| Next or previous tab | <kbd>⌃</kbd><kbd>Tab</kbd> / <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Tab</kbd> |
+| Settings | <kbd>⌘</kbd><kbd>,</kbd> |
+
+On Windows, use <kbd>Ctrl</kbd> for <kbd>⌘</kbd> and <kbd>Alt</kbd> for <kbd>⌥</kbd>. The full list is in
+**Settings → Shortcuts**.
+
+## Building
+
+See [docs/development.md](docs/development.md) for running from source, the tests, releases, the app icons and the
+GitHub sign-in setup.
+
+## Credits
+
+The git command arguments were based on `src/Commands` in [SourceGit](https://github.com/sourcegit-scm/sourcegit) (MIT).
+No code was copied from it. Fonts: [Pretendard](https://github.com/orioncactus/pretendard) and
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1.
