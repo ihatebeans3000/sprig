@@ -103,6 +103,10 @@ On Windows, use <kbd>Ctrl</kbd> for <kbd>âŒ˜</kbd> and <kbd>Alt</kbd> for <kbd>â
 See [docs/development.md](docs/development.md) for running from source, the tests, releases, the app icons and the
 GitHub sign-in setup.
 
+## License
+
+[MIT](LICENSE)
+
 ## Credits
 
 The git command arguments were based on `src/Commands` in [SourceGit](https://github.com/sourcegit-scm/sourcegit) (MIT).

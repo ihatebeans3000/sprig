@@ -104,6 +104,10 @@ Windows에서는 <kbd>⌘</kbd> 대신 <kbd>Ctrl</kbd>, <kbd>⌥</kbd> 대신 <k
 소스에서 실행하기, 테스트, 릴리스, 앱 아이콘, GitHub 로그인 설정은 [docs/development.md](docs/development.md)(영어)에
 있습니다.
 
+## 라이선스
+
+[MIT](LICENSE)
+
 ## 참고와 크레딧
 
 git 명령 인자는 [SourceGit](https://github.com/sourcegit-scm/sourcegit)(MIT)의 `src/Commands`를 참고했고, 코드는
