@@ -56,7 +56,7 @@ blame, 파일 히스토리, 다른 브랜치와 파일 비교, 파일 내용 검
 
 - 브랜치와 태그를 폴더 트리로 보여 주고, 필터와 방향키로 이동
 - fetch, pull(rebase, 먼저 stash), push(다른 이름으로, 태그 포함, force with lease). fetch 중에 서버의 같은 태그가
-  다른 커밋을 가리키면 내 태그는 그대로 두고, **Review…**에서 두 커밋을 확인한 뒤 바꿀 수 있음
+  다른 커밋을 가리키면 내 태그는 그대로 두고, **Review…** 창에서 두 커밋을 확인한 뒤 바꿀 수 있음
 - merge(squash 포함), cherry-pick, revert, reset(soft, mixed, hard), 패치 적용, Git Flow
 - 충돌은 편집기에서 하나씩 한쪽을 고르고, 저장하면 해결로 표시. 그다음 Continue나 Abort
 - 워크트리(열기, 지우기, 브랜치가 어느 워크트리에 체크아웃돼 있는지 표시), 서브모듈(설정, 열기, 추가, 제거)
