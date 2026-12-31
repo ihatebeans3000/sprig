@@ -27,6 +27,12 @@ pnpm golden                    # screenshot and behaviour tests in WebKit agains
 `pnpm readme:shots` takes the pictures in `docs/readme/` from the mock repository (`e2e/readme.shots.ts`): the app at
 2x as in the macOS window, framed with drawn traffic lights, then compressed with `pngquant` (`brew install pngquant`).
 
+## Korean README
+
+GitHub lets the browser break Korean text between any two syllables, and a README can't change that with CSS.
+`README.ko.md` therefore has invisible word joiners (U+2060) inside its words, so lines break only at spaces. After
+editing it, run `pnpm readme:ko` to put them back (`scripts/readme-ko-keep-words.mjs`).
+
 ## Releases
 
 Every push to `main` runs `.github/workflows/release.yml`. The commit types since the last release pick the version:

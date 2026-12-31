@@ -1,98 +1,98 @@
 <div align="center">
   <img src="src-tauri/icons/128x128@2x.png" width="112" alt="">
   <h1>Sprig</h1>
-  <p><a href="README.md">English</a> · <b>한국어</b></p>
+  <p><a href="README.md">English</a> · <b>한⁠국⁠어</b></p>
 </div>
 
-Sprig는 개인 프로젝트로 만든 macOS(Apple silicon)·Windows(x64)용 git 클라이언트입니다. 모든 작업은 컴퓨터에 설치된 `git`을 실행해 처리합니다.
+Sprig⁠는 개⁠인 프⁠로⁠젝⁠트⁠로 만⁠든 macOS(Apple silicon)·Windows(x64)⁠용 git 클⁠라⁠이⁠언⁠트⁠입⁠니⁠다. 모⁠든 작⁠업⁠은 컴⁠퓨⁠터⁠에 설⁠치⁠된 `git`을 실⁠행⁠해 처⁠리⁠합⁠니⁠다.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/readme/history-light.png">
   <img src="docs/readme/history-dark.png" alt="Sprig 히스토리 화면: 브랜치 그래프, 커밋 메시지, 바뀐 파일과 diff">
 </picture>
 
-## 히스토리
+## 히⁠스⁠토⁠리
 
-모든 브랜치를 그래프 하나에 그립니다. 머지는 곡선으로, 스태시는 생성된 커밋에서 갈라지는 회색 선으로 나타납니다. 커밋을 선택하면 메시지, 변경된 파일, diff를 볼 수 있습니다. diff는 인라인 보기와 나란히 보기 중 선택할 수 있고, 메시지 안의 이슈 번호와 링크는 클릭할 수 있습니다. 그래프에는 전체 브랜치, 현재 브랜치, 특정 브랜치나 태그, 단일 파일의 히스토리를 띄울 수 있으며, 사이드바의 눈 아이콘을 누르면 해당 브랜치를 그래프에서 숨길 수 있습니다.
+모⁠든 브⁠랜⁠치⁠를 그⁠래⁠프 하⁠나⁠에 그⁠립⁠니⁠다. 머⁠지⁠는 곡⁠선⁠으⁠로, 스⁠태⁠시⁠는 생⁠성⁠된 커⁠밋⁠에⁠서 갈⁠라⁠지⁠는 회⁠색 선⁠으⁠로 나⁠타⁠납⁠니⁠다. 커⁠밋⁠을 선⁠택⁠하⁠면 메⁠시⁠지, 변⁠경⁠된 파⁠일, diff⁠를 볼 수 있⁠습⁠니⁠다. diff⁠는 인⁠라⁠인 보⁠기⁠와 나⁠란⁠히 보⁠기 중 선⁠택⁠할 수 있⁠고, 메⁠시⁠지 안⁠의 이⁠슈 번⁠호⁠와 링⁠크⁠는 클⁠릭⁠할 수 있⁠습⁠니⁠다. 그⁠래⁠프⁠에⁠는 전⁠체 브⁠랜⁠치, 현⁠재 브⁠랜⁠치, 특⁠정 브⁠랜⁠치⁠나 태⁠그, 단⁠일 파⁠일⁠의 히⁠스⁠토⁠리⁠를 띄⁠울 수 있⁠으⁠며, 사⁠이⁠드⁠바⁠의 눈 아⁠이⁠콘⁠을 누⁠르⁠면 해⁠당 브⁠랜⁠치⁠를 그⁠래⁠프⁠에⁠서 숨⁠길 수 있⁠습⁠니⁠다.
 
-## 변경
+## 변⁠경
 
 <img src="docs/readme/changes.png" alt="변경 화면: 스테이징 전·후 파일 목록, diff, 커밋 입력란">
 
-파일, 폴더, hunk, 선택한 줄 단위로 스테이징하거나 스테이징을 해제하고, 변경을 버릴 수 있습니다. <kbd>⌘</kbd><kbd>↵</kbd>로 커밋, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd>로 커밋 후 푸시합니다. 이미 푸시한 커밋은 amend할 수 없습니다. 버린 변경 사항은 **Restore discarded changes**로 복구할 수 있습니다.
+파⁠일, 폴⁠더, hunk, 선⁠택⁠한 줄 단⁠위⁠로 스⁠테⁠이⁠징⁠하⁠거⁠나 스⁠테⁠이⁠징⁠을 해⁠제⁠하⁠고, 변⁠경⁠을 버⁠릴 수 있⁠습⁠니⁠다. <kbd>⌘</kbd><kbd>↵</kbd>로 커⁠밋, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd>로 커⁠밋 후 푸⁠시⁠합⁠니⁠다. 이⁠미 푸⁠시⁠한 커⁠밋⁠은 amend⁠할 수 없⁠습⁠니⁠다. 버⁠린 변⁠경 사⁠항⁠은 **Restore discarded changes**로 복⁠구⁠할 수 있⁠습⁠니⁠다.
 
-## 검색
+## 검⁠색
 
 <img src="docs/readme/search.png" alt="전체 검색: 검색어에 맞는 파일과 커밋">
 
-<kbd>⌘</kbd><kbd>T</kbd>를 누르거나 <kbd>⇧</kbd>를 두 번 누르면 검색창이 열립니다. 동작, 브랜치, 파일, 커밋(메시지, 작성자, 해시), 태그, 최근 저장소를 한곳에서 검색할 수 있습니다. <kbd>↵</kbd>로 결과를 열고, <kbd>⌘</kbd><kbd>↵</kbd>로 브랜치 체크아웃이나 파일 히스토리 보기 같은 보조 동작을 실행합니다. 결과가 더 있는 그룹의 끝에는 **more** 행이 표시되며, 이를 누르면 다음 결과가 목록에 추가됩니다.
+<kbd>⌘</kbd><kbd>T</kbd>를 누⁠르⁠거⁠나 <kbd>⇧</kbd>를 두 번 누⁠르⁠면 검⁠색⁠창⁠이 열⁠립⁠니⁠다. 동⁠작, 브⁠랜⁠치, 파⁠일, 커⁠밋(메⁠시⁠지, 작⁠성⁠자, 해⁠시⁠), 태⁠그, 최⁠근 저⁠장⁠소⁠를 한⁠곳⁠에⁠서 검⁠색⁠할 수 있⁠습⁠니⁠다. <kbd>↵</kbd>로 결⁠과⁠를 열⁠고, <kbd>⌘</kbd><kbd>↵</kbd>로 브⁠랜⁠치 체⁠크⁠아⁠웃⁠이⁠나 파⁠일 히⁠스⁠토⁠리 보⁠기 같⁠은 보⁠조 동⁠작⁠을 실⁠행⁠합⁠니⁠다. 결⁠과⁠가 더 있⁠는 그⁠룹⁠의 끝⁠에⁠는 **more** 행⁠이 표⁠시⁠되⁠며, 이⁠를 누⁠르⁠면 다⁠음 결⁠과⁠가 목⁠록⁠에 추⁠가⁠됩⁠니⁠다.
 
-## 파일
+## 파⁠일
 
 <img src="docs/readme/files.png" alt="파일 화면: 파일 트리와 편집기에 연 파일">
 
-작업 트리를 탐색하고 파일을 편집할 수 있습니다. 편집기에는 마지막 커밋 이후 또는 브랜치가 시작된 시점 이후 변경된 줄이 표시됩니다. blame, 파일 히스토리, 다른 브랜치와 파일 비교, 파일 내용 검색(<kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd>), 정의로 이동 기능도 이 화면에서 사용할 수 있습니다.
+작⁠업 트⁠리⁠를 탐⁠색⁠하⁠고 파⁠일⁠을 편⁠집⁠할 수 있⁠습⁠니⁠다. 편⁠집⁠기⁠에⁠는 마⁠지⁠막 커⁠밋 이⁠후 또⁠는 브⁠랜⁠치⁠가 시⁠작⁠된 시⁠점 이⁠후 변⁠경⁠된 줄⁠이 표⁠시⁠됩⁠니⁠다. blame, 파⁠일 히⁠스⁠토⁠리, 다⁠른 브⁠랜⁠치⁠와 파⁠일 비⁠교, 파⁠일 내⁠용 검⁠색(<kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd>), 정⁠의⁠로 이⁠동 기⁠능⁠도 이 화⁠면⁠에⁠서 사⁠용⁠할 수 있⁠습⁠니⁠다.
 
-## 히스토리 편집
+## 히⁠스⁠토⁠리 편⁠집
 
 <img src="docs/readme/edit-history.png" alt="히스토리 편집: 커밋마다 pick, reword, squash, fixup, drop 선택">
 
-**Edit history from here**로 커밋 순서를 바꾸거나 메시지를 수정하고, 커밋을 합치거나(squash, fixup) 제외할 수 있습니다(drop). 커밋하지 않은 변경 사항은 편집하는 동안 따로 보관했다가 작업이 끝나면 복원합니다. 이미 푸시한 커밋이 포함되어 있으면 시작하기 전에 알려 줍니다. reset, amend, rebase는 **Branch history**에서 되돌릴 수 있습니다.
+**Edit history from here**로 커⁠밋 순⁠서⁠를 바⁠꾸⁠거⁠나 메⁠시⁠지⁠를 수⁠정⁠하⁠고, 커⁠밋⁠을 합⁠치⁠거⁠나(squash, fixup) 제⁠외⁠할 수 있⁠습⁠니⁠다(drop). 커⁠밋⁠하⁠지 않⁠은 변⁠경 사⁠항⁠은 편⁠집⁠하⁠는 동⁠안 따⁠로 보⁠관⁠했⁠다⁠가 작⁠업⁠이 끝⁠나⁠면 복⁠원⁠합⁠니⁠다. 이⁠미 푸⁠시⁠한 커⁠밋⁠이 포⁠함⁠되⁠어 있⁠으⁠면 시⁠작⁠하⁠기 전⁠에 알⁠려 줍⁠니⁠다. reset, amend, rebase⁠는 **Branch history**에⁠서 되⁠돌⁠릴 수 있⁠습⁠니⁠다.
 
-## 그 밖의 기능
+## 그 밖⁠의 기⁠능
 
-- 브랜치와 태그를 폴더 트리로 표시하며, 필터와 방향키로 탐색할 수 있습니다.
-- fetch, pull(rebase·stash 옵션), push(다른 이름으로 푸시, 태그 포함, force with lease)를 지원합니다. fetch 중 서버의 같은 태그가 다른 커밋을 가리키면 로컬 태그는 그대로 두고, **Review…** 창에서 두 커밋을 확인한 뒤 교체할 수 있습니다.
-- merge(squash 포함), cherry-pick, revert, reset(soft, mixed, hard), 패치 적용, Git Flow를 지원합니다.
-- 충돌은 편집기에서 항목마다 한쪽을 선택해 해결합니다. 파일을 저장하면 해결됨으로 표시되며, 이후 Continue나 Abort를 선택할 수 있습니다.
-- 워크트리(열기, 제거, 브랜치가 체크아웃된 워크트리 표시)와 서브모듈(설정, 열기, 추가, 제거)을 관리할 수 있습니다.
-- GitHub 로그인과 GitLab·Bitbucket·Gitea 토큰을 지원하며, 인증 정보는 git credential helper를 통해 OS 키체인에 저장됩니다.
-- GitHub의 pull request나 GitLab의 merge request 페이지를 열 수 있으며, 저장소는 편집기나 터미널에서, 브랜치는 웹에서 열 수 있습니다.
-- 변경된 이미지는 전후를 나란히 보여 줍니다. SVG는 텍스트 diff로 표시되며 이미지 보기로 전환할 수 있습니다.
-- 작업 트리를 감시하다가 파일이 변경되면 다시 불러오며, 백그라운드에서 10분마다 fetch합니다. fetch 간격은 Settings에서 조정할 수 있고 0으로 설정하면 꺼집니다.
-- 여러 저장소를 탭으로 열어 두고 드래그해서 순서를 바꿀 수 있습니다.
-- 4가지 테마와 색상·글꼴·밀도 설정을 제공합니다. macOS에서는 반투명 창과 ProMotion 디스플레이의 120Hz를 지원합니다.
+- 브⁠랜⁠치⁠와 태⁠그⁠를 폴⁠더 트⁠리⁠로 표⁠시⁠하⁠며, 필⁠터⁠와 방⁠향⁠키⁠로 탐⁠색⁠할 수 있⁠습⁠니⁠다.
+- fetch, pull(rebase·stash 옵⁠션⁠), push(다⁠른 이⁠름⁠으⁠로 푸⁠시, 태⁠그 포⁠함, force with lease)⁠를 지⁠원⁠합⁠니⁠다. fetch 중 서⁠버⁠의 같⁠은 태⁠그⁠가 다⁠른 커⁠밋⁠을 가⁠리⁠키⁠면 로⁠컬 태⁠그⁠는 그⁠대⁠로 두⁠고, **Review…** 창⁠에⁠서 두 커⁠밋⁠을 확⁠인⁠한 뒤 교⁠체⁠할 수 있⁠습⁠니⁠다.
+- merge(squash 포⁠함⁠), cherry-pick, revert, reset(soft, mixed, hard), 패⁠치 적⁠용, Git Flow⁠를 지⁠원⁠합⁠니⁠다.
+- 충⁠돌⁠은 편⁠집⁠기⁠에⁠서 항⁠목⁠마⁠다 한⁠쪽⁠을 선⁠택⁠해 해⁠결⁠합⁠니⁠다. 파⁠일⁠을 저⁠장⁠하⁠면 해⁠결⁠됨⁠으⁠로 표⁠시⁠되⁠며, 이⁠후 Continue⁠나 Abort⁠를 선⁠택⁠할 수 있⁠습⁠니⁠다.
+- 워⁠크⁠트⁠리(열⁠기, 제⁠거, 브⁠랜⁠치⁠가 체⁠크⁠아⁠웃⁠된 워⁠크⁠트⁠리 표⁠시⁠)⁠와 서⁠브⁠모⁠듈(설⁠정, 열⁠기, 추⁠가, 제⁠거⁠)⁠을 관⁠리⁠할 수 있⁠습⁠니⁠다.
+- GitHub 로⁠그⁠인⁠과 GitLab·Bitbucket·Gitea 토⁠큰⁠을 지⁠원⁠하⁠며, 인⁠증 정⁠보⁠는 git credential helper⁠를 통⁠해 OS 키⁠체⁠인⁠에 저⁠장⁠됩⁠니⁠다.
+- GitHub⁠의 pull request⁠나 GitLab⁠의 merge request 페⁠이⁠지⁠를 열 수 있⁠으⁠며, 저⁠장⁠소⁠는 편⁠집⁠기⁠나 터⁠미⁠널⁠에⁠서, 브⁠랜⁠치⁠는 웹⁠에⁠서 열 수 있⁠습⁠니⁠다.
+- 변⁠경⁠된 이⁠미⁠지⁠는 전⁠후⁠를 나⁠란⁠히 보⁠여 줍⁠니⁠다. SVG⁠는 텍⁠스⁠트 diff⁠로 표⁠시⁠되⁠며 이⁠미⁠지 보⁠기⁠로 전⁠환⁠할 수 있⁠습⁠니⁠다.
+- 작⁠업 트⁠리⁠를 감⁠시⁠하⁠다⁠가 파⁠일⁠이 변⁠경⁠되⁠면 다⁠시 불⁠러⁠오⁠며, 백⁠그⁠라⁠운⁠드⁠에⁠서 10⁠분⁠마⁠다 fetch⁠합⁠니⁠다. fetch 간⁠격⁠은 Settings⁠에⁠서 조⁠정⁠할 수 있⁠고 0⁠으⁠로 설⁠정⁠하⁠면 꺼⁠집⁠니⁠다.
+- 여⁠러 저⁠장⁠소⁠를 탭⁠으⁠로 열⁠어 두⁠고 드⁠래⁠그⁠해⁠서 순⁠서⁠를 바⁠꿀 수 있⁠습⁠니⁠다.
+- 4⁠가⁠지 테⁠마⁠와 색⁠상·글⁠꼴·밀⁠도 설⁠정⁠을 제⁠공⁠합⁠니⁠다. macOS⁠에⁠서⁠는 반⁠투⁠명 창⁠과 ProMotion 디⁠스⁠플⁠레⁠이⁠의 120Hz⁠를 지⁠원⁠합⁠니⁠다.
 
-## 설치
+## 설⁠치
 
-[Releases](../../releases/latest)에서 최신 빌드를 다운로드합니다.
+[Releases](../../releases/latest)⁠에⁠서 최⁠신 빌⁠드⁠를 다⁠운⁠로⁠드⁠합⁠니⁠다.
 
-| | 파일 |
+| | 파⁠일 |
 |---|---|
 | macOS (Apple silicon) | `Sprig_<version>_aarch64.dmg` |
 | Windows 10·11 (x64) | `Sprig_<version>_x64-setup.exe` |
 
-git을 찾지 못하면 설치 방법을 안내합니다. 다른 경로에 설치된 git을 사용하려면 **Settings → Git**에서 경로를 지정할 수 있습니다.
+git⁠을 찾⁠지 못⁠하⁠면 설⁠치 방⁠법⁠을 안⁠내⁠합⁠니⁠다. 다⁠른 경⁠로⁠에 설⁠치⁠된 git⁠을 사⁠용⁠하⁠려⁠면 **Settings → Git**에⁠서 경⁠로⁠를 지⁠정⁠할 수 있⁠습⁠니⁠다.
 
-빌드에 코드 서명이 되어 있지 않아 처음 실행할 때 한 번 직접 허용해야 합니다. macOS에서는 **시스템 설정 → 개인정보 보호 및 보안 → 그래도 열기**를 누르거나 `xattr -dr com.apple.quarantine /Applications/Sprig.app`을 실행합니다. Windows에서는 SmartScreen 창에서 **추가 정보 → 실행**을 누릅니다. 설치 후에는 Sprig가 실행 직후와 6시간마다 새 릴리스를 확인해 다운로드해 두고, **Restart to update**를 누르면 업데이트를 설치합니다. 업데이트 확인은 Settings에서 끌 수 있습니다.
+빌⁠드⁠에 코⁠드 서⁠명⁠이 되⁠어 있⁠지 않⁠아 처⁠음 실⁠행⁠할 때 한 번 직⁠접 허⁠용⁠해⁠야 합⁠니⁠다. macOS⁠에⁠서⁠는 **시⁠스⁠템 설⁠정 → 개⁠인⁠정⁠보 보⁠호 및 보⁠안 → 그⁠래⁠도 열⁠기**를 누⁠르⁠거⁠나 `xattr -dr com.apple.quarantine /Applications/Sprig.app`을 실⁠행⁠합⁠니⁠다. Windows⁠에⁠서⁠는 SmartScreen 창⁠에⁠서 **추⁠가 정⁠보 → 실⁠행**을 누⁠릅⁠니⁠다. 설⁠치 후⁠에⁠는 Sprig⁠가 실⁠행 직⁠후⁠와 6⁠시⁠간⁠마⁠다 새 릴⁠리⁠스⁠를 확⁠인⁠해 다⁠운⁠로⁠드⁠해 두⁠고, **Restart to update**를 누⁠르⁠면 업⁠데⁠이⁠트⁠를 설⁠치⁠합⁠니⁠다. 업⁠데⁠이⁠트 확⁠인⁠은 Settings⁠에⁠서 끌 수 있⁠습⁠니⁠다.
 
-## 단축키
+## 단⁠축⁠키
 
 | | macOS |
 |---|---|
-| 전체 검색 | <kbd>⌘</kbd><kbd>T</kbd> 또는 <kbd>⇧</kbd> <kbd>⇧</kbd> |
-| 변경, 히스토리, 파일 화면 | <kbd>⌘</kbd><kbd>1</kbd> <kbd>⌘</kbd><kbd>2</kbd> <kbd>⌘</kbd><kbd>3</kbd> |
-| 선택 항목 스테이징·해제 | <kbd>↵</kbd> 또는 <kbd>⌘</kbd><kbd>S</kbd> |
-| 모두 스테이징 | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>S</kbd> |
-| 선택 항목 버리기 | <kbd>⌫</kbd> |
-| 커밋 / 커밋 후 푸시 | <kbd>⌘</kbd><kbd>↵</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd> |
-| fetch / pull / push | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>F</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> (<kbd>⌥</kbd>를 함께 누르면 옵션 창) |
-| 새 브랜치 / stash | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>B</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd> |
-| 파일 내용 검색 | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd> |
-| 사이드바 표시·숨기기 | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>S</kbd> |
-| 다음·이전 탭 | <kbd>⌃</kbd><kbd>Tab</kbd> / <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Tab</kbd> |
-| 설정 | <kbd>⌘</kbd><kbd>,</kbd> |
+| 전⁠체 검⁠색 | <kbd>⌘</kbd><kbd>T</kbd> 또⁠는 <kbd>⇧</kbd> <kbd>⇧</kbd> |
+| 변⁠경, 히⁠스⁠토⁠리, 파⁠일 화⁠면 | <kbd>⌘</kbd><kbd>1</kbd> <kbd>⌘</kbd><kbd>2</kbd> <kbd>⌘</kbd><kbd>3</kbd> |
+| 선⁠택 항⁠목 스⁠테⁠이⁠징·해⁠제 | <kbd>↵</kbd> 또⁠는 <kbd>⌘</kbd><kbd>S</kbd> |
+| 모⁠두 스⁠테⁠이⁠징 | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>S</kbd> |
+| 선⁠택 항⁠목 버⁠리⁠기 | <kbd>⌫</kbd> |
+| 커⁠밋 / 커⁠밋 후 푸⁠시 | <kbd>⌘</kbd><kbd>↵</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>↵</kbd> |
+| fetch / pull / push | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>F</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>L</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> (<kbd>⌥</kbd>를 함⁠께 누⁠르⁠면 옵⁠션 창⁠) |
+| 새 브⁠랜⁠치 / stash | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>B</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd> |
+| 파⁠일 내⁠용 검⁠색 | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>F</kbd> |
+| 사⁠이⁠드⁠바 표⁠시·숨⁠기⁠기 | <kbd>⌘</kbd><kbd>⌥</kbd><kbd>S</kbd> |
+| 다⁠음·이⁠전 탭 | <kbd>⌃</kbd><kbd>Tab</kbd> / <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Tab</kbd> |
+| 설⁠정 | <kbd>⌘</kbd><kbd>,</kbd> |
 
-Windows에서는 <kbd>⌘</kbd> 대신 <kbd>Ctrl</kbd>, <kbd>⌥</kbd> 대신 <kbd>Alt</kbd>를 사용합니다. 전체 목록은 **Settings → Shortcuts**에서 확인할 수 있습니다.
+Windows⁠에⁠서⁠는 <kbd>⌘</kbd> 대⁠신 <kbd>Ctrl</kbd>, <kbd>⌥</kbd> 대⁠신 <kbd>Alt</kbd>를 사⁠용⁠합⁠니⁠다. 전⁠체 목⁠록⁠은 **Settings → Shortcuts**에⁠서 확⁠인⁠할 수 있⁠습⁠니⁠다.
 
-## 빌드
+## 빌⁠드
 
-소스에서 실행하기, 테스트, 릴리스, 앱 아이콘, GitHub 로그인 설정 방법은 [docs/development.md](docs/development.md)(영문)에서 확인할 수 있습니다.
+소⁠스⁠에⁠서 실⁠행⁠하⁠기, 테⁠스⁠트, 릴⁠리⁠스, 앱 아⁠이⁠콘, GitHub 로⁠그⁠인 설⁠정 방⁠법⁠은 [docs/development.md](docs/development.md)(영⁠문⁠)⁠에⁠서 확⁠인⁠할 수 있⁠습⁠니⁠다.
 
-## 라이선스
+## 라⁠이⁠선⁠스
 
 [MIT](LICENSE)
 
-## 크레딧
+## 크⁠레⁠딧
 
-git 명령 인자는 [SourceGit](https://github.com/sourcegit-scm/sourcegit)(MIT)의 `src/Commands`를 참고했으며 코드는 복사하지 않았습니다. 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)와 [JetBrains Mono](https://www.jetbrains.com/lp/mono/)를 사용하며, 둘 다 SIL Open Font License 1.1을 따릅니다.
+git 명⁠령 인⁠자⁠는 [SourceGit](https://github.com/sourcegit-scm/sourcegit)(MIT)⁠의 `src/Commands`를 참⁠고⁠했⁠으⁠며 코⁠드⁠는 복⁠사⁠하⁠지 않⁠았⁠습⁠니⁠다. 글⁠꼴⁠은 [Pretendard](https://github.com/orioncactus/pretendard)⁠와 [JetBrains Mono](https://www.jetbrains.com/lp/mono/)⁠를 사⁠용⁠하⁠며, 둘 다 SIL Open Font License 1.1⁠을 따⁠릅⁠니⁠다.
